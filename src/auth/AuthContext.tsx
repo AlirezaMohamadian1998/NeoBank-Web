@@ -1,0 +1,86 @@
+import React, { createContext, useCallback, useContext, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { authApi, type CustomerResponse } from '@/api/auth';
+import { isApiError, onUnauthorized } from '@/api/client';
+
+export const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const;
+
+interface AuthContextValue {
+  customer: CustomerResponse | null;
+  isLoading: boolean;
+  isAuthenticated: boolean;
+  refreshCustomer: () => Promise<void>;
+  signOut: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  const { data, isLoading } = useQuery({
+    queryKey: AUTH_ME_QUERY_KEY,
+    queryFn: async () => {
+      try {
+        return await authApi.getMe();
+      } catch (err) {
+        if (isApiError(err) && err.status === 401) {
+          return null;
+        }
+        throw err;
+      }
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  useEffect(() => {
+    return onUnauthorized(() => {
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
+      queryClient.clear();
+      navigate('/login', { replace: true });
+    });
+  }, [queryClient, navigate]);
+
+  const refreshCustomer = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY });
+  }, [queryClient]);
+
+  const signOut = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Clear client state even if session already expired
+    } finally {
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
+      queryClient.clear();
+      navigate('/login', { replace: true });
+    }
+  }, [queryClient, navigate]);
+
+  const customer = data ?? null;
+
+  return (
+    <AuthContext.Provider
+      value={{
+        customer,
+        isLoading,
+        isAuthenticated: customer !== null,
+        refreshCustomer,
+        signOut,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used within AuthProvider');
+  }
+  return ctx;
+}
