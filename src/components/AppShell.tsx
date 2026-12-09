@@ -18,7 +18,7 @@ import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/accounts', label: 'Accounts', icon: Wallet, end: false },
   { to: '/cards', label: 'Cards', icon: CreditCard, end: false },
   { to: '/loans', label: 'Loans', icon: Landmark, end: false },
@@ -32,7 +32,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     <div className="flex h-full flex-col bg-[#0C1220]">
       <div className="flex h-16 items-center px-5">
         <Link
-          to="/"
+          to="/dashboard"
           onClick={onNavigate}
           className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]"
         >
@@ -114,7 +114,7 @@ export function AppShell() {
 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#0C1220]/95 backdrop-blur-md px-4 md:hidden">
-        <Link to="/" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]">
+        <Link to="/dashboard" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]">
           <NeoBankLogo />
         </Link>
         <Button

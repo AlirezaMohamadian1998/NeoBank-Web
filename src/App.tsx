@@ -4,6 +4,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider } from '@/auth/AuthContext';
 import { ProtectedRoute, PublicOnlyRoute } from '@/auth/RouteGuards';
 import { AppShell } from '@/components/AppShell';
+import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { SignupPage } from '@/pages/auth/SignupPage';
 import { CompleteSignupPage } from '@/pages/auth/CompleteSignupPage';
@@ -32,6 +33,9 @@ export function App() {
       <BrowserRouter>
         <AuthProvider>
           <Routes>
+            {/* Public animated landing page */}
+            <Route path="/" element={<LandingPage />} />
+
             <Route element={<PublicOnlyRoute />}>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignupPage />} />
@@ -43,7 +47,7 @@ export function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route element={<AppShell />}>
-                <Route path="/" element={<DashboardPage />} />
+                <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/accounts" element={<AccountsPage />} />
                 <Route path="/cards" element={<CardsPage />} />
                 <Route path="/loans" element={<LoansPage />} />

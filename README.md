@@ -32,5 +32,5 @@ Open [http://localhost:5173](http://localhost:5173). Vite proxies `/api` to `htt
   - Clears client state and redirects to `/login` on `401 Unauthorized`.
 - **Idempotency (`src/hooks/useIdempotencyKey.ts`):** Generates 32-character lowercase hex keys via `crypto.getRandomValues`, locks the key across uncertain network/`503` retries, and rotates only after a confirmed `2xx` or definitive `4xx` response.
 - **Routes:**
-  - Public / email-link: `/login`, `/signup`, `/signup/complete?token=...`, `/forgot-password`, `/reset-password?token=...`
-  - Authenticated: `/` (Dashboard), `/accounts`, `/cards`, `/loans`, `/loans/:loanReference`, `/transactions`, `/security`
+  - Public / email-link: `/` (Landing page), `/login`, `/signup`, `/signup/complete?token=...`, `/forgot-password`, `/reset-password?token=...`
+  - Authenticated: `/dashboard` (Overview), `/accounts`, `/cards`, `/loans`, `/loans/:loanReference`, `/transactions`, `/security`
