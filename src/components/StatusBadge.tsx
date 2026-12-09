@@ -1,0 +1,49 @@
+import {
+  AlertCircle,
+  Clock,
+  Lock,
+  Snowflake,
+  XCircle,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { getStatusMeta } from '@/lib/enums';
+
+interface StatusBadgeProps {
+  status: string | null | undefined;
+  /**
+   * By default, normal steady states (ACTIVE, COMPLETED, CAPTURED, PAID, SCHEDULED, PAID_OFF)
+   * render nothing so lists stay calm and scannable. Set `showSteady` only on detail headers
+   * where an explicit status label is helpful.
+   */
+  showSteady?: boolean;
+  className?: string;
+}
+
+export function StatusBadge({ status, showSteady = false, className }: StatusBadgeProps) {
+  const meta = getStatusMeta(status);
+  if (!meta.showBadge && !showSteady) {
+    return null;
+  }
+
+  const variant = meta.tone === 'none' ? 'slate' : meta.tone;
+
+  const icon =
+    status === 'FROZEN' ? (
+      <Snowflake className="h-3 w-3" aria-hidden="true" />
+    ) : status === 'BLOCKED' || status === 'OVERDUE' ? (
+      <AlertCircle className="h-3 w-3" aria-hidden="true" />
+    ) : status === 'PENDING' || status === 'AUTHORIZED' || status === 'DUE' ? (
+      <Clock className="h-3 w-3" aria-hidden="true" />
+    ) : status === 'CLOSED' || status === 'EXPIRED' ? (
+      <XCircle className="h-3 w-3" aria-hidden="true" />
+    ) : status === 'INACTIVE' ? (
+      <Lock className="h-3 w-3" aria-hidden="true" />
+    ) : null;
+
+  return (
+    <Badge variant={variant} className={className}>
+      {icon}
+      <span>{meta.label}</span>
+    </Badge>
+  );
+}
