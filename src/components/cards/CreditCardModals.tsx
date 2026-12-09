@@ -1,0 +1,932 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileText, RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  accountsApi,
+  type AccountResponse,
+  type FxRateLockResponse,
+} from '@/api/accounts';
+import {
+  cardsApi,
+  type CreditCardRetrieveResponse,
+  type CreditStatementResponse,
+  type PayoffQuoteResponse,
+} from '@/api/cards';
+import { isApiError } from '@/api/client';
+import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
+import { formatCurrency, formatDateOnly } from '@/lib/format';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ExpiryCountdownPill } from '@/components/ExpiryCountdownPill';
+import { FieldError } from '@/components/FieldError';
+import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
+import { EmptyState } from '@/components/EmptyState';
+import { TransactionRow } from '@/components/TransactionRow';
+
+/* ─── Credit Card Repayment Modal ──────────────────────────────────────────── */
+
+export function CreditCardRepayModal({
+  card,
+  accounts,
+  open,
+  onOpenChange,
+}: {
+  card: CreditCardRetrieveResponse | null;
+  accounts: AccountResponse[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
+
+  const activeCurrentAccounts = useMemo(
+    () => accounts.filter((a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT'),
+    [accounts],
+  );
+
+  const [sourceAccountNumber, setSourceAccountNumber] = useState('');
+  const [amount, setAmount] = useState('');
+  const [fxLock, setFxLock] = useState<FxRateLockResponse | null>(null);
+  const [fxExpired, setFxExpired] = useState(false);
+
+  const selectedSource = activeCurrentAccounts.find(
+    (a) => a.accountNumber === sourceAccountNumber,
+  );
+  const needsFx = Boolean(
+    card?.currency &&
+      selectedSource?.currency &&
+      card.currency !== selectedSource.currency,
+  );
+
+  const fxMutation = useMutation({
+    mutationFn: (base: string) => accountsApi.createFxRateLock(base),
+    onSuccess: (lock) => {
+      setFxLock(lock);
+      setFxExpired(false);
+    },
+  });
+
+  useEffect(() => {
+    if (!open) {
+      setAmount('');
+      setFxLock(null);
+      setFxExpired(false);
+      idempotency.reset();
+      return;
+    }
+    const sameCurr = activeCurrentAccounts.find(
+      (a) => a.currency === card?.currency,
+    );
+    setSourceAccountNumber(
+      sameCurr?.accountNumber ?? activeCurrentAccounts[0]?.accountNumber ?? '',
+    );
+    if ((card?.balance ?? 0) > 0) {
+      setAmount(String(card?.balance));
+    }
+  }, [open, card, activeCurrentAccounts, idempotency]);
+
+  useEffect(() => {
+    if (!open || !needsFx || !card?.currency) {
+      setFxLock(null);
+      setFxExpired(false);
+      return;
+    }
+    fxMutation.mutate(card.currency);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, needsFx, card?.currency, sourceAccountNumber]);
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      if (!card?.cardReference) throw new Error('No card selected');
+      return cardsApi.repayCreditCard(
+        card.cardReference,
+        {
+          sourceAccountNumber,
+          amount: Number(amount),
+          lockId: needsFx ? fxLock?.lockId : undefined,
+        },
+        idempotency.getKey(),
+      );
+    },
+    onSuccess: () => {
+      idempotency.handleSuccess();
+      toast.success('Credit card repayment posted.');
+      queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      onOpenChange(false);
+    },
+    onError: (err) => idempotency.handleError(err),
+  });
+
+  const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
+  const locked = idempotency.hasUncertainFailure;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Repay credit card · •••• {card?.lastFourDigits}</DialogTitle>
+          <DialogDescription>
+            Current amount owed:{' '}
+            <span className="font-medium text-[#0F172A] tabular-nums">
+              {formatCurrency(Math.max(0, card?.balance ?? 0), card?.currency)}
+            </span>
+          </DialogDescription>
+        </DialogHeader>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            mutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <RetryCountdownAlert
+            error={mutation.error || fxMutation.error}
+            hasUncertainFailure={locked}
+          />
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cc-repay-source">Pay from Current Account</Label>
+            <Select
+              value={sourceAccountNumber}
+              onValueChange={setSourceAccountNumber}
+              disabled={locked}
+            >
+              <SelectTrigger id="cc-repay-source">
+                <SelectValue placeholder="Select a Current account" />
+              </SelectTrigger>
+              <SelectContent>
+                {activeCurrentAccounts.map((acc) => (
+                  <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
+                    {acc.name ? `${acc.name} · ` : ''}
+                    {acc.accountNumber} ({formatCurrency(acc.availableBalance, acc.currency)})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FieldError message={fieldErrors.sourceAccountNumber} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cc-repay-amount">Amount ({card?.currency})</Label>
+            <Input
+              id="cc-repay-amount"
+              type="number"
+              step="0.01"
+              min="0.01"
+              className="tabular-nums"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              disabled={locked}
+              aria-invalid={Boolean(fieldErrors.amount)}
+              required
+            />
+            <FieldError message={fieldErrors.amount} />
+          </div>
+
+          {needsFx && (
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#475569]">
+                  FX rate lock ({card?.currency} → {selectedSource?.currency})
+                </span>
+                {fxLock?.expiresAt && (
+                  <ExpiryCountdownPill
+                    expiresAt={fxLock.expiresAt}
+                    label="Rate locked"
+                    onExpire={() => setFxExpired(true)}
+                  />
+                )}
+              </div>
+              {fxLock?.rates && selectedSource?.currency && (
+                <div className="flex items-center justify-between text-xs text-[#475569] tabular-nums">
+                  <span>
+                    1 {card?.currency} ={' '}
+                    {fxLock.rates[selectedSource.currency]?.toFixed(4)}{' '}
+                    {selectedSource.currency}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => card?.currency && fxMutation.mutate(card.currency)}
+                    disabled={fxMutation.isPending || locked}
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Refresh
+                  </Button>
+                </div>
+              )}
+              <FieldError message={fieldErrors.lockId} />
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={mutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                mutation.isPending ||
+                !sourceAccountNumber ||
+                !amount ||
+                (needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+              }
+            >
+              {mutation.isPending ? 'Processing...' : 'Repay'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─── Credit Card Payout Modal (when balance < 0) ─────────────────────────── */
+
+export function CreditCardPayoutModal({
+  card,
+  accounts,
+  open,
+  onOpenChange,
+}: {
+  card: CreditCardRetrieveResponse | null;
+  accounts: AccountResponse[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
+
+  const activeCurrentAccounts = useMemo(
+    () => accounts.filter((a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT'),
+    [accounts],
+  );
+
+  const [destinationAccountNumber, setDestinationAccountNumber] = useState('');
+  const [fxLock, setFxLock] = useState<FxRateLockResponse | null>(null);
+  const [fxExpired, setFxExpired] = useState(false);
+
+  const selectedDest = activeCurrentAccounts.find(
+    (a) => a.accountNumber === destinationAccountNumber,
+  );
+  const needsFx = Boolean(
+    card?.currency &&
+      selectedDest?.currency &&
+      card.currency !== selectedDest.currency,
+  );
+
+  const fxMutation = useMutation({
+    mutationFn: (base: string) => accountsApi.createFxRateLock(base),
+    onSuccess: (lock) => {
+      setFxLock(lock);
+      setFxExpired(false);
+    },
+  });
+
+  useEffect(() => {
+    if (!open) {
+      setFxLock(null);
+      setFxExpired(false);
+      idempotency.reset();
+      return;
+    }
+    const sameCurr = activeCurrentAccounts.find(
+      (a) => a.currency === card?.currency,
+    );
+    setDestinationAccountNumber(
+      sameCurr?.accountNumber ?? activeCurrentAccounts[0]?.accountNumber ?? '',
+    );
+  }, [open, card, activeCurrentAccounts, idempotency]);
+
+  useEffect(() => {
+    if (!open || !needsFx || !card?.currency) {
+      setFxLock(null);
+      setFxExpired(false);
+      return;
+    }
+    fxMutation.mutate(card.currency);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, needsFx, card?.currency, destinationAccountNumber]);
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      if (!card?.cardReference) throw new Error('No card selected');
+      return cardsApi.payoutCreditCard(
+        card.cardReference,
+        {
+          destinationAccountNumber,
+          lockId: needsFx ? fxLock?.lockId : undefined,
+        },
+        idempotency.getKey(),
+      );
+    },
+    onSuccess: () => {
+      idempotency.handleSuccess();
+      toast.success('Credit balance paid out to your Current account.');
+      queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      onOpenChange(false);
+    },
+    onError: (err) => idempotency.handleError(err),
+  });
+
+  const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
+  const locked = idempotency.hasUncertainFailure;
+  const creditBalance = Math.abs(Math.min(0, card?.balance ?? 0));
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Withdraw credit balance · •••• {card?.lastFourDigits}</DialogTitle>
+          <DialogDescription>
+            Transfer your{' '}
+            <span className="font-medium text-[#047857] tabular-nums">
+              {formatCurrency(creditBalance, card?.currency)}
+            </span>{' '}
+            credit balance into one of your active Current accounts.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            mutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <RetryCountdownAlert
+            error={mutation.error || fxMutation.error}
+            hasUncertainFailure={locked}
+          />
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cc-payout-dest">Destination Current Account</Label>
+            <Select
+              value={destinationAccountNumber}
+              onValueChange={setDestinationAccountNumber}
+              disabled={locked}
+            >
+              <SelectTrigger id="cc-payout-dest">
+                <SelectValue placeholder="Select a Current account" />
+              </SelectTrigger>
+              <SelectContent>
+                {activeCurrentAccounts.map((acc) => (
+                  <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
+                    {acc.name ? `${acc.name} · ` : ''}
+                    {acc.accountNumber} ({acc.currency})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FieldError message={fieldErrors.destinationAccountNumber} />
+          </div>
+
+          {needsFx && (
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#475569]">
+                  FX rate lock ({card?.currency} → {selectedDest?.currency})
+                </span>
+                {fxLock?.expiresAt && (
+                  <ExpiryCountdownPill
+                    expiresAt={fxLock.expiresAt}
+                    label="Rate locked"
+                    onExpire={() => setFxExpired(true)}
+                  />
+                )}
+              </div>
+              <FieldError message={fieldErrors.lockId} />
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={mutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                mutation.isPending ||
+                !destinationAccountNumber ||
+                (needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+              }
+            >
+              {mutation.isPending ? 'Processing...' : 'Transfer payout'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─── Credit Card Payoff Quote & Close Modal (Destructive) ─────────────────── */
+
+export function CloseCreditCardModal({
+  card,
+  accounts,
+  open,
+  onOpenChange,
+}: {
+  card: CreditCardRetrieveResponse | null;
+  accounts: AccountResponse[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
+
+  const activeCurrentAccounts = useMemo(
+    () => accounts.filter((a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT'),
+    [accounts],
+  );
+
+  const [payoffAccountNumber, setPayoffAccountNumber] = useState('');
+  const [quote, setQuote] = useState<PayoffQuoteResponse | null>(null);
+  const [quoteExpired, setQuoteExpired] = useState(false);
+  const [fxLock, setFxLock] = useState<FxRateLockResponse | null>(null);
+  const [fxExpired, setFxExpired] = useState(false);
+
+  const selectedAccount = activeCurrentAccounts.find(
+    (a) => a.accountNumber === payoffAccountNumber,
+  );
+  const needsFx = Boolean(
+    card?.currency &&
+      selectedAccount?.currency &&
+      card.currency !== selectedAccount.currency,
+  );
+
+  const quoteMutation = useMutation({
+    mutationFn: (cardReference: string) =>
+      cardsApi.createCreditCardPayoffQuote(cardReference),
+    onSuccess: (data) => {
+      setQuote(data);
+      setQuoteExpired(false);
+    },
+  });
+
+  const fxMutation = useMutation({
+    mutationFn: (base: string) => accountsApi.createFxRateLock(base),
+    onSuccess: (lock) => {
+      setFxLock(lock);
+      setFxExpired(false);
+    },
+  });
+
+  useEffect(() => {
+    if (!open || !card?.cardReference) {
+      setQuote(null);
+      setQuoteExpired(false);
+      setFxLock(null);
+      setFxExpired(false);
+      idempotency.reset();
+      return;
+    }
+    const sameCurr = activeCurrentAccounts.find(
+      (a) => a.currency === card.currency,
+    );
+    setPayoffAccountNumber(
+      sameCurr?.accountNumber ?? activeCurrentAccounts[0]?.accountNumber ?? '',
+    );
+    quoteMutation.mutate(card.cardReference);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, card?.cardReference]);
+
+  useEffect(() => {
+    if (!open || !needsFx || !card?.currency) {
+      setFxLock(null);
+      setFxExpired(false);
+      return;
+    }
+    fxMutation.mutate(card.currency);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, needsFx, card?.currency, payoffAccountNumber]);
+
+  const closeMutation = useMutation({
+    mutationFn: () => {
+      if (!card?.cardReference || !quote?.quoteId) {
+        throw new Error('Missing payoff quote');
+      }
+      return cardsApi.closeCreditCard(
+        card.cardReference,
+        {
+          quoteId: quote.quoteId,
+          payoffAccountNumber,
+          lockId: needsFx ? fxLock?.lockId : undefined,
+        },
+        idempotency.getKey(),
+      );
+    },
+    onSuccess: () => {
+      idempotency.handleSuccess();
+      toast.success('Credit card paid off and closed.');
+      queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      onOpenChange(false);
+    },
+    onError: (err) => idempotency.handleError(err),
+  });
+
+  const fieldErrors = isApiError(closeMutation.error)
+    ? closeMutation.error.errors
+    : {};
+  const locked = idempotency.hasUncertainFailure;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Close credit card · •••• {card?.lastFourDigits}</DialogTitle>
+          <DialogDescription>
+            Closing this credit card is permanent. Any balance owed plus accrued interest
+            will be settled from the Current account below.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            closeMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <RetryCountdownAlert
+            error={closeMutation.error || quoteMutation.error || fxMutation.error}
+            hasUncertainFailure={locked}
+          />
+
+          {/* Payoff Quote breakdown */}
+          {quoteMutation.isPending ? (
+            <Skeleton className="h-28 w-full rounded-lg" />
+          ) : quote ? (
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium uppercase tracking-wider text-[#475569]">
+                  Payoff quote
+                </span>
+                {quote.expiresAt && (
+                  <ExpiryCountdownPill
+                    expiresAt={quote.expiresAt}
+                    label="Quote valid"
+                    onExpire={() => setQuoteExpired(true)}
+                  />
+                )}
+              </div>
+              <div className="space-y-1.5 tabular-nums text-xs">
+                <div className="flex justify-between">
+                  <span className="text-[#475569]">Current balance</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {formatCurrency(quote.balance, quote.currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#475569]">Accrued interest</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {formatCurrency(quote.accruedInterest, quote.currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-[#E2E8F0] pt-1.5 text-sm font-semibold">
+                  <span>
+                    {(quote.payoffAmount ?? 0) < 0 ? 'Credit payout' : 'Total payoff'}
+                  </span>
+                  <span
+                    className={
+                      (quote.payoffAmount ?? 0) < 0 ? 'text-[#047857]' : 'text-[#0F172A]'
+                    }
+                  >
+                    {formatCurrency(Math.abs(quote.payoffAmount ?? 0), quote.currency)}
+                  </span>
+                </div>
+              </div>
+              {quoteExpired && card?.cardReference && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => quoteMutation.mutate(card.cardReference!)}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Refresh payoff quote
+                </Button>
+              )}
+            </div>
+          ) : null}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cc-close-account">Settlement Current Account</Label>
+            <Select
+              value={payoffAccountNumber}
+              onValueChange={setPayoffAccountNumber}
+              disabled={locked}
+            >
+              <SelectTrigger id="cc-close-account">
+                <SelectValue placeholder="Select a Current account" />
+              </SelectTrigger>
+              <SelectContent>
+                {activeCurrentAccounts.map((acc) => (
+                  <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
+                    {acc.name ? `${acc.name} · ` : ''}
+                    {acc.accountNumber} ({formatCurrency(acc.availableBalance, acc.currency)})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FieldError message={fieldErrors.payoffAccountNumber} />
+          </div>
+
+          {needsFx && (
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#475569]">
+                  FX rate lock ({card?.currency} → {selectedAccount?.currency})
+                </span>
+                {fxLock?.expiresAt && (
+                  <ExpiryCountdownPill
+                    expiresAt={fxLock.expiresAt}
+                    label="Rate locked"
+                    onExpire={() => setFxExpired(true)}
+                  />
+                )}
+              </div>
+              <FieldError message={fieldErrors.lockId} />
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={closeMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={
+                closeMutation.isPending ||
+                !quote ||
+                quoteExpired ||
+                !payoffAccountNumber ||
+                (needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+              }
+            >
+              {closeMutation.isPending ? 'Closing...' : 'Pay off & close card'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─── Credit Card Statements & Statement Lines Sheet ───────────────────────── */
+
+export function CreditStatementsSheet({
+  card,
+  open,
+  onOpenChange,
+}: {
+  card: CreditCardRetrieveResponse | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [selectedStatement, setSelectedStatement] =
+    useState<CreditStatementResponse | null>(null);
+
+  useEffect(() => {
+    if (!open) setSelectedStatement(null);
+  }, [open]);
+
+  const statementsQuery = useQuery({
+    queryKey: ['credit-cards', card?.cardReference, 'statements'],
+    queryFn: () =>
+      cardsApi.listCreditStatements(card!.cardReference!, { page: 0, size: 20 }),
+    enabled: open && Boolean(card?.cardReference),
+  });
+
+  const linesQuery = useQuery({
+    queryKey: [
+      'credit-cards',
+      card?.cardReference,
+      'statements',
+      selectedStatement?.statementReference,
+      'lines',
+    ],
+    queryFn: () =>
+      cardsApi.listCreditStatementLines(
+        card!.cardReference!,
+        selectedStatement!.statementReference!,
+        { page: 0, size: 50 },
+      ),
+    enabled:
+      open &&
+      Boolean(card?.cardReference) &&
+      Boolean(selectedStatement?.statementReference),
+  });
+
+  const statements = statementsQuery.data?.content ?? [];
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="max-w-xl overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>
+            Statements · •••• {card?.lastFourDigits}
+          </SheetTitle>
+          <SheetDescription>
+            {selectedStatement
+              ? `Statement period ${formatDateOnly(selectedStatement.periodStart)} – ${formatDateOnly(selectedStatement.statementDate)}`
+              : 'Monthly statements and itemized charges for this credit card.'}
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="p-6 space-y-4">
+          {selectedStatement ? (
+            <div className="space-y-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedStatement(null)}
+              >
+                ← All statements
+              </Button>
+
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs tabular-nums">
+                <div>
+                  <p className="text-[#475569]">Closing balance</p>
+                  <p className="mt-0.5 text-base font-semibold text-[#0F172A]">
+                    {formatCurrency(
+                      selectedStatement.closingBalance,
+                      selectedStatement.currency,
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#475569]">Minimum payment</p>
+                  <p className="mt-0.5 text-base font-semibold text-[#0F172A]">
+                    {formatCurrency(
+                      selectedStatement.minimumPayment,
+                      selectedStatement.currency,
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#475569]">Due date</p>
+                  <p className="mt-0.5 font-medium text-[#0F172A]">
+                    {formatDateOnly(selectedStatement.dueDate)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#475569]">Opening balance</p>
+                  <p className="mt-0.5 font-medium text-[#0F172A]">
+                    {formatCurrency(
+                      selectedStatement.openingBalance,
+                      selectedStatement.currency,
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#475569]">Average daily balance</p>
+                  <p className="mt-0.5 font-medium text-[#0F172A]">
+                    {formatCurrency(
+                      selectedStatement.averageDailyBalance,
+                      selectedStatement.currency,
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#475569]">Interest &amp; late fees</p>
+                  <p className="mt-0.5 font-medium text-[#0F172A]">
+                    {formatCurrency(
+                      selectedStatement.interestCharged,
+                      selectedStatement.currency,
+                    )}{' '}
+                    /{' '}
+                    {formatCurrency(
+                      selectedStatement.lateFeeCharged,
+                      selectedStatement.currency,
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+                  Statement lines
+                </h4>
+                {linesQuery.isLoading ? (
+                  <div className="space-y-2">
+                    <Skeleton className="h-14 w-full rounded-lg" />
+                    <Skeleton className="h-14 w-full rounded-lg" />
+                  </div>
+                ) : linesQuery.isError ? (
+                  <RetryCountdownAlert error={linesQuery.error} />
+                ) : (linesQuery.data?.content.length ?? 0) === 0 ? (
+                  <p className="rounded-lg border border-dashed border-[#E2E8F0] p-4 text-center text-xs text-[#475569]">
+                    No line items on this statement.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0] bg-white">
+                    {linesQuery.data?.content.map((line) => (
+                      <TransactionRow key={line.entryReference} item={line} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : statementsQuery.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-20 w-full rounded-lg" />
+              <Skeleton className="h-20 w-full rounded-lg" />
+            </div>
+          ) : statementsQuery.isError ? (
+            <RetryCountdownAlert error={statementsQuery.error} />
+          ) : statements.length === 0 ? (
+            <EmptyState
+              icon={<FileText className="h-5 w-5" />}
+              title="No statements yet"
+              description="Monthly statements appear here once your first billing cycle closes."
+            />
+          ) : (
+            <div className="space-y-3">
+              {statements.map((stmt) => (
+                <button
+                  key={stmt.statementReference}
+                  type="button"
+                  onClick={() => setSelectedStatement(stmt)}
+                  className="w-full cursor-pointer rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-[#0F172A]">
+                        {formatDateOnly(stmt.periodStart)} –{' '}
+                        {formatDateOnly(stmt.statementDate)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#475569]">
+                        Due {formatDateOnly(stmt.dueDate)} · Min{' '}
+                        <span className="tabular-nums font-medium text-[#0F172A]">
+                          {formatCurrency(stmt.minimumPayment, stmt.currency)}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="text-right tabular-nums">
+                      <p className="text-sm font-semibold text-[#0F172A]">
+                        {formatCurrency(stmt.closingBalance, stmt.currency)}
+                      </p>
+                      <p className="text-xs text-[#475569]">Closing balance</p>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

@@ -11,9 +11,10 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { AccountsPage } from '@/pages/AccountsPage';
+import { CardsPage } from '@/pages/CardsPage';
 import { SecurityPage } from '@/pages/SecurityPage';
 import { EmptyState } from '@/components/EmptyState';
-import { CreditCard, Landmark, ArrowLeftRight } from 'lucide-react';
+import { Landmark, ArrowLeftRight } from 'lucide-react';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -59,15 +60,7 @@ export function App() {
               <Route element={<AppShell />}>
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/accounts" element={<AccountsPage />} />
-                <Route
-                  path="/cards"
-                  element={
-                    <ComingSoonPlaceholder
-                      title="Cards"
-                      icon={<CreditCard className="h-5 w-5" />}
-                    />
-                  }
-                />
+                <Route path="/cards" element={<CardsPage />} />
                 <Route
                   path="/loans"
                   element={
