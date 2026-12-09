@@ -1,0 +1,559 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  accountsApi,
+  type AccountResponse,
+  type FxRateLockResponse,
+} from '@/api/accounts';
+import { isApiError } from '@/api/client';
+import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
+import { CURRENCIES, formatCurrency, type CurrencyCode } from '@/lib/format';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { ExpiryCountdownPill } from '@/components/ExpiryCountdownPill';
+import { FieldError } from '@/components/FieldError';
+import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
+
+export type MoneyMovementKind = 'deposit' | 'withdrawal' | 'transfer';
+
+interface MoneyMovementModalProps {
+  kind: MoneyMovementKind;
+  accounts: AccountResponse[];
+  defaultAccountNumber?: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+const MODAL_COPY: Record<
+  MoneyMovementKind,
+  { title: string; description: string; submitLabel: string }
+> = {
+  deposit: {
+    title: 'Deposit funds',
+    description: 'Add money to one of your active deposit accounts.',
+    submitLabel: 'Deposit',
+  },
+  withdrawal: {
+    title: 'Withdraw funds',
+    description: 'Withdraw available money from one of your active deposit accounts.',
+    submitLabel: 'Withdraw',
+  },
+  transfer: {
+    title: 'Transfer money',
+    description: 'Send money to another NeoBank account (yours or someone else’s).',
+    submitLabel: 'Send transfer',
+  },
+};
+
+export function MoneyMovementModal({
+  kind,
+  accounts,
+  defaultAccountNumber,
+  open,
+  onOpenChange,
+}: MoneyMovementModalProps) {
+  const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
+
+  const activeAccounts = useMemo(
+    () => accounts.filter((a) => a.status === 'ACTIVE'),
+    [accounts],
+  );
+
+  const [accountNumber, setAccountNumber] = useState('');
+  const [destinationMode, setDestinationMode] = useState<'own' | 'external'>('own');
+  const [destinationAccountNumber, setDestinationAccountNumber] = useState('');
+  const [currency, setCurrency] = useState<CurrencyCode>('USD');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [manualExternalFx, setManualExternalFx] = useState(false);
+
+  const [fxLock, setFxLock] = useState<FxRateLockResponse | null>(null);
+  const [fxExpired, setFxExpired] = useState(false);
+
+  const selectedAccount = activeAccounts.find(
+    (a) => a.accountNumber === accountNumber,
+  );
+  const ownDestinationOptions = activeAccounts.filter(
+    (a) => a.accountNumber !== accountNumber,
+  );
+  const selectedOwnDestination = ownDestinationOptions.find(
+    (a) => a.accountNumber === destinationAccountNumber,
+  );
+
+  const needsFx = useMemo(() => {
+    if (!selectedAccount?.currency) return false;
+    if (kind === 'deposit' || kind === 'withdrawal') {
+      return currency !== selectedAccount.currency;
+    }
+    // Transfer: FX needed if requested currency differs from source OR destination currency
+    if (currency !== selectedAccount.currency) return true;
+    if (
+      destinationMode === 'own' &&
+      selectedOwnDestination?.currency &&
+      selectedOwnDestination.currency !== currency
+    ) {
+      return true;
+    }
+    if (destinationMode === 'external' && manualExternalFx) {
+      return true;
+    }
+    return false;
+  }, [
+    kind,
+    currency,
+    selectedAccount,
+    destinationMode,
+    selectedOwnDestination,
+    manualExternalFx,
+  ]);
+
+  const fxMutation = useMutation({
+    mutationFn: (base: string) => accountsApi.createFxRateLock(base),
+    onSuccess: (lock) => {
+      setFxLock(lock);
+      setFxExpired(false);
+    },
+  });
+
+  // Reset form when dialog opens/closes
+  useEffect(() => {
+    if (!open) {
+      setAmount('');
+      setNote('');
+      setFxLock(null);
+      setFxExpired(false);
+      setManualExternalFx(false);
+      idempotency.reset();
+      return;
+    }
+
+    const initialAccount =
+      activeAccounts.find((a) => a.accountNumber === defaultAccountNumber) ??
+      activeAccounts[0];
+    if (initialAccount?.accountNumber) {
+      setAccountNumber(initialAccount.accountNumber);
+      if (initialAccount.currency) {
+        setCurrency(initialAccount.currency as CurrencyCode);
+      }
+    }
+    const otherOwn = activeAccounts.filter(
+      (a) => a.accountNumber !== initialAccount?.accountNumber,
+    );
+    if (otherOwn.length > 0) {
+      setDestinationMode('own');
+      setDestinationAccountNumber(otherOwn[0].accountNumber ?? '');
+    } else {
+      setDestinationMode('external');
+      setDestinationAccountNumber('');
+    }
+  }, [open, defaultAccountNumber, activeAccounts, idempotency]);
+
+  // Automatically fetch FX rate lock whenever conversion is needed
+  useEffect(() => {
+    if (!open || !needsFx) {
+      setFxLock(null);
+      setFxExpired(false);
+      return;
+    }
+    fxMutation.mutate(currency);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, needsFx, currency]);
+
+  const submitMutation = useMutation({
+    mutationFn: async () => {
+      const numericAmount = Number(amount);
+      const key = idempotency.getKey();
+
+      if (kind === 'deposit') {
+        return accountsApi.deposit(
+          accountNumber,
+          {
+            amount: numericAmount,
+            requestedCurrency: currency,
+            note: note.trim() || undefined,
+            lockId: needsFx ? fxLock?.lockId : undefined,
+          },
+          key,
+        );
+      }
+
+      if (kind === 'withdrawal') {
+        return accountsApi.withdraw(
+          accountNumber,
+          {
+            amount: numericAmount,
+            requestedCurrency: currency,
+            note: note.trim() || undefined,
+            lockId: needsFx ? fxLock?.lockId : undefined,
+          },
+          key,
+        );
+      }
+
+      return accountsApi.transfer(
+        accountNumber,
+        {
+          destinationAccountNumber: destinationAccountNumber.trim(),
+          amount: numericAmount,
+          currency,
+          note: note.trim() || undefined,
+          lockId: needsFx ? fxLock?.lockId : undefined,
+        },
+        key,
+      );
+    },
+    onSuccess: () => {
+      idempotency.handleSuccess();
+      const label =
+        kind === 'deposit'
+          ? 'Deposit completed.'
+          : kind === 'withdrawal'
+            ? 'Withdrawal completed.'
+            : 'Transfer sent.';
+      toast.success(label);
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      onOpenChange(false);
+    },
+    onError: (err) => {
+      idempotency.handleError(err);
+    },
+  });
+
+  const fieldErrors = isApiError(submitMutation.error)
+    ? submitMutation.error.errors
+    : {};
+
+  const numericAmount = Number(amount);
+  const sourceRate =
+    needsFx && fxLock?.rates && selectedAccount?.currency
+      ? fxLock.rates[selectedAccount.currency]
+      : undefined;
+  const destRate =
+    needsFx &&
+    kind === 'transfer' &&
+    destinationMode === 'own' &&
+    fxLock?.rates &&
+    selectedOwnDestination?.currency
+      ? fxLock.rates[selectedOwnDestination.currency]
+      : undefined;
+
+  const locked = idempotency.hasUncertainFailure;
+  const copy = MODAL_COPY[kind];
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitMutation.mutate();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{copy.title}</DialogTitle>
+          <DialogDescription>{copy.description}</DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <RetryCountdownAlert
+            error={submitMutation.error || fxMutation.error}
+            hasUncertainFailure={locked}
+          />
+
+          <div className="space-y-1.5">
+            <Label htmlFor="mm-account">
+              {kind === 'transfer' ? 'From account' : 'Account'}
+            </Label>
+            <Select
+              value={accountNumber}
+              onValueChange={(val) => {
+                setAccountNumber(val);
+                const acc = activeAccounts.find((a) => a.accountNumber === val);
+                if (acc?.currency) setCurrency(acc.currency as CurrencyCode);
+                if (val === destinationAccountNumber) {
+                  const nextDest = activeAccounts.find(
+                    (a) => a.accountNumber !== val,
+                  );
+                  setDestinationAccountNumber(nextDest?.accountNumber ?? '');
+                }
+              }}
+              disabled={locked}
+            >
+              <SelectTrigger id="mm-account">
+                <SelectValue placeholder="Select an account" />
+              </SelectTrigger>
+              <SelectContent>
+                {activeAccounts.map((acc) => (
+                  <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
+                    {acc.name ? `${acc.name} · ` : ''}
+                    {acc.accountNumber} ({formatCurrency(acc.availableBalance, acc.currency)})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {kind === 'transfer' && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="mm-destination">To account</Label>
+                {ownDestinationOptions.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={() => {
+                      const nextMode = destinationMode === 'own' ? 'external' : 'own';
+                      setDestinationMode(nextMode);
+                      setDestinationAccountNumber(
+                        nextMode === 'own'
+                          ? (ownDestinationOptions[0]?.accountNumber ?? '')
+                          : '',
+                      );
+                    }}
+                    className="text-xs font-medium text-[#475569] hover:text-[#0F172A] underline-offset-4 hover:underline cursor-pointer"
+                  >
+                    {destinationMode === 'own'
+                      ? 'Send to another customer'
+                      : 'Transfer between my accounts'}
+                  </button>
+                )}
+              </div>
+
+              {destinationMode === 'own' && ownDestinationOptions.length > 0 ? (
+                <Select
+                  value={destinationAccountNumber}
+                  onValueChange={setDestinationAccountNumber}
+                  disabled={locked}
+                >
+                  <SelectTrigger id="mm-destination">
+                    <SelectValue placeholder="Select destination account" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ownDestinationOptions.map((acc) => (
+                      <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
+                        {acc.name ? `${acc.name} · ` : ''}
+                        {acc.accountNumber} ({acc.currency})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="space-y-2">
+                  <Input
+                    id="mm-destination"
+                    placeholder="14-digit account number"
+                    inputMode="numeric"
+                    maxLength={14}
+                    value={destinationAccountNumber}
+                    onChange={(e) => setDestinationAccountNumber(e.target.value)}
+                    disabled={locked}
+                    aria-invalid={Boolean(fieldErrors.destinationAccountNumber)}
+                    required
+                  />
+                  {!needsFx && (
+                    <label className="flex items-center gap-2 text-xs text-[#475569] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={manualExternalFx}
+                        onChange={(e) => setManualExternalFx(e.target.checked)}
+                        disabled={locked}
+                        className="rounded border-[#E2E8F0]"
+                      />
+                      Recipient account uses a different currency (lock FX rate)
+                    </label>
+                  )}
+                </div>
+              )}
+              <FieldError message={fieldErrors.destinationAccountNumber} />
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_140px]">
+            <div className="space-y-1.5">
+              <Label htmlFor="mm-amount">Amount</Label>
+              <Input
+                id="mm-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="0.00"
+                className="tabular-nums"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                disabled={locked}
+                aria-invalid={Boolean(fieldErrors.amount)}
+                required
+              />
+              <FieldError message={fieldErrors.amount} />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="mm-currency">Currency</Label>
+              <Select
+                value={currency}
+                onValueChange={(v) => setCurrency(v as CurrencyCode)}
+                disabled={locked}
+              >
+                <SelectTrigger id="mm-currency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CURRENCIES.map((code) => (
+                    <SelectItem key={code} value={code}>
+                      {code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldError message={fieldErrors.requestedCurrency || fieldErrors.currency} />
+            </div>
+          </div>
+
+          {needsFx && (
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#475569]">
+                  FX rate lock ({currency} base)
+                </span>
+                {fxLock?.expiresAt && (
+                  <ExpiryCountdownPill
+                    expiresAt={fxLock.expiresAt}
+                    label="Rate locked"
+                    onExpire={() => setFxExpired(true)}
+                  />
+                )}
+              </div>
+
+              {fxMutation.isPending ? (
+                <p className="text-xs text-[#475569]">Fetching live exchange rate...</p>
+              ) : fxLock ? (
+                <div className="space-y-1 text-xs text-[#475569] tabular-nums">
+                  {sourceRate && selectedAccount?.currency && selectedAccount.currency !== currency && (
+                    <p>
+                      Source conversion: 1 {currency} = {sourceRate.toFixed(4)}{' '}
+                      {selectedAccount.currency}
+                      {Number.isFinite(numericAmount) && numericAmount > 0 && (
+                        <>
+                          {' '}
+                          (≈{' '}
+                          <span className="font-medium text-[#0F172A]">
+                            {formatCurrency(
+                              numericAmount * sourceRate,
+                              selectedAccount.currency,
+                            )}
+                          </span>
+                          )
+                        </>
+                      )}
+                    </p>
+                  )}
+                  {destRate &&
+                    selectedOwnDestination?.currency &&
+                    selectedOwnDestination.currency !== currency && (
+                      <p>
+                        Recipient conversion: 1 {currency} = {destRate.toFixed(4)}{' '}
+                        {selectedOwnDestination.currency}
+                        {Number.isFinite(numericAmount) && numericAmount > 0 && (
+                          <>
+                            {' '}
+                            (≈{' '}
+                            <span className="font-medium text-[#0F172A]">
+                              {formatCurrency(
+                                numericAmount * destRate,
+                                selectedOwnDestination.currency,
+                              )}
+                            </span>
+                            )
+                          </>
+                        )}
+                      </p>
+                    )}
+                  <div className="pt-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => fxMutation.mutate(currency)}
+                      disabled={fxMutation.isPending || locked}
+                      className="h-7 px-2 text-xs"
+                    >
+                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                      Refresh rate
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              <FieldError message={fieldErrors.lockId} />
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="mm-note">Note (optional)</Label>
+            <Input
+              id="mm-note"
+              maxLength={255}
+              placeholder={
+                kind === 'deposit'
+                  ? 'e.g. Salary'
+                  : kind === 'withdrawal'
+                    ? 'e.g. Cash'
+                    : 'e.g. Rent'
+              }
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              disabled={locked}
+              aria-invalid={Boolean(fieldErrors.note)}
+            />
+            <FieldError message={fieldErrors.note} />
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={submitMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                submitMutation.isPending ||
+                !accountNumber ||
+                !amount ||
+                (kind === 'transfer' && !destinationAccountNumber.trim()) ||
+                (needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+              }
+            >
+              {submitMutation.isPending
+                ? 'Processing...'
+                : locked
+                  ? 'Retry submission'
+                  : copy.submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

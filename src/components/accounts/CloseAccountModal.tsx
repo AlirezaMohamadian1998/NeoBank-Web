@@ -1,0 +1,268 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  accountsApi,
+  type AccountResponse,
+  type FxRateLockResponse,
+} from '@/api/accounts';
+import { isApiError } from '@/api/client';
+import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
+import { formatCurrency } from '@/lib/format';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { ExpiryCountdownPill } from '@/components/ExpiryCountdownPill';
+import { FieldError } from '@/components/FieldError';
+import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
+
+interface CloseAccountModalProps {
+  account: AccountResponse | null;
+  accounts: AccountResponse[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function CloseAccountModal({
+  account,
+  accounts,
+  open,
+  onOpenChange,
+}: CloseAccountModalProps) {
+  const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
+
+  const eligiblePayoutAccounts = useMemo(
+    () =>
+      accounts.filter(
+        (a) =>
+          a.accountNumber !== account?.accountNumber &&
+          a.status === 'ACTIVE',
+      ),
+    [accounts, account],
+  );
+
+  const [payoutAccountNumber, setPayoutAccountNumber] = useState('');
+  const [fxLock, setFxLock] = useState<FxRateLockResponse | null>(null);
+  const [fxExpired, setFxExpired] = useState(false);
+
+  const selectedPayout = eligiblePayoutAccounts.find(
+    (a) => a.accountNumber === payoutAccountNumber,
+  );
+
+  const needsFx = Boolean(
+    account &&
+      selectedPayout &&
+      account.currency &&
+      selectedPayout.currency &&
+      account.currency !== selectedPayout.currency &&
+      (account.balance ?? 0) > 0,
+  );
+
+  const fxMutation = useMutation({
+    mutationFn: (base: string) => accountsApi.createFxRateLock(base),
+    onSuccess: (lock) => {
+      setFxLock(lock);
+      setFxExpired(false);
+    },
+  });
+
+  useEffect(() => {
+    if (!open) {
+      setPayoutAccountNumber('');
+      setFxLock(null);
+      setFxExpired(false);
+      idempotency.reset();
+      return;
+    }
+    if (eligiblePayoutAccounts.length > 0 && !payoutAccountNumber) {
+      const sameCurrency = eligiblePayoutAccounts.find(
+        (a) => a.currency === account?.currency,
+      );
+      setPayoutAccountNumber(
+        sameCurrency?.accountNumber ?? eligiblePayoutAccounts[0]?.accountNumber ?? '',
+      );
+    }
+  }, [open, account, eligiblePayoutAccounts, payoutAccountNumber, idempotency]);
+
+  useEffect(() => {
+    if (!open || !needsFx || !account?.currency) {
+      setFxLock(null);
+      setFxExpired(false);
+      return;
+    }
+    fxMutation.mutate(account.currency);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, needsFx, account?.currency, payoutAccountNumber]);
+
+  const closeMutation = useMutation({
+    mutationFn: () => {
+      if (!account?.accountNumber) throw new Error('No account selected');
+      return accountsApi.close(
+        account.accountNumber,
+        {
+          payoutAccountNumber,
+          lockId: needsFx ? fxLock?.lockId : undefined,
+        },
+        idempotency.getKey(),
+      );
+    },
+    onSuccess: () => {
+      idempotency.handleSuccess();
+      toast.success('Account closed permanently.');
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      onOpenChange(false);
+    },
+    onError: (err) => {
+      idempotency.handleError(err);
+    },
+  });
+
+  const fieldErrors = isApiError(closeMutation.error)
+    ? closeMutation.error.errors
+    : {};
+
+  const conversionRate =
+    needsFx && fxLock?.rates && selectedPayout?.currency
+      ? fxLock.rates[selectedPayout.currency]
+      : undefined;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    closeMutation.mutate();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Close deposit account</DialogTitle>
+          <DialogDescription>
+            Closing{' '}
+            <span className="font-medium text-[#0F172A]">
+              {account?.name || account?.accountNumber}
+            </span>{' '}
+            is permanent and cannot be undone. Any remaining balance (
+            <span className="font-medium tabular-nums text-[#0F172A]">
+              {formatCurrency(account?.balance, account?.currency)}
+            </span>
+            ) will be sent to the payout account below.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <RetryCountdownAlert
+            error={closeMutation.error || fxMutation.error}
+            hasUncertainFailure={idempotency.hasUncertainFailure}
+          />
+
+          <div className="space-y-1.5">
+            <Label htmlFor="close-payout-account">Payout account</Label>
+            {eligiblePayoutAccounts.length === 0 ? (
+              <p className="rounded-lg border border-amber-200 bg-[#FFFBEB] p-3 text-xs text-[#B45309]">
+                You need another active deposit account to receive the closing payout.
+                Open another account first.
+              </p>
+            ) : (
+              <Select
+                value={payoutAccountNumber}
+                onValueChange={setPayoutAccountNumber}
+                disabled={idempotency.hasUncertainFailure}
+              >
+                <SelectTrigger id="close-payout-account">
+                  <SelectValue placeholder="Select payout account" />
+                </SelectTrigger>
+                <SelectContent>
+                  {eligiblePayoutAccounts.map((acc) => (
+                    <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
+                      {acc.name ? `${acc.name} · ` : ''}
+                      {acc.accountNumber} ({acc.currency})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            <FieldError message={fieldErrors.payoutAccountNumber} />
+          </div>
+
+          {needsFx && (
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#475569]">
+                  Currency conversion rate
+                </span>
+                {fxLock?.expiresAt && (
+                  <ExpiryCountdownPill
+                    expiresAt={fxLock.expiresAt}
+                    label="Rate locked"
+                    onExpire={() => setFxExpired(true)}
+                  />
+                )}
+              </div>
+              {fxMutation.isPending ? (
+                <p className="text-xs text-[#475569]">Locking FX rate...</p>
+              ) : conversionRate ? (
+                <div className="flex items-center justify-between gap-2 text-sm tabular-nums">
+                  <span className="text-[#475569]">
+                    1 {account?.currency} = {conversionRate.toFixed(4)}{' '}
+                    {selectedPayout?.currency}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => account?.currency && fxMutation.mutate(account.currency)}
+                    disabled={fxMutation.isPending}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Refresh
+                  </Button>
+                </div>
+              ) : null}
+              <FieldError message={fieldErrors.lockId} />
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={closeMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={
+                closeMutation.isPending ||
+                eligiblePayoutAccounts.length === 0 ||
+                !payoutAccountNumber ||
+                (needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+              }
+            >
+              {closeMutation.isPending ? 'Closing...' : 'Close account'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

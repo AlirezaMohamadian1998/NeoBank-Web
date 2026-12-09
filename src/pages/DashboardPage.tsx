@@ -1,0 +1,342 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  ArrowUpRight,
+  Plus,
+  Wallet,
+} from 'lucide-react';
+import { accountsApi, type AccountResponse } from '@/api/accounts';
+import { useAuth } from '@/auth/AuthContext';
+import { formatCurrency } from '@/lib/format';
+import { getAccountTypeLabel } from '@/lib/enums';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyState } from '@/components/EmptyState';
+import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
+import { TransactionRow } from '@/components/TransactionRow';
+import {
+  MoneyMovementModal,
+  type MoneyMovementKind,
+} from '@/components/accounts/MoneyMovementModal';
+import { OpenAccountModal } from '@/components/accounts/OpenAccountModal';
+
+interface CurrencySummary {
+  currency: string;
+  availableTotal: number;
+  ledgerTotal: number;
+  hasHolds: boolean;
+  accountCount: number;
+}
+
+export function DashboardPage() {
+  const { customer } = useAuth();
+  const [openAccountModal, setOpenAccountModal] = useState(false);
+  const [movementModal, setMovementModal] = useState<{
+    open: boolean;
+    kind: MoneyMovementKind;
+  }>({ open: false, kind: 'transfer' });
+
+  const accountsQuery = useQuery({
+    queryKey: ['accounts'],
+    queryFn: accountsApi.list,
+  });
+
+  const recentTxQuery = useQuery({
+    queryKey: ['transactions', 'recent'],
+    queryFn: () =>
+      accountsApi.listTransactions({
+        page: 0,
+        size: 6,
+        sort: 'createdAt,desc',
+      }),
+  });
+
+  const accounts = accountsQuery.data ?? [];
+  const openAccounts = useMemo(
+    () => accounts.filter((a) => a.status !== 'CLOSED'),
+    [accounts],
+  );
+  const hasActiveAccounts = useMemo(
+    () => accounts.some((a) => a.status === 'ACTIVE'),
+    [accounts],
+  );
+
+  // Per-currency totals — never summed across different currencies
+  const currencySummaries = useMemo<CurrencySummary[]>(() => {
+    const map = new Map<string, CurrencySummary>();
+    for (const acc of openAccounts) {
+      const code = acc.currency ?? 'USD';
+      const available = acc.availableBalance ?? 0;
+      const ledger = acc.balance ?? 0;
+      const existing = map.get(code);
+      if (existing) {
+        existing.availableTotal += available;
+        existing.ledgerTotal += ledger;
+        existing.hasHolds = existing.hasHolds || Math.abs(ledger - available) > 0.0001;
+        existing.accountCount += 1;
+      } else {
+        map.set(code, {
+          currency: code,
+          availableTotal: available,
+          ledgerTotal: ledger,
+          hasHolds: Math.abs(ledger - available) > 0.0001,
+          accountCount: 1,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [openAccounts]);
+
+  const firstName = customer?.fullName?.split(' ')[0] || 'there';
+
+  return (
+    <div className="space-y-6">
+      {/* Header + Quick Actions */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">
+            Welcome back, {firstName}
+          </h1>
+          <p className="mt-1 text-sm text-[#475569]">
+            Your available balances and recent account activity at a glance.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => setMovementModal({ open: true, kind: 'transfer' })}
+            disabled={!hasActiveAccounts}
+          >
+            <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+            Transfer
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setMovementModal({ open: true, kind: 'deposit' })}
+            disabled={!hasActiveAccounts}
+          >
+            <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
+            Deposit
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setMovementModal({ open: true, kind: 'withdrawal' })}
+            disabled={!hasActiveAccounts}
+          >
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            Withdraw
+          </Button>
+        </div>
+      </div>
+
+      {/* Per-currency Available Balance Totals */}
+      {accountsQuery.isLoading ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-32 w-full rounded-xl" />
+          <Skeleton className="h-32 w-full rounded-xl" />
+        </div>
+      ) : accountsQuery.isError ? (
+        <RetryCountdownAlert error={accountsQuery.error} />
+      ) : currencySummaries.length === 0 ? (
+        <EmptyState
+          icon={<Wallet className="h-5 w-5" />}
+          title="Open your first deposit account"
+          description="Hold USD, EUR, GBP, or TRY in Current or Savings accounts with instant transfers and FX rate locks."
+          action={
+            <Button onClick={() => setOpenAccountModal(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Open an account
+            </Button>
+          }
+        />
+      ) : (
+        <section aria-label="Available balances by currency">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {currencySummaries.map((summary) => (
+              <Card key={summary.currency}>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium uppercase tracking-wider text-[#475569]">
+                      Available balance · {summary.currency}
+                    </span>
+                    <span className="text-xs text-[#475569]">
+                      {summary.accountCount}{' '}
+                      {summary.accountCount === 1 ? 'account' : 'accounts'}
+                    </span>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-4xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                    {formatCurrency(summary.availableTotal, summary.currency)}
+                  </p>
+                  {summary.hasHolds && (
+                    <p className="mt-1.5 text-xs text-[#475569] tabular-nums">
+                      Ledger balance:{' '}
+                      <span className="font-medium text-[#0F172A]">
+                        {formatCurrency(summary.ledgerTotal, summary.currency)}
+                      </span>{' '}
+                      (includes active holds)
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Accounts overview */}
+      {openAccounts.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-[#0F172A]">Your accounts</h2>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setOpenAccountModal(true)}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Open account
+              </Button>
+              <Link
+                to="/accounts"
+                className="inline-flex items-center gap-1 text-sm font-medium text-[#475569] hover:text-[#0F172A]"
+              >
+                View all
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {openAccounts.slice(0, 6).map((account: AccountResponse) => {
+              const hasHolds =
+                Math.abs((account.balance ?? 0) - (account.availableBalance ?? 0)) >
+                0.0001;
+              return (
+                <Card key={account.accountNumber} className="flex flex-col justify-between">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <CardTitle className="truncate text-sm font-semibold">
+                          {account.name ||
+                            `${getAccountTypeLabel(account.accountType)} (${account.currency})`}
+                        </CardTitle>
+                        <CardDescription className="mt-1 text-xs tabular-nums">
+                          {getAccountTypeLabel(account.accountType)} ·{' '}
+                          {account.accountNumber}
+                        </CardDescription>
+                      </div>
+                      <StatusBadge status={account.status} />
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                      {formatCurrency(account.availableBalance, account.currency)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#475569]">Available balance</p>
+                    {hasHolds && (
+                      <p className="mt-1 text-xs text-[#475569] tabular-nums">
+                        Ledger balance:{' '}
+                        {formatCurrency(account.balance, account.currency)}
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Recent Activity */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-[#0F172A]">Recent activity</h2>
+          <Link
+            to="/transactions"
+            className="inline-flex items-center gap-1 text-sm font-medium text-[#475569] hover:text-[#0F172A]"
+          >
+            All transactions
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        <Card className="overflow-hidden">
+          {recentTxQuery.isLoading ? (
+            <div className="divide-y divide-[#E2E8F0]">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex items-center justify-between p-4">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="h-9 w-9 rounded-full" />
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-4 w-20" />
+                </div>
+              ))}
+            </div>
+          ) : recentTxQuery.isError ? (
+            <div className="p-4">
+              <RetryCountdownAlert error={recentTxQuery.error} />
+            </div>
+          ) : (recentTxQuery.data?.content?.length ?? 0) === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                className="border-0 py-6"
+                icon={<ArrowLeftRight className="h-5 w-5" />}
+                title="No transactions yet"
+                description="Once you deposit, withdraw, transfer, or pay with a card, your activity will show up here."
+                action={
+                  hasActiveAccounts ? (
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        setMovementModal({ open: true, kind: 'deposit' })
+                      }
+                    >
+                      Make your first deposit
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </div>
+          ) : (
+            <div className="divide-y divide-[#E2E8F0]">
+              {recentTxQuery.data?.content.map((item) => (
+                <TransactionRow key={item.entryReference} item={item} />
+              ))}
+            </div>
+          )}
+        </Card>
+      </section>
+
+      <OpenAccountModal
+        open={openAccountModal}
+        onOpenChange={setOpenAccountModal}
+      />
+
+      <MoneyMovementModal
+        kind={movementModal.kind}
+        accounts={accounts}
+        open={movementModal.open}
+        onOpenChange={(open) => setMovementModal((prev) => ({ ...prev, open }))}
+      />
+    </div>
+  );
+}

@@ -1,16 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Link, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { AuthProvider, useAuth } from '@/auth/AuthContext';
+import { AuthProvider } from '@/auth/AuthContext';
 import { ProtectedRoute, PublicOnlyRoute } from '@/auth/RouteGuards';
+import { AppShell } from '@/components/AppShell';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { SignupPage } from '@/pages/auth/SignupPage';
 import { CompleteSignupPage } from '@/pages/auth/CompleteSignupPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
+import { DashboardPage } from '@/pages/DashboardPage';
+import { AccountsPage } from '@/pages/AccountsPage';
 import { SecurityPage } from '@/pages/SecurityPage';
-import { NeoBankLogo } from '@/components/NeoBankLogo';
-import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/EmptyState';
+import { CreditCard, Landmark, ArrowLeftRight } from 'lucide-react';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,33 +24,19 @@ const queryClient = new QueryClient({
   },
 });
 
-function MinimalAuthShell() {
-  const { customer, signOut } = useAuth();
+function ComingSoonPlaceholder({
+  title,
+  icon,
+}: {
+  title: string;
+  icon: React.ReactNode;
+}) {
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
-      <header className="border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <NeoBankLogo />
-          <div className="flex items-center gap-4">
-            <Link
-              to="/security"
-              className="text-sm font-medium text-[#475569] hover:text-[#0F172A]"
-            >
-              Security
-            </Link>
-            <span className="text-sm text-[#475569] hidden sm:inline">
-              {customer?.fullName}
-            </span>
-            <Button variant="outline" size="sm" onClick={() => void signOut()}>
-              Sign out
-            </Button>
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl p-6">
-        <Outlet />
-      </main>
-    </div>
+    <EmptyState
+      icon={icon}
+      title={title}
+      description="This section is being built in the upcoming milestone."
+    />
   );
 }
 
@@ -63,13 +52,40 @@ export function App() {
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             </Route>
 
-            {/* Email-link completion routes work regardless of current session state */}
             <Route path="/signup/complete" element={<CompleteSignupPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
 
             <Route element={<ProtectedRoute />}>
-              <Route element={<MinimalAuthShell />}>
-                <Route path="/" element={<Navigate to="/security" replace />} />
+              <Route element={<AppShell />}>
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/accounts" element={<AccountsPage />} />
+                <Route
+                  path="/cards"
+                  element={
+                    <ComingSoonPlaceholder
+                      title="Cards"
+                      icon={<CreditCard className="h-5 w-5" />}
+                    />
+                  }
+                />
+                <Route
+                  path="/loans"
+                  element={
+                    <ComingSoonPlaceholder
+                      title="Loans"
+                      icon={<Landmark className="h-5 w-5" />}
+                    />
+                  }
+                />
+                <Route
+                  path="/transactions"
+                  element={
+                    <ComingSoonPlaceholder
+                      title="Transactions"
+                      icon={<ArrowLeftRight className="h-5 w-5" />}
+                    />
+                  }
+                />
                 <Route path="/security" element={<SecurityPage />} />
               </Route>
             </Route>

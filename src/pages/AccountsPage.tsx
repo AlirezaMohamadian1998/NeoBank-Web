@@ -1,0 +1,472 @@
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Percent,
+  Plus,
+  Snowflake,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  accountsApi,
+  type AccountResponse,
+  type SavingsInterestRateResponse,
+} from '@/api/accounts';
+import { isApiError } from '@/api/client';
+import { formatCurrency, formatDateOnly, formatPercent } from '@/lib/format';
+import { getAccountTypeLabel } from '@/lib/enums';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyState } from '@/components/EmptyState';
+import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
+import { OpenAccountModal } from '@/components/accounts/OpenAccountModal';
+import { CloseAccountModal } from '@/components/accounts/CloseAccountModal';
+import {
+  MoneyMovementModal,
+  type MoneyMovementKind,
+} from '@/components/accounts/MoneyMovementModal';
+
+type TypeFilter = 'ALL' | 'CURRENT' | 'SAVINGS';
+
+export function AccountsPage() {
+  const queryClient = useQueryClient();
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
+  const [showClosed, setShowClosed] = useState(false);
+
+  const [openModal, setOpenModal] = useState(false);
+  const [closingAccount, setClosingAccount] = useState<AccountResponse | null>(null);
+  const [movementModal, setMovementModal] = useState<{
+    open: boolean;
+    kind: MoneyMovementKind;
+    accountNumber?: string;
+  }>({ open: false, kind: 'deposit' });
+
+  const accountsQuery = useQuery({
+    queryKey: ['accounts'],
+    queryFn: accountsApi.list,
+  });
+
+  const ratesQuery = useQuery({
+    queryKey: ['savings', 'interest-rates'],
+    queryFn: accountsApi.listSavingsRates,
+  });
+
+  const freezeMutation = useMutation({
+    mutationFn: ({
+      accountNumber,
+      freeze,
+    }: {
+      accountNumber: string;
+      freeze: boolean;
+    }) =>
+      freeze
+        ? accountsApi.freeze(accountNumber)
+        : accountsApi.unfreeze(accountNumber),
+    onSuccess: (updated) => {
+      toast.success(
+        updated.status === 'FROZEN'
+          ? 'Account frozen. You can unfreeze it anytime.'
+          : 'Account unfrozen and active.',
+      );
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    },
+    onError: (err) => {
+      if (isApiError(err)) toast.error(err.detail);
+    },
+  });
+
+  const accounts = accountsQuery.data ?? [];
+
+  const filteredAccounts = useMemo(() => {
+    return accounts.filter((a) => {
+      if (!showClosed && a.status === 'CLOSED') return false;
+      if (typeFilter !== 'ALL' && a.accountType !== typeFilter) return false;
+      return true;
+    });
+  }, [accounts, typeFilter, showClosed]);
+
+  const closedCount = useMemo(
+    () => accounts.filter((a) => a.status === 'CLOSED').length,
+    [accounts],
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">
+            Accounts
+          </h1>
+          <p className="mt-1 text-sm text-[#475569]">
+            Manage your Current and Savings deposit accounts and review tiered savings
+            interest schedules.
+          </p>
+        </div>
+        <Button onClick={() => setOpenModal(true)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Open account
+        </Button>
+      </div>
+
+      <Tabs defaultValue="accounts">
+        <TabsList>
+          <TabsTrigger value="accounts">Deposit accounts</TabsTrigger>
+          <TabsTrigger value="rates">Savings interest rates</TabsTrigger>
+        </TabsList>
+
+        {/* Deposit Accounts Tab */}
+        <TabsContent value="accounts" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-1">
+              {(['ALL', 'CURRENT', 'SAVINGS'] as const).map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  onClick={() => setTypeFilter(filter)}
+                  className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
+                    typeFilter === filter
+                      ? 'bg-[#0F172A] text-white'
+                      : 'text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {filter === 'ALL'
+                    ? 'All'
+                    : filter === 'CURRENT'
+                      ? 'Current'
+                      : 'Savings'}
+                </button>
+              ))}
+            </div>
+
+            {closedCount > 0 && (
+              <label className="flex items-center gap-2 text-xs text-[#475569] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showClosed}
+                  onChange={(e) => setShowClosed(e.target.checked)}
+                  className="rounded border-[#E2E8F0]"
+                />
+                Show closed accounts ({closedCount})
+              </label>
+            )}
+          </div>
+
+          {accountsQuery.isLoading ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Skeleton className="h-52 w-full rounded-xl" />
+              <Skeleton className="h-52 w-full rounded-xl" />
+            </div>
+          ) : accountsQuery.isError ? (
+            <RetryCountdownAlert error={accountsQuery.error} />
+          ) : filteredAccounts.length === 0 ? (
+            <EmptyState
+              icon={<Wallet className="h-5 w-5" />}
+              title="No matching accounts"
+              description={
+                accounts.length === 0
+                  ? 'Open your first Current or Savings account in USD, EUR, GBP, or TRY.'
+                  : 'No accounts match your current filter.'
+              }
+              action={
+                <Button onClick={() => setOpenModal(true)}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Open account
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {filteredAccounts.map((account) => {
+                const isActive = account.status === 'ACTIVE';
+                const isFrozen = account.status === 'FROZEN';
+                const isClosed = account.status === 'CLOSED';
+                const hasHolds =
+                  Math.abs((account.balance ?? 0) - (account.availableBalance ?? 0)) >
+                  0.0001;
+                const isFreezingThis =
+                  freezeMutation.isPending &&
+                  freezeMutation.variables?.accountNumber === account.accountNumber;
+
+                return (
+                  <Card
+                    key={account.accountNumber}
+                    className={isClosed ? 'opacity-75' : undefined}
+                  >
+                    <CardHeader className="pb-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <CardTitle className="truncate">
+                            {account.name ||
+                              `${getAccountTypeLabel(account.accountType)} account`}
+                          </CardTitle>
+                          <CardDescription className="mt-1 text-xs tabular-nums">
+                            {getAccountTypeLabel(account.accountType)} ·{' '}
+                            {account.currency} · {account.accountNumber}
+                          </CardDescription>
+                        </div>
+                        <StatusBadge status={account.status} />
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="space-y-4">
+                      <div>
+                        <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                          {formatCurrency(account.availableBalance, account.currency)}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#475569]">
+                          Available balance
+                        </p>
+                        {hasHolds && (
+                          <p className="mt-1 text-xs text-[#475569] tabular-nums">
+                            Ledger balance:{' '}
+                            <span className="font-medium text-[#0F172A]">
+                              {formatCurrency(account.balance, account.currency)}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Savings accrued interest panel */}
+                      {account.savingsInterest && !isClosed && (
+                        <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="flex items-center gap-1.5 font-medium text-[#475569]">
+                              <Percent className="h-3.5 w-3.5" aria-hidden="true" />
+                              Accrued interest
+                            </span>
+                            <span className="font-semibold text-[#047857] tabular-nums">
+                              +{formatCurrency(
+                                account.savingsInterest.accruedInterest,
+                                account.currency,
+                              )}
+                            </span>
+                          </div>
+                          {account.savingsInterest.nextPaymentDate && (
+                            <p className="text-xs text-[#475569]">
+                              Next interest payment:{' '}
+                              <span className="font-medium text-[#0F172A]">
+                                {formatDateOnly(account.savingsInterest.nextPaymentDate)}
+                              </span>
+                            </p>
+                          )}
+                          {(account.savingsInterest.accruedBreakdown?.length ?? 0) > 0 && (
+                            <div className="space-y-1 border-t border-[#E2E8F0] pt-2 text-xs text-[#475569] tabular-nums">
+                              {account.savingsInterest.accruedBreakdown?.map((line, idx) => (
+                                <div key={idx} className="flex items-center justify-between">
+                                  <span>
+                                    From {formatCurrency(line.lowerLimit, account.currency)} @{' '}
+                                    {formatPercent((line.annualRate ?? 0) * 100)}
+                                  </span>
+                                  <span className="font-medium text-[#0F172A]">
+                                    {formatCurrency(line.amount, account.currency)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {isClosed && account.payoutAccountNumber && (
+                        <p className="text-xs text-[#475569] tabular-nums">
+                          Closing balance sent to account {account.payoutAccountNumber}.
+                        </p>
+                      )}
+                    </CardContent>
+
+                    {!isClosed && (
+                      <CardFooter className="flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-4">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!isActive}
+                          onClick={() =>
+                            setMovementModal({
+                              open: true,
+                              kind: 'deposit',
+                              accountNumber: account.accountNumber,
+                            })
+                          }
+                        >
+                          <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                          Deposit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!isActive}
+                          onClick={() =>
+                            setMovementModal({
+                              open: true,
+                              kind: 'withdrawal',
+                              accountNumber: account.accountNumber,
+                            })
+                          }
+                        >
+                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          Withdraw
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!isActive}
+                          onClick={() =>
+                            setMovementModal({
+                              open: true,
+                              kind: 'transfer',
+                              accountNumber: account.accountNumber,
+                            })
+                          }
+                        >
+                          <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          Transfer
+                        </Button>
+
+                        <div className="ml-auto flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={isFreezingThis}
+                            onClick={() =>
+                              account.accountNumber &&
+                              freezeMutation.mutate({
+                                accountNumber: account.accountNumber,
+                                freeze: !isFrozen,
+                              })
+                            }
+                          >
+                            <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
+                            {isFreezingThis
+                              ? 'Updating...'
+                              : isFrozen
+                                ? 'Unfreeze'
+                                : 'Freeze'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-[#BE123C] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
+                            onClick={() => setClosingAccount(account)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Close
+                          </Button>
+                        </div>
+                      </CardFooter>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Savings Interest Rates Tab */}
+        <TabsContent value="rates" className="space-y-4">
+          {ratesQuery.isLoading ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Skeleton className="h-56 w-full rounded-xl" />
+              <Skeleton className="h-56 w-full rounded-xl" />
+            </div>
+          ) : ratesQuery.isError ? (
+            <RetryCountdownAlert error={ratesQuery.error} />
+          ) : (ratesQuery.data?.length ?? 0) === 0 ? (
+            <EmptyState
+              icon={<Percent className="h-5 w-5" />}
+              title="No interest rate schedules available"
+              description="Savings interest rates will appear here once published."
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {ratesQuery.data?.map((schedule: SavingsInterestRateResponse) => (
+                <Card key={schedule.currency}>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle>{schedule.currency} Savings</CardTitle>
+                      <span className="text-xs text-[#475569]">
+                        Effective {formatDateOnly(schedule.effectiveDate)}
+                      </span>
+                    </div>
+                    <CardDescription className="tabular-nums">
+                      Minimum daily balance to earn interest:{' '}
+                      <span className="font-medium text-[#0F172A]">
+                        {formatCurrency(schedule.minimumBalance, schedule.currency)}
+                      </span>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Balance tier</TableHead>
+                          <TableHead className="text-right">Annual rate</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {schedule.tiers?.map((tier, idx) => {
+                          const nextTier = schedule.tiers?.[idx + 1];
+                          const bandLabel = nextTier
+                            ? `${formatCurrency(tier.lowerLimit, schedule.currency)} – ${formatCurrency(nextTier.lowerLimit, schedule.currency)}`
+                            : `${formatCurrency(tier.lowerLimit, schedule.currency)}+`;
+                          return (
+                            <TableRow key={idx}>
+                              <TableCell className="tabular-nums">{bandLabel}</TableCell>
+                              <TableCell className="text-right font-semibold tabular-nums text-[#047857]">
+                                {formatPercent((tier.annualRate ?? 0) * 100)}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      <OpenAccountModal open={openModal} onOpenChange={setOpenModal} />
+
+      <CloseAccountModal
+        account={closingAccount}
+        accounts={accounts}
+        open={Boolean(closingAccount)}
+        onOpenChange={(open) => {
+          if (!open) setClosingAccount(null);
+        }}
+      />
+
+      <MoneyMovementModal
+        kind={movementModal.kind}
+        accounts={accounts}
+        defaultAccountNumber={movementModal.accountNumber}
+        open={movementModal.open}
+        onOpenChange={(open) => setMovementModal((prev) => ({ ...prev, open }))}
+      />
+    </div>
+  );
+}
