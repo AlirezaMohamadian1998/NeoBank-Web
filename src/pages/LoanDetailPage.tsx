@@ -1,0 +1,353 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Landmark,
+  Settings2,
+} from 'lucide-react';
+import { accountsApi } from '@/api/accounts';
+import { loansApi, type LoanInstallmentResponse } from '@/api/loans';
+import { formatCurrency, formatDateOnly, formatPercent } from '@/lib/format';
+import { getStatusMeta } from '@/lib/enums';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatusBadge } from '@/components/StatusBadge';
+import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
+import {
+  ChangeRepaymentAccountModal,
+  LoanPayoffModal,
+  LoanRepaymentModal,
+} from '@/components/loans/LoanModals';
+
+export function LoanDetailPage() {
+  const { loanReference } = useParams<{ loanReference: string }>();
+  const [page, setPage] = useState(0);
+
+  const [repayOpen, setRepayOpen] = useState(false);
+  const [changeAccountOpen, setChangeAccountOpen] = useState(false);
+  const [payoffOpen, setPayoffOpen] = useState(false);
+
+  const accountsQuery = useQuery({
+    queryKey: ['accounts'],
+    queryFn: accountsApi.list,
+  });
+
+  const loanQuery = useQuery({
+    queryKey: ['loans', loanReference],
+    queryFn: () => loansApi.get(loanReference!),
+    enabled: Boolean(loanReference),
+  });
+
+  const installmentsQuery = useQuery({
+    queryKey: ['loans', loanReference, 'installments', page],
+    queryFn: () =>
+      loansApi.listInstallments(loanReference!, { page, size: 12 }),
+    enabled: Boolean(loanReference),
+  });
+
+  const loan = loanQuery.data;
+  const accounts = accountsQuery.data ?? [];
+  const isActive = loan?.status === 'ACTIVE';
+
+  const installments = installmentsQuery.data?.content ?? [];
+  const pageInfo = installmentsQuery.data?.page;
+  const totalPages = pageInfo?.totalPages ?? 1;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link
+          to="/loans"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#475569] hover:text-[#0F172A]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to loans
+        </Link>
+      </div>
+
+      {loanQuery.isLoading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </div>
+      ) : loanQuery.isError ? (
+        <RetryCountdownAlert error={loanQuery.error} />
+      ) : loan ? (
+        <>
+          {/* Header & primary actions */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                  {formatCurrency(loan.principal, loan.currency)} Personal Loan
+                </h1>
+                {loan.overdue && <StatusBadge status="OVERDUE" />}
+                {loan.status === 'PAID_OFF' && (
+                  <span className="inline-flex items-center gap-1 text-sm font-medium text-[#047857]">
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    Paid off
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-sm text-[#475569] tabular-nums">
+                Reference {loan.loanReference} · {loan.termMonths} monthly installments ·{' '}
+                {formatPercent((loan.annualInterestRate ?? 0) * 100)} fixed APR
+              </p>
+            </div>
+
+            {isActive && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={() => setRepayOpen(true)}>Make repayment</Button>
+                <Button variant="outline" onClick={() => setPayoffOpen(true)}>
+                  Pay off early
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Key metrics */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs uppercase tracking-wider">
+                  Outstanding principal
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                  {formatCurrency(loan.outstandingPrincipal, loan.currency)}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs uppercase tracking-wider">
+                  Regular installment
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                  {formatCurrency(loan.installmentAmount, loan.currency)}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs uppercase tracking-wider">
+                  Next due date
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                  {loan.nextDueDate ? formatDateOnly(loan.nextDueDate) : '—'}
+                </p>
+                {loan.nextInstallmentAmount !== undefined &&
+                  loan.nextInstallmentAmount !== null && (
+                    <p className="mt-0.5 text-xs text-[#475569] tabular-nums">
+                      {formatCurrency(loan.nextInstallmentAmount, loan.currency)} due
+                    </p>
+                  )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardDescription className="text-xs uppercase tracking-wider">
+                    Repayment account
+                  </CardDescription>
+                  {isActive && (
+                    <button
+                      type="button"
+                      onClick={() => setChangeAccountOpen(true)}
+                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#0F172A] underline-offset-4 hover:underline"
+                    >
+                      <Settings2 className="h-3 w-3" aria-hidden="true" />
+                      Change
+                    </button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm font-semibold text-[#0F172A] tabular-nums">
+                  {loan.repaymentAccountNumber}
+                </p>
+                <p className="mt-1 text-xs text-[#475569] tabular-nums">
+                  Disbursed to {loan.disbursementAccountNumber}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Installment schedule */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                  Installment schedule
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  Monthly breakdown of principal, interest, and any applicable late fees.
+                </CardDescription>
+              </div>
+              {pageInfo && (
+                <span className="text-xs text-[#475569] tabular-nums">
+                  {pageInfo.totalElements ?? 0} installments
+                </span>
+              )}
+            </CardHeader>
+            <CardContent className="p-0">
+              {installmentsQuery.isLoading ? (
+                <div className="p-6 space-y-2.5">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ) : installmentsQuery.isError ? (
+                <div className="p-6">
+                  <RetryCountdownAlert error={installmentsQuery.error} />
+                </div>
+              ) : (
+                <>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>#</TableHead>
+                        <TableHead>Due date</TableHead>
+                        <TableHead className="text-right">Principal</TableHead>
+                        <TableHead className="text-right">Interest</TableHead>
+                        <TableHead className="text-right">Total</TableHead>
+                        <TableHead className="text-right">Fees / Penalty</TableHead>
+                        <TableHead className="text-right">Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {installments.map((inst: LoanInstallmentResponse) => {
+                        const fees =
+                          (inst.lateFee ?? 0) + (inst.penaltyInterest ?? 0);
+                        const statusMeta = getStatusMeta(inst.status);
+                        return (
+                          <TableRow key={inst.installmentNumber}>
+                            <TableCell className="tabular-nums font-medium">
+                              {inst.installmentNumber}
+                            </TableCell>
+                            <TableCell className="tabular-nums whitespace-nowrap">
+                              {formatDateOnly(inst.dueDate)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {formatCurrency(inst.principalAmount, loan.currency)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {formatCurrency(inst.interestAmount, loan.currency)}
+                            </TableCell>
+                            <TableCell className="text-right font-semibold tabular-nums">
+                              {formatCurrency(inst.amount, loan.currency)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {fees > 0 ? (
+                                <span className="font-medium text-[#BE123C]">
+                                  {formatCurrency(fees, loan.currency)}
+                                </span>
+                              ) : (
+                                <span className="text-[#475569]">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {statusMeta.showBadge ? (
+                                <StatusBadge status={inst.status} />
+                              ) : (
+                                <span className="text-xs text-[#475569]">
+                                  {statusMeta.label}
+                                </span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+
+                  {totalPages > 1 && (
+                    <div className="flex items-center justify-between border-t border-[#E2E8F0] px-4 py-3 text-xs text-[#475569]">
+                      <span className="tabular-nums">
+                        Page {page + 1} of {totalPages}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={page === 0}
+                          onClick={() => setPage((p) => Math.max(0, p - 1))}
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                          Previous
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={page + 1 >= totalPages}
+                          onClick={() => setPage((p) => p + 1)}
+                        >
+                          Next
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <LoanRepaymentModal
+            loan={loan}
+            open={repayOpen}
+            onOpenChange={setRepayOpen}
+          />
+
+          <ChangeRepaymentAccountModal
+            loan={loan}
+            accounts={accounts}
+            open={changeAccountOpen}
+            onOpenChange={setChangeAccountOpen}
+          />
+
+          <LoanPayoffModal
+            loan={loan}
+            accounts={accounts}
+            open={payoffOpen}
+            onOpenChange={setPayoffOpen}
+          />
+        </>
+      ) : (
+        <div className="flex items-center gap-2 text-sm text-[#475569]">
+          <Landmark className="h-4 w-4" />
+          Loan not found.
+        </div>
+      )}
+    </div>
+  );
+}
