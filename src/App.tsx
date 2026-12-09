@@ -14,9 +14,8 @@ import { AccountsPage } from '@/pages/AccountsPage';
 import { CardsPage } from '@/pages/CardsPage';
 import { LoansPage } from '@/pages/LoansPage';
 import { LoanDetailPage } from '@/pages/LoanDetailPage';
+import { TransactionsPage } from '@/pages/TransactionsPage';
 import { SecurityPage } from '@/pages/SecurityPage';
-import { EmptyState } from '@/components/EmptyState';
-import { ArrowLeftRight } from 'lucide-react';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,22 +25,6 @@ const queryClient = new QueryClient({
     },
   },
 });
-
-function ComingSoonPlaceholder({
-  title,
-  icon,
-}: {
-  title: string;
-  icon: React.ReactNode;
-}) {
-  return (
-    <EmptyState
-      icon={icon}
-      title={title}
-      description="This section is being built in the upcoming milestone."
-    />
-  );
-}
 
 export function App() {
   return (
@@ -65,15 +48,7 @@ export function App() {
                 <Route path="/cards" element={<CardsPage />} />
                 <Route path="/loans" element={<LoansPage />} />
                 <Route path="/loans/:loanReference" element={<LoanDetailPage />} />
-                <Route
-                  path="/transactions"
-                  element={
-                    <ComingSoonPlaceholder
-                      title="Transactions"
-                      icon={<ArrowLeftRight className="h-5 w-5" />}
-                    />
-                  }
-                />
+                <Route path="/transactions" element={<TransactionsPage />} />
                 <Route path="/security" element={<SecurityPage />} />
               </Route>
             </Route>

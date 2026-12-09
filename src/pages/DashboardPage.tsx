@@ -26,6 +26,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyState } from '@/components/EmptyState';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import { TransactionRow } from '@/components/TransactionRow';
+import { TransactionDetailDrawer } from '@/components/transactions/TransactionDetailDrawer';
 import {
   MoneyMovementModal,
   type MoneyMovementKind,
@@ -43,6 +44,7 @@ interface CurrencySummary {
 export function DashboardPage() {
   const { customer } = useAuth();
   const [openAccountModal, setOpenAccountModal] = useState(false);
+  const [selectedTxRef, setSelectedTxRef] = useState<string | null>(null);
   const [movementModal, setMovementModal] = useState<{
     open: boolean;
     kind: MoneyMovementKind;
@@ -319,7 +321,15 @@ export function DashboardPage() {
           ) : (
             <div className="divide-y divide-[#E2E8F0]">
               {recentTxQuery.data?.content.map((item) => (
-                <TransactionRow key={item.entryReference} item={item} />
+                <TransactionRow
+                  key={item.entryReference}
+                  item={item}
+                  onSelect={(selected) => {
+                    if (selected.transactionReference) {
+                      setSelectedTxRef(selected.transactionReference);
+                    }
+                  }}
+                />
               ))}
             </div>
           )}
@@ -336,6 +346,15 @@ export function DashboardPage() {
         accounts={accounts}
         open={movementModal.open}
         onOpenChange={(open) => setMovementModal((prev) => ({ ...prev, open }))}
+      />
+
+      <TransactionDetailDrawer
+        transactionReference={selectedTxRef}
+        open={Boolean(selectedTxRef)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTxRef(null);
+        }}
+        onSelectReference={(ref) => setSelectedTxRef(ref)}
       />
     </div>
   );
