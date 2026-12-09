@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -91,24 +91,35 @@ export function CreditCardRepayModal({
     },
   });
 
+  const wasOpenRef = useRef(false);
+  const { reset: resetIdempotency } = idempotency;
+
   useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+
     if (!open) {
-      setAmount('');
-      setFxLock(null);
-      setFxExpired(false);
-      idempotency.reset();
+      if (wasOpen) {
+        setAmount('');
+        setFxLock(null);
+        setFxExpired(false);
+        resetIdempotency();
+      }
       return;
     }
-    const sameCurr = activeCurrentAccounts.find(
-      (a) => a.currency === card?.currency,
-    );
-    setSourceAccountNumber(
-      sameCurr?.accountNumber ?? activeCurrentAccounts[0]?.accountNumber ?? '',
-    );
-    if ((card?.balance ?? 0) > 0) {
-      setAmount(String(card?.balance));
+
+    if (!wasOpen) {
+      const sameCurr = activeCurrentAccounts.find(
+        (a) => a.currency === card?.currency,
+      );
+      setSourceAccountNumber(
+        sameCurr?.accountNumber ?? activeCurrentAccounts[0]?.accountNumber ?? '',
+      );
+      if ((card?.balance ?? 0) > 0) {
+        setAmount(String(card?.balance));
+      }
     }
-  }, [open, card, activeCurrentAccounts, idempotency]);
+  }, [open, card?.currency, card?.balance, activeCurrentAccounts, resetIdempotency]);
 
   useEffect(() => {
     if (!open || !needsFx || !card?.currency) {
@@ -318,20 +329,31 @@ export function CreditCardPayoutModal({
     },
   });
 
+  const wasOpenRef = useRef(false);
+  const { reset: resetIdempotency } = idempotency;
+
   useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+
     if (!open) {
-      setFxLock(null);
-      setFxExpired(false);
-      idempotency.reset();
+      if (wasOpen) {
+        setFxLock(null);
+        setFxExpired(false);
+        resetIdempotency();
+      }
       return;
     }
-    const sameCurr = activeCurrentAccounts.find(
-      (a) => a.currency === card?.currency,
-    );
-    setDestinationAccountNumber(
-      sameCurr?.accountNumber ?? activeCurrentAccounts[0]?.accountNumber ?? '',
-    );
-  }, [open, card, activeCurrentAccounts, idempotency]);
+
+    if (!wasOpen) {
+      const sameCurr = activeCurrentAccounts.find(
+        (a) => a.currency === card?.currency,
+      );
+      setDestinationAccountNumber(
+        sameCurr?.accountNumber ?? activeCurrentAccounts[0]?.accountNumber ?? '',
+      );
+    }
+  }, [open, card?.currency, activeCurrentAccounts, resetIdempotency]);
 
   useEffect(() => {
     if (!open || !needsFx || !card?.currency) {

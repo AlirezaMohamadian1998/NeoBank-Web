@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { cardsApi, type CardAuthorizationListItem } from '@/api/cards';
@@ -48,16 +48,27 @@ export function CaptureAuthorizationModal({
   const [merchantAccountNumber, setMerchantAccountNumber] = useState('');
   const [amount, setAmount] = useState('');
 
+  const wasOpenRef = useRef(false);
+  const { reset: resetIdempotency } = idempotency;
+
   useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+
     if (!open) {
-      idempotency.reset();
+      if (wasOpen) {
+        resetIdempotency();
+      }
       return;
     }
-    setAmount(authorization?.amount !== undefined ? String(authorization.amount) : '');
-    setMerchantAccountNumber(
-      defaultMerchantAccount || merchantAccounts[0]?.accountNumber || '',
-    );
-  }, [open, authorization, defaultMerchantAccount, merchantAccounts, idempotency]);
+
+    if (!wasOpen) {
+      setAmount(authorization?.amount !== undefined ? String(authorization.amount) : '');
+      setMerchantAccountNumber(
+        defaultMerchantAccount || merchantAccounts[0]?.accountNumber || '',
+      );
+    }
+  }, [open, authorization?.amount, defaultMerchantAccount, merchantAccounts, resetIdempotency]);
 
   const mutation = useMutation({
     mutationFn: () => {

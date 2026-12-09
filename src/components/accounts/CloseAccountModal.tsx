@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -82,15 +82,24 @@ export function CloseAccountModal({
     },
   });
 
+  const wasOpenRef = useRef(false);
+  const { reset: resetIdempotency } = idempotency;
+
   useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+
     if (!open) {
-      setPayoutAccountNumber('');
-      setFxLock(null);
-      setFxExpired(false);
-      idempotency.reset();
+      if (wasOpen) {
+        setPayoutAccountNumber('');
+        setFxLock(null);
+        setFxExpired(false);
+        resetIdempotency();
+      }
       return;
     }
-    if (eligiblePayoutAccounts.length > 0 && !payoutAccountNumber) {
+
+    if (!wasOpen && eligiblePayoutAccounts.length > 0) {
       const sameCurrency = eligiblePayoutAccounts.find(
         (a) => a.currency === account?.currency,
       );
@@ -98,7 +107,7 @@ export function CloseAccountModal({
         sameCurrency?.accountNumber ?? eligiblePayoutAccounts[0]?.accountNumber ?? '',
       );
     }
-  }, [open, account, eligiblePayoutAccounts, payoutAccountNumber, idempotency]);
+  }, [open, account?.currency, eligiblePayoutAccounts, resetIdempotency]);
 
   useEffect(() => {
     if (!open || !needsFx || !account?.currency) {

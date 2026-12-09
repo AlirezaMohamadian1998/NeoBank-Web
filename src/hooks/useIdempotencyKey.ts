@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { generateIdempotencyKey, isApiError } from '@/api/client';
 
 /**
@@ -42,11 +42,14 @@ export function useIdempotencyKey() {
     setHasUncertainFailure(false);
   }, []);
 
-  return {
-    getKey,
-    hasUncertainFailure,
-    handleSuccess,
-    handleError,
-    reset,
-  };
+  return useMemo(
+    () => ({
+      getKey,
+      hasUncertainFailure,
+      handleSuccess,
+      handleError,
+      reset,
+    }),
+    [getKey, hasUncertainFailure, handleSuccess, handleError, reset],
+  );
 }

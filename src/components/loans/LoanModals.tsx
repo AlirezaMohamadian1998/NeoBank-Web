@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -75,19 +75,30 @@ export function ApplyLoanModal({
     [activeCurrentAccounts, selectedDisbursement],
   );
 
+  const wasOpenRef = useRef(false);
+  const { reset: resetIdempotency } = idempotency;
+
   useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+
     if (!open) {
-      setPrincipal('');
-      setTermMonths('12');
-      idempotency.reset();
+      if (wasOpen) {
+        setPrincipal('');
+        setTermMonths('12');
+        resetIdempotency();
+      }
       return;
     }
-    const first = activeCurrentAccounts[0];
-    if (first?.accountNumber) {
-      setDisbursementAccountNumber(first.accountNumber);
-      setRepaymentAccountNumber(first.accountNumber);
+
+    if (!wasOpen) {
+      const first = activeCurrentAccounts[0];
+      if (first?.accountNumber) {
+        setDisbursementAccountNumber(first.accountNumber);
+        setRepaymentAccountNumber(first.accountNumber);
+      }
     }
-  }, [open, activeCurrentAccounts, idempotency]);
+  }, [open, activeCurrentAccounts, resetIdempotency]);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -274,12 +285,14 @@ export function LoanRepaymentModal({
     'DUE_AND_OVERDUE',
   );
 
+  const { reset: resetIdempotency } = idempotency;
+
   useEffect(() => {
     if (!open) {
       setScope('DUE_AND_OVERDUE');
-      idempotency.reset();
+      resetIdempotency();
     }
-  }, [open, idempotency]);
+  }, [open, resetIdempotency]);
 
   const mutation = useMutation({
     mutationFn: () => {

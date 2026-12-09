@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -134,38 +134,48 @@ export function MoneyMovementModal({
     },
   });
 
-  // Reset form when dialog opens/closes
+  const wasOpenRef = useRef(false);
+  const { reset: resetIdempotency } = idempotency;
+
+  // Initialize form only when dialog transitions closed -> open, and clean up on close
   useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+
     if (!open) {
-      setAmount('');
-      setNote('');
-      setFxLock(null);
-      setFxExpired(false);
-      setManualExternalFx(false);
-      idempotency.reset();
+      if (wasOpen) {
+        setAmount('');
+        setNote('');
+        setFxLock(null);
+        setFxExpired(false);
+        setManualExternalFx(false);
+        resetIdempotency();
+      }
       return;
     }
 
-    const initialAccount =
-      activeAccounts.find((a) => a.accountNumber === defaultAccountNumber) ??
-      activeAccounts[0];
-    if (initialAccount?.accountNumber) {
-      setAccountNumber(initialAccount.accountNumber);
-      if (initialAccount.currency) {
-        setCurrency(initialAccount.currency as CurrencyCode);
+    if (!wasOpen) {
+      const initialAccount =
+        activeAccounts.find((a) => a.accountNumber === defaultAccountNumber) ??
+        activeAccounts[0];
+      if (initialAccount?.accountNumber) {
+        setAccountNumber(initialAccount.accountNumber);
+        if (initialAccount.currency) {
+          setCurrency(initialAccount.currency as CurrencyCode);
+        }
+      }
+      const otherOwn = activeAccounts.filter(
+        (a) => a.accountNumber !== initialAccount?.accountNumber,
+      );
+      if (otherOwn.length > 0) {
+        setDestinationMode('own');
+        setDestinationAccountNumber(otherOwn[0].accountNumber ?? '');
+      } else {
+        setDestinationMode('external');
+        setDestinationAccountNumber('');
       }
     }
-    const otherOwn = activeAccounts.filter(
-      (a) => a.accountNumber !== initialAccount?.accountNumber,
-    );
-    if (otherOwn.length > 0) {
-      setDestinationMode('own');
-      setDestinationAccountNumber(otherOwn[0].accountNumber ?? '');
-    } else {
-      setDestinationMode('external');
-      setDestinationAccountNumber('');
-    }
-  }, [open, defaultAccountNumber, activeAccounts, idempotency]);
+  }, [open, defaultAccountNumber, activeAccounts, resetIdempotency]);
 
   // Automatically fetch FX rate lock whenever conversion is needed
   useEffect(() => {

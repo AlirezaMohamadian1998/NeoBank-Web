@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { cardsApi } from '@/api/cards';
@@ -52,17 +52,28 @@ export function CardPaymentModal({
   );
   const [note, setNote] = useState('');
 
+  const wasOpenRef = useRef(false);
+  const { reset: resetIdempotency } = idempotency;
+
   useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+
     if (!open) {
-      setMerchantName('');
-      setMerchantAccountNumber('');
-      setAmount('');
-      setNote('');
-      idempotency.reset();
+      if (wasOpen) {
+        setMerchantName('');
+        setMerchantAccountNumber('');
+        setAmount('');
+        setNote('');
+        resetIdempotency();
+      }
       return;
     }
-    setCurrency((defaultCurrency as CurrencyCode) || 'USD');
-  }, [open, defaultCurrency, idempotency]);
+
+    if (!wasOpen) {
+      setCurrency((defaultCurrency as CurrencyCode) || 'USD');
+    }
+  }, [open, defaultCurrency, resetIdempotency]);
 
   const mutation = useMutation({
     mutationFn: () => {
