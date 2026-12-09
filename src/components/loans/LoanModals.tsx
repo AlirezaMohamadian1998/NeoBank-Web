@@ -319,7 +319,7 @@ export function LoanRepaymentModal({
           <DialogTitle>Make a loan repayment</DialogTitle>
           <DialogDescription>
             Collected from your repayment account{' '}
-            <span className="font-medium text-[#0F172A] tabular-nums">
+            <span className="font-medium text-[#F8FAFC] tabular-nums">
               {loan?.repaymentAccountNumber}
             </span>
             . Choose which installments to pay now.
@@ -345,8 +345,8 @@ export function LoanRepaymentModal({
                   key={option}
                   className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${
                     scope === option
-                      ? 'border-[#0F172A] bg-slate-50'
-                      : 'border-[#E2E8F0] hover:bg-slate-50/60'
+                      ? 'border-[#F8FAFC] bg-[#161F31]'
+                      : 'border-white/[0.08] hover:bg-white/[0.04]'
                   }`}
                 >
                   <input
@@ -356,13 +356,13 @@ export function LoanRepaymentModal({
                     checked={scope === option}
                     onChange={() => setScope(option)}
                     disabled={locked}
-                    className="mt-0.5 accent-[#0F172A]"
+                    className="mt-0.5 accent-[#F8FAFC]"
                   />
                   <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-[#0F172A]">
+                    <p className="text-sm font-medium text-[#F8FAFC]">
                       {LOAN_REPAYMENT_SCOPE_LABELS[option]}
                     </p>
-                    <p className="text-xs text-[#475569]">
+                    <p className="text-xs text-[#94A3B8]">
                       {LOAN_REPAYMENT_SCOPE_DESCRIPTIONS[option]}
                     </p>
                   </div>
@@ -609,9 +609,9 @@ export function LoanPayoffModal({
           {quoteMutation.isPending ? (
             <Skeleton className="h-36 w-full rounded-lg" />
           ) : quote ? (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5 text-xs">
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold uppercase tracking-wider text-[#475569]">
+                <span className="font-semibold uppercase tracking-wider text-[#94A3B8]">
                   Payoff quote
                 </span>
                 {quote.expiresAt && (
@@ -626,46 +626,46 @@ export function LoanPayoffModal({
               <div className="space-y-1.5 tabular-nums">
                 {(quote.overdueAmount ?? 0) > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-[#475569]">Overdue installments</span>
-                    <span className="font-medium text-[#0F172A]">
+                    <span className="text-[#94A3B8]">Overdue installments</span>
+                    <span className="font-medium text-[#F8FAFC]">
                       {formatCurrency(quote.overdueAmount, quote.currency)}
                     </span>
                   </div>
                 )}
                 {(quote.lateFees ?? 0) > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-[#475569]">Late fees</span>
-                    <span className="font-medium text-[#0F172A]">
+                    <span className="text-[#94A3B8]">Late fees</span>
+                    <span className="font-medium text-[#F8FAFC]">
                       {formatCurrency(quote.lateFees, quote.currency)}
                     </span>
                   </div>
                 )}
                 {(quote.penaltyInterest ?? 0) > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-[#475569]">Penalty interest</span>
-                    <span className="font-medium text-[#0F172A]">
+                    <span className="text-[#94A3B8]">Penalty interest</span>
+                    <span className="font-medium text-[#F8FAFC]">
                       {formatCurrency(quote.penaltyInterest, quote.currency)}
                     </span>
                   </div>
                 )}
                 {(quote.currentInstallmentAmount ?? 0) > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-[#475569]">Current period installment</span>
-                    <span className="font-medium text-[#0F172A]">
+                    <span className="text-[#94A3B8]">Current period installment</span>
+                    <span className="font-medium text-[#F8FAFC]">
                       {formatCurrency(quote.currentInstallmentAmount, quote.currency)}
                     </span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span className="text-[#475569]">Remaining principal</span>
-                  <span className="font-medium text-[#0F172A]">
+                  <span className="text-[#94A3B8]">Remaining principal</span>
+                  <span className="font-medium text-[#F8FAFC]">
                     {formatCurrency(
                       quote.remainingPrincipalAfterInstallments,
                       quote.currency,
                     )}
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-[#E2E8F0] pt-2 text-sm font-semibold text-[#0F172A]">
+                <div className="flex justify-between border-t border-white/[0.08] pt-2 text-sm font-semibold text-[#F8FAFC]">
                   <span>Total payoff amount</span>
                   <span>{formatCurrency(quote.payoffAmount, quote.currency)}</span>
                 </div>

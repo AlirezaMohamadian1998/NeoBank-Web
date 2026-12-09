@@ -36,22 +36,22 @@ export function SignupPage() {
         footer={
           <Link
             to="/login"
-            className="font-medium text-[#0F172A] underline-offset-4 hover:underline"
+            className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
           >
             Back to sign in
           </Link>
         }
       >
         <div className="space-y-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[rgba(16,185,129,0.14)] text-[#10B981]">
             <MailCheck className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="text-sm text-[#475569] leading-relaxed">
-            If <span className="font-medium text-[#0F172A]">{submittedEmail}</span> is
+          <p className="text-sm text-[#94A3B8] leading-relaxed">
+            If <span className="font-medium text-[#F8FAFC]">{submittedEmail}</span> is
             eligible to register, we&apos;ve sent a signup link to finish creating your
             NeoBank profile.
           </p>
-          <p className="text-xs text-[#475569]">
+          <p className="text-xs text-[#94A3B8]">
             Didn&apos;t receive the email? Check your spam folder or try another address.
           </p>
           <Button
@@ -79,7 +79,7 @@ export function SignupPage() {
           Already have an account?{' '}
           <Link
             to="/login"
-            className="font-medium text-[#0F172A] underline-offset-4 hover:underline"
+            className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
           >
             Sign in
           </Link>

@@ -92,7 +92,7 @@ export function SpendingLimitsModal({
               <>
                 {' '}
                 Spent today:{' '}
-                <span className="font-medium text-[#0F172A] tabular-nums">
+                <span className="font-medium text-[#F8FAFC] tabular-nums">
                   {formatCurrency(spentToday, currency)}
                 </span>
                 .

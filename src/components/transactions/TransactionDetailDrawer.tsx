@@ -44,9 +44,9 @@ function DetailRow({
 }) {
   return (
     <div className="flex items-start justify-between gap-4 py-1.5 text-sm">
-      <span className="text-[#475569] shrink-0">{label}</span>
+      <span className="text-[#94A3B8] shrink-0">{label}</span>
       <span
-        className={`text-right font-medium text-[#0F172A] break-all ${
+        className={`text-right font-medium text-[#F8FAFC] break-all ${
           mono ? 'tabular-nums' : ''
         }`}
       >
@@ -131,24 +131,24 @@ export function TransactionDetailDrawer({
           ) : detail ? (
             <>
               {/* Primary amount summary */}
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1">
-                <p className="text-xs font-medium uppercase tracking-wider text-[#475569]">
+              <div className="rounded-xl border border-white/[0.08] bg-[#161F31] p-4 space-y-1">
+                <p className="text-xs font-medium uppercase tracking-wider text-[#94A3B8]">
                   Requested amount
                 </p>
-                <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                   {formatCurrency(requestedAmount, requestedCurrency)}
                 </p>
                 {note && (
-                  <p className="pt-1 text-sm text-[#475569]">Note: {note}</p>
+                  <p className="pt-1 text-sm text-[#94A3B8]">Note: {note}</p>
                 )}
               </div>
 
               {/* Reference & general metadata */}
               <section className="space-y-1">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475569] mb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-2">
                   Summary
                 </h3>
-                <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0] px-3.5 py-1">
+                <div className="divide-y divide-white/[0.08] rounded-lg border border-white/[0.08] px-3.5 py-1">
                   <DetailRow
                     label="Reference"
                     value={transactionReference}
@@ -206,7 +206,7 @@ export function TransactionDetailDrawer({
                         <Link
                           to={`/loans/${loanReference}`}
                           onClick={() => onOpenChange(false)}
-                          className="inline-flex items-center gap-1 text-[#0F172A] underline underline-offset-2"
+                          className="inline-flex items-center gap-1 text-[#F8FAFC] underline underline-offset-2"
                         >
                           {loanReference.slice(0, 12)}…
                           <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -222,7 +222,7 @@ export function TransactionDetailDrawer({
                           <button
                             type="button"
                             onClick={() => onSelectReference(refundReference)}
-                            className="cursor-pointer font-medium text-[#0F172A] underline underline-offset-2 tabular-nums"
+                            className="cursor-pointer font-medium text-[#F8FAFC] underline underline-offset-2 tabular-nums"
                           >
                             {refundReference.slice(0, 14)}…
                           </button>
@@ -240,7 +240,7 @@ export function TransactionDetailDrawer({
                           <button
                             type="button"
                             onClick={() => onSelectReference(purchaseReference)}
-                            className="cursor-pointer font-medium text-[#0F172A] underline underline-offset-2 tabular-nums"
+                            className="cursor-pointer font-medium text-[#F8FAFC] underline underline-offset-2 tabular-nums"
                           >
                             {purchaseReference.slice(0, 14)}…
                           </button>
@@ -256,10 +256,10 @@ export function TransactionDetailDrawer({
               {/* Account Entries */}
               {entries.length > 0 && (
                 <section className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
                     Account entries
                   </h3>
-                  <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0]">
+                  <div className="divide-y divide-white/[0.08] rounded-lg border border-white/[0.08]">
                     {entries.map((entry) => {
                       const isCredit = entry.direction === 'CREDIT';
                       return (
@@ -268,17 +268,17 @@ export function TransactionDetailDrawer({
                           className="flex items-center justify-between gap-3 p-3.5 text-sm"
                         >
                           <div className="min-w-0">
-                            <p className="font-medium text-[#0F172A] tabular-nums">
+                            <p className="font-medium text-[#F8FAFC] tabular-nums">
                               Account {entry.accountNumber}
                             </p>
-                            <p className="text-xs text-[#475569] tabular-nums">
+                            <p className="text-xs text-[#94A3B8] tabular-nums">
                               Balance after:{' '}
                               {formatCurrency(entry.balanceAfter, entry.currency)}
                             </p>
                           </div>
                           <p
                             className={`font-semibold tabular-nums shrink-0 ${
-                              isCredit ? 'text-[#047857]' : 'text-[#0F172A]'
+                              isCredit ? 'text-[#10B981]' : 'text-[#F8FAFC]'
                             }`}
                           >
                             {formatSignedCurrency(
@@ -297,10 +297,10 @@ export function TransactionDetailDrawer({
               {/* FX Snapshot */}
               {fx && (
                 <section className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
                     Exchange rate snapshot
                   </h3>
-                  <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0] px-3.5 py-1">
+                  <div className="divide-y divide-white/[0.08] rounded-lg border border-white/[0.08] px-3.5 py-1">
                     {fx.sourceCurrency && fx.sourceRate !== undefined && (
                       <DetailRow
                         label={`Rate to ${fx.sourceCurrency}`}
@@ -322,10 +322,10 @@ export function TransactionDetailDrawer({
               {/* Loan Installment Detail */}
               {installment && (
                 <section className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
                     Installment #{installment.installmentNumber}
                   </h3>
-                  <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0] px-3.5 py-1">
+                  <div className="divide-y divide-white/[0.08] rounded-lg border border-white/[0.08] px-3.5 py-1">
                     <DetailRow
                       label="Due date"
                       value={formatDateOnly(installment.dueDate)}
@@ -370,10 +370,10 @@ export function TransactionDetailDrawer({
               {/* Loan Payoff Breakdown */}
               {payoffPrincipal !== undefined && (
                 <section className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
                     Loan payoff breakdown
                   </h3>
-                  <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0] px-3.5 py-1">
+                  <div className="divide-y divide-white/[0.08] rounded-lg border border-white/[0.08] px-3.5 py-1">
                     <DetailRow
                       label="Principal paid"
                       value={formatCurrency(payoffPrincipal, requestedCurrency)}
@@ -416,30 +416,30 @@ export function TransactionDetailDrawer({
               {/* Savings Interest Breakdown */}
               {(periodStart || (breakdown && breakdown.length > 0)) && (
                 <section className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
                     Savings interest breakdown
                   </h3>
-                  <div className="rounded-lg border border-[#E2E8F0] p-3.5 space-y-2 text-xs">
+                  <div className="rounded-lg border border-white/[0.08] p-3.5 space-y-2 text-xs">
                     {periodStart && periodEnd && (
-                      <p className="text-[#475569]">
+                      <p className="text-[#94A3B8]">
                         Interest period:{' '}
-                        <span className="font-medium text-[#0F172A]">
+                        <span className="font-medium text-[#F8FAFC]">
                           {formatDateOnly(periodStart)} – {formatDateOnly(periodEnd)}
                         </span>
                       </p>
                     )}
                     {breakdown && breakdown.length > 0 && (
-                      <div className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0] pt-1">
+                      <div className="divide-y divide-white/[0.08] border-t border-white/[0.08] pt-1">
                         {breakdown.map((line, idx) => (
                           <div
                             key={idx}
                             className="flex items-center justify-between py-1.5 tabular-nums"
                           >
-                            <span className="text-[#475569]">
+                            <span className="text-[#94A3B8]">
                               From {formatCurrency(line.lowerLimit, requestedCurrency)} @{' '}
                               {formatPercent((line.annualRate ?? 0) * 100)}
                             </span>
-                            <span className="font-medium text-[#047857]">
+                            <span className="font-medium text-[#10B981]">
                               +{formatCurrency(line.amount, requestedCurrency)}
                             </span>
                           </div>

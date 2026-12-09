@@ -55,7 +55,9 @@ function TransactionIcon({ item }: { item: TransactionHistoryItem }) {
     <div
       className={cn(
         'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-        isCredit ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-slate-100 text-[#475569]',
+        isCredit
+          ? 'bg-[rgba(16,185,129,0.14)] text-[#10B981]'
+          : 'bg-[#161F31] text-[#94A3B8]',
       )}
       aria-hidden="true"
     >
@@ -89,28 +91,28 @@ export function TransactionRow({ item, onSelect }: TransactionRowProps) {
       <div className="hidden md:grid md:grid-cols-[auto_1.2fr_1.4fr_auto_auto] md:items-center md:gap-4 w-full text-left">
         <TransactionIcon item={item} />
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-[#0F172A]">{label}</p>
-          <p className="truncate text-xs text-[#475569] tabular-nums">
+          <p className="truncate text-sm font-medium text-[#F8FAFC]">{label}</p>
+          <p className="truncate text-xs text-[#94A3B8] tabular-nums">
             {item.accountNumber}
           </p>
         </div>
         <div className="min-w-0">
-          <p className="truncate text-sm text-[#475569]">{subtitle || '—'}</p>
+          <p className="truncate text-sm text-[#94A3B8]">{subtitle || '—'}</p>
         </div>
-        <div className="text-right text-xs text-[#475569] tabular-nums whitespace-nowrap">
+        <div className="text-right text-xs text-[#94A3B8] tabular-nums whitespace-nowrap">
           {formatTimestamp(item.createdAt)}
         </div>
         <div className="text-right tabular-nums whitespace-nowrap min-w-[110px]">
           <p
             className={cn(
               'text-sm font-semibold',
-              isCredit ? 'text-[#047857]' : 'text-[#0F172A]',
+              isCredit ? 'text-[#10B981]' : 'text-[#F8FAFC]',
             )}
           >
             {formattedAmount}
           </p>
           {hasConversion && (
-            <p className="text-xs text-[#475569]">
+            <p className="text-xs text-[#94A3B8]">
               {formatCurrency(item.requestedAmount, item.requestedCurrency)}
             </p>
           )}
@@ -122,17 +124,17 @@ export function TransactionRow({ item, onSelect }: TransactionRowProps) {
         <TransactionIcon item={item} />
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex items-baseline justify-between gap-2">
-            <p className="truncate text-sm font-medium text-[#0F172A]">{label}</p>
+            <p className="truncate text-sm font-medium text-[#F8FAFC]">{label}</p>
             <p
               className={cn(
                 'shrink-0 text-sm font-semibold tabular-nums',
-                isCredit ? 'text-[#047857]' : 'text-[#0F172A]',
+                isCredit ? 'text-[#10B981]' : 'text-[#F8FAFC]',
               )}
             >
               {formattedAmount}
             </p>
           </div>
-          <div className="flex items-baseline justify-between gap-2 text-xs text-[#475569]">
+          <div className="flex items-baseline justify-between gap-2 text-xs text-[#94A3B8]">
             <p className="truncate">{subtitle || item.accountNumber}</p>
             <p className="shrink-0 tabular-nums">{formatTimestamp(item.createdAt)}</p>
           </div>
@@ -146,7 +148,7 @@ export function TransactionRow({ item, onSelect }: TransactionRowProps) {
       <button
         type="button"
         onClick={() => onSelect(item)}
-        className="w-full cursor-pointer px-4 py-3.5 transition-colors hover:bg-slate-50/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-900"
+        className="w-full cursor-pointer px-4 py-3.5 transition-colors hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8FAFC]"
       >
         {content}
       </button>

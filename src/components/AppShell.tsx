@@ -29,12 +29,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { customer, signOut } = useAuth();
 
   return (
-    <div className="flex h-full flex-col bg-white">
+    <div className="flex h-full flex-col bg-[#0C1220]">
       <div className="flex h-16 items-center px-5">
         <Link
           to="/"
           onClick={onNavigate}
-          className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+          className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]"
         >
           <NeoBankLogo />
         </Link>
@@ -49,10 +49,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2',
+                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]',
                 isActive
-                  ? 'bg-[#0F172A] text-white'
-                  : 'text-[#475569] hover:bg-slate-100 hover:text-[#0F172A]',
+                  ? 'bg-[#F8FAFC] text-[#090D16]'
+                  : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]',
               )
             }
           >
@@ -65,10 +65,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mt-auto p-3">
         <Separator className="mb-3" />
         <div className="mb-2 px-3 py-1">
-          <p className="truncate text-sm font-medium text-[#0F172A]">
+          <p className="truncate text-sm font-medium text-[#F8FAFC]">
             {customer?.fullName || 'Customer'}
           </p>
-          <p className="truncate text-xs text-[#475569]">{customer?.email}</p>
+          <p className="truncate text-xs text-[#94A3B8]">{customer?.email}</p>
         </div>
 
         <div className="space-y-1">
@@ -77,10 +77,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2',
+                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]',
                 isActive
-                  ? 'bg-[#0F172A] text-white'
-                  : 'text-[#475569] hover:bg-slate-100 hover:text-[#0F172A]',
+                  ? 'bg-[#F8FAFC] text-[#090D16]'
+                  : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]',
               )
             }
           >
@@ -91,7 +91,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition-colors hover:bg-slate-100 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+            className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[#94A3B8] transition-colors hover:bg-white/[0.06] hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]"
           >
             <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Sign out</span>
@@ -106,15 +106,15 @@ export function AppShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="min-h-screen bg-[#090D16] text-[#F8FAFC]">
       {/* Fixed desktop left sidebar (240px) */}
-      <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-[240px] md:flex-col md:border-r md:border-[#E2E8F0]">
+      <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-[240px] md:flex-col md:border-r md:border-white/[0.08]">
         <SidebarContent />
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#E2E8F0] bg-white px-4 md:hidden">
-        <Link to="/" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#0C1220]/95 backdrop-blur-md px-4 md:hidden">
+        <Link to="/" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]">
           <NeoBankLogo />
         </Link>
         <Button

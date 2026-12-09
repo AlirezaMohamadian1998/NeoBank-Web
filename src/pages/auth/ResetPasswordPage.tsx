@@ -50,17 +50,17 @@ export function ResetPasswordPage() {
         footer={
           <Link
             to="/forgot-password"
-            className="font-medium text-[#0F172A] underline-offset-4 hover:underline"
+            className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
           >
             Request a new reset link
           </Link>
         }
       >
         <div className="space-y-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FFF1F2] text-[#BE123C]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[rgba(251,113,133,0.14)] text-[#FB7185]">
             <AlertCircle className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="text-sm text-[#475569] leading-relaxed">
+          <p className="text-sm text-[#94A3B8] leading-relaxed">
             This password reset link is missing its token. Please open the full link from
             your email or request a new one.
           </p>
@@ -76,10 +76,10 @@ export function ResetPasswordPage() {
     return (
       <AuthLayout title="Password updated">
         <div className="space-y-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[rgba(16,185,129,0.14)] text-[#10B981]">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="text-sm text-[#475569] leading-relaxed">
+          <p className="text-sm text-[#94A3B8] leading-relaxed">
             Your password has been reset and existing sessions were signed out. You can
             now sign in with your new password.
           </p>
@@ -98,7 +98,7 @@ export function ResetPasswordPage() {
       footer={
         <Link
           to="/login"
-          className="font-medium text-[#0F172A] underline-offset-4 hover:underline"
+          className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
         >
           Back to sign in
         </Link>
@@ -120,7 +120,7 @@ export function ResetPasswordPage() {
             aria-invalid={Boolean(fieldErrors.newPassword || localError)}
             required
           />
-          <p className="text-xs text-[#475569]">Use at least 12 characters.</p>
+          <p className="text-xs text-[#94A3B8]">Use at least 12 characters.</p>
           <FieldError message={fieldErrors.newPassword} />
         </div>
 

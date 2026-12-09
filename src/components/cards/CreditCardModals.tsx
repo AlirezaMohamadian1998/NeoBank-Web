@@ -165,7 +165,7 @@ export function CreditCardRepayModal({
           <DialogTitle>Repay credit card · •••• {card?.lastFourDigits}</DialogTitle>
           <DialogDescription>
             Current amount owed:{' '}
-            <span className="font-medium text-[#0F172A] tabular-nums">
+            <span className="font-medium text-[#F8FAFC] tabular-nums">
               {formatCurrency(Math.max(0, card?.balance ?? 0), card?.currency)}
             </span>
           </DialogDescription>
@@ -223,9 +223,9 @@ export function CreditCardRepayModal({
           </div>
 
           {needsFx && (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#475569]">
+                <span className="text-xs font-medium text-[#94A3B8]">
                   FX rate lock ({card?.currency} → {selectedSource?.currency})
                 </span>
                 {fxLock?.expiresAt && (
@@ -237,7 +237,7 @@ export function CreditCardRepayModal({
                 )}
               </div>
               {fxLock?.rates && selectedSource?.currency && (
-                <div className="flex items-center justify-between text-xs text-[#475569] tabular-nums">
+                <div className="flex items-center justify-between text-xs text-[#94A3B8] tabular-nums">
                   <span>
                     1 {card?.currency} ={' '}
                     {fxLock.rates[selectedSource.currency]?.toFixed(4)}{' '}
@@ -399,7 +399,7 @@ export function CreditCardPayoutModal({
           <DialogTitle>Withdraw credit balance · •••• {card?.lastFourDigits}</DialogTitle>
           <DialogDescription>
             Transfer your{' '}
-            <span className="font-medium text-[#047857] tabular-nums">
+            <span className="font-medium text-[#10B981] tabular-nums">
               {formatCurrency(creditBalance, card?.currency)}
             </span>{' '}
             credit balance into one of your active Current accounts.
@@ -441,9 +441,9 @@ export function CreditCardPayoutModal({
           </div>
 
           {needsFx && (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#475569]">
+                <span className="text-xs font-medium text-[#94A3B8]">
                   FX rate lock ({card?.currency} → {selectedDest?.currency})
                 </span>
                 {fxLock?.expiresAt && (
@@ -624,9 +624,9 @@ export function CloseCreditCardModal({
           {quoteMutation.isPending ? (
             <Skeleton className="h-28 w-full rounded-lg" />
           ) : quote ? (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5 text-sm">
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2.5 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium uppercase tracking-wider text-[#475569]">
+                <span className="text-xs font-medium uppercase tracking-wider text-[#94A3B8]">
                   Payoff quote
                 </span>
                 {quote.expiresAt && (
@@ -639,24 +639,24 @@ export function CloseCreditCardModal({
               </div>
               <div className="space-y-1.5 tabular-nums text-xs">
                 <div className="flex justify-between">
-                  <span className="text-[#475569]">Current balance</span>
-                  <span className="font-medium text-[#0F172A]">
+                  <span className="text-[#94A3B8]">Current balance</span>
+                  <span className="font-medium text-[#F8FAFC]">
                     {formatCurrency(quote.balance, quote.currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#475569]">Accrued interest</span>
-                  <span className="font-medium text-[#0F172A]">
+                  <span className="text-[#94A3B8]">Accrued interest</span>
+                  <span className="font-medium text-[#F8FAFC]">
                     {formatCurrency(quote.accruedInterest, quote.currency)}
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-[#E2E8F0] pt-1.5 text-sm font-semibold">
+                <div className="flex justify-between border-t border-white/[0.08] pt-1.5 text-sm font-semibold">
                   <span>
                     {(quote.payoffAmount ?? 0) < 0 ? 'Credit payout' : 'Total payoff'}
                   </span>
                   <span
                     className={
-                      (quote.payoffAmount ?? 0) < 0 ? 'text-[#047857]' : 'text-[#0F172A]'
+                      (quote.payoffAmount ?? 0) < 0 ? 'text-[#10B981]' : 'text-[#F8FAFC]'
                     }
                   >
                     {formatCurrency(Math.abs(quote.payoffAmount ?? 0), quote.currency)}
@@ -700,9 +700,9 @@ export function CloseCreditCardModal({
           </div>
 
           {needsFx && (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-1.5">
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#475569]">
+                <span className="text-xs font-medium text-[#94A3B8]">
                   FX rate lock ({card?.currency} → {selectedAccount?.currency})
                 </span>
                 {fxLock?.expiresAt && (
@@ -818,10 +818,10 @@ export function CreditStatementsSheet({
                 ← All statements
               </Button>
 
-              <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs tabular-nums">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-4 text-xs tabular-nums">
                 <div>
-                  <p className="text-[#475569]">Closing balance</p>
-                  <p className="mt-0.5 text-base font-semibold text-[#0F172A]">
+                  <p className="text-[#94A3B8]">Closing balance</p>
+                  <p className="mt-0.5 text-base font-semibold text-[#F8FAFC]">
                     {formatCurrency(
                       selectedStatement.closingBalance,
                       selectedStatement.currency,
@@ -829,8 +829,8 @@ export function CreditStatementsSheet({
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#475569]">Minimum payment</p>
-                  <p className="mt-0.5 text-base font-semibold text-[#0F172A]">
+                  <p className="text-[#94A3B8]">Minimum payment</p>
+                  <p className="mt-0.5 text-base font-semibold text-[#F8FAFC]">
                     {formatCurrency(
                       selectedStatement.minimumPayment,
                       selectedStatement.currency,
@@ -838,14 +838,14 @@ export function CreditStatementsSheet({
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#475569]">Due date</p>
-                  <p className="mt-0.5 font-medium text-[#0F172A]">
+                  <p className="text-[#94A3B8]">Due date</p>
+                  <p className="mt-0.5 font-medium text-[#F8FAFC]">
                     {formatDateOnly(selectedStatement.dueDate)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#475569]">Opening balance</p>
-                  <p className="mt-0.5 font-medium text-[#0F172A]">
+                  <p className="text-[#94A3B8]">Opening balance</p>
+                  <p className="mt-0.5 font-medium text-[#F8FAFC]">
                     {formatCurrency(
                       selectedStatement.openingBalance,
                       selectedStatement.currency,
@@ -853,8 +853,8 @@ export function CreditStatementsSheet({
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#475569]">Average daily balance</p>
-                  <p className="mt-0.5 font-medium text-[#0F172A]">
+                  <p className="text-[#94A3B8]">Average daily balance</p>
+                  <p className="mt-0.5 font-medium text-[#F8FAFC]">
                     {formatCurrency(
                       selectedStatement.averageDailyBalance,
                       selectedStatement.currency,
@@ -862,8 +862,8 @@ export function CreditStatementsSheet({
                   </p>
                 </div>
                 <div>
-                  <p className="text-[#475569]">Interest &amp; late fees</p>
-                  <p className="mt-0.5 font-medium text-[#0F172A]">
+                  <p className="text-[#94A3B8]">Interest &amp; late fees</p>
+                  <p className="mt-0.5 font-medium text-[#F8FAFC]">
                     {formatCurrency(
                       selectedStatement.interestCharged,
                       selectedStatement.currency,
@@ -878,7 +878,7 @@ export function CreditStatementsSheet({
               </div>
 
               <div className="space-y-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
                   Statement lines
                 </h4>
                 {linesQuery.isLoading ? (
@@ -889,11 +889,11 @@ export function CreditStatementsSheet({
                 ) : linesQuery.isError ? (
                   <RetryCountdownAlert error={linesQuery.error} />
                 ) : (linesQuery.data?.content.length ?? 0) === 0 ? (
-                  <p className="rounded-lg border border-dashed border-[#E2E8F0] p-4 text-center text-xs text-[#475569]">
+                  <p className="rounded-lg border border-dashed border-white/[0.08] p-4 text-center text-xs text-[#94A3B8]">
                     No line items on this statement.
                   </p>
                 ) : (
-                  <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0] bg-white">
+                  <div className="divide-y divide-white/[0.08] rounded-lg border border-white/[0.08] bg-[#111827]">
                     {linesQuery.data?.content.map((line) => (
                       <TransactionRow key={line.entryReference} item={line} />
                     ))}
@@ -921,26 +921,26 @@ export function CreditStatementsSheet({
                   key={stmt.statementReference}
                   type="button"
                   onClick={() => setSelectedStatement(stmt)}
-                  className="w-full cursor-pointer rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+                  className="w-full cursor-pointer rounded-xl border border-white/[0.08] bg-[#111827] p-4 text-left transition-colors hover:bg-[#161F31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-[#0F172A]">
+                      <p className="text-sm font-semibold text-[#F8FAFC]">
                         {formatDateOnly(stmt.periodStart)} –{' '}
                         {formatDateOnly(stmt.statementDate)}
                       </p>
-                      <p className="mt-0.5 text-xs text-[#475569]">
+                      <p className="mt-0.5 text-xs text-[#94A3B8]">
                         Due {formatDateOnly(stmt.dueDate)} · Min{' '}
-                        <span className="tabular-nums font-medium text-[#0F172A]">
+                        <span className="tabular-nums font-medium text-[#F8FAFC]">
                           {formatCurrency(stmt.minimumPayment, stmt.currency)}
                         </span>
                       </p>
                     </div>
                     <div className="text-right tabular-nums">
-                      <p className="text-sm font-semibold text-[#0F172A]">
+                      <p className="text-sm font-semibold text-[#F8FAFC]">
                         {formatCurrency(stmt.closingBalance, stmt.currency)}
                       </p>
-                      <p className="text-xs text-[#475569]">Closing balance</p>
+                      <p className="text-xs text-[#94A3B8]">Closing balance</p>
                     </div>
                   </div>
                 </button>

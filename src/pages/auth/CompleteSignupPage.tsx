@@ -56,17 +56,17 @@ export function CompleteSignupPage() {
         footer={
           <Link
             to="/signup"
-            className="font-medium text-[#0F172A] underline-offset-4 hover:underline"
+            className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
           >
             Request a new signup link
           </Link>
         }
       >
         <div className="space-y-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FFF1F2] text-[#BE123C]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[rgba(251,113,133,0.14)] text-[#FB7185]">
             <AlertCircle className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="text-sm text-[#475569] leading-relaxed">
+          <p className="text-sm text-[#94A3B8] leading-relaxed">
             This signup link is missing its verification token. Please open the full link
             from your email or request a new one.
           </p>
@@ -82,12 +82,12 @@ export function CompleteSignupPage() {
     return (
       <AuthLayout title="Your account is ready">
         <div className="space-y-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[rgba(16,185,129,0.14)] text-[#10B981]">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="text-sm text-[#475569] leading-relaxed">
+          <p className="text-sm text-[#94A3B8] leading-relaxed">
             Welcome to NeoBank. Your profile for{' '}
-            <span className="font-medium text-[#0F172A]">{completedEmail}</span> has been
+            <span className="font-medium text-[#F8FAFC]">{completedEmail}</span> has been
             created. You can now sign in.
           </p>
           <Button asChild className="w-full">
@@ -105,7 +105,7 @@ export function CompleteSignupPage() {
       footer={
         <Link
           to="/login"
-          className="font-medium text-[#0F172A] underline-offset-4 hover:underline"
+          className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
         >
           Back to sign in
         </Link>
@@ -142,7 +142,7 @@ export function CompleteSignupPage() {
             aria-invalid={Boolean(fieldErrors.password || localError)}
             required
           />
-          <p className="text-xs text-[#475569]">Use at least 12 characters.</p>
+          <p className="text-xs text-[#94A3B8]">Use at least 12 characters.</p>
           <FieldError message={fieldErrors.password} />
         </div>
 

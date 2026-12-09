@@ -110,7 +110,7 @@ export function CaptureAuthorizationModal({
           <DialogTitle>Capture authorization</DialogTitle>
           <DialogDescription>
             Claim up to{' '}
-            <span className="font-medium text-[#0F172A] tabular-nums">
+            <span className="font-medium text-[#F8FAFC] tabular-nums">
               {formatCurrency(authorization?.amount, authorization?.currency)}
             </span>{' '}
             from {authorization?.merchantName || 'this authorization'}. Any uncaptured

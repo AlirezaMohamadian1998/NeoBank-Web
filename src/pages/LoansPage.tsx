@@ -44,10 +44,10 @@ export function LoansPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
             Loans
           </h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-1 text-sm text-[#94A3B8]">
             Review active loans, installment schedules, manual repayments, and early
             payoff quotes.
           </p>
@@ -104,7 +104,7 @@ export function LoansPage() {
                     <div className="flex items-center gap-1.5">
                       {loan.overdue && <StatusBadge status="OVERDUE" />}
                       {isPaidOff && (
-                        <span className="text-xs font-medium text-[#475569]">
+                        <span className="text-xs font-medium text-[#94A3B8]">
                           Paid off
                         </span>
                       )}
@@ -114,27 +114,27 @@ export function LoansPage() {
 
                 <CardContent className="space-y-3">
                   <div>
-                    <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                    <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                       {formatCurrency(loan.outstandingPrincipal, loan.currency)}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#475569]">
+                    <p className="mt-0.5 text-xs text-[#94A3B8]">
                       Outstanding principal
                     </p>
                   </div>
 
                   {!isPaidOff && loan.nextDueDate && (
-                    <div className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs tabular-nums">
-                      <span className="text-[#475569]">
+                    <div className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#161F31] px-3 py-2 text-xs tabular-nums">
+                      <span className="text-[#94A3B8]">
                         Next installment ({formatDateOnly(loan.nextDueDate)})
                       </span>
-                      <span className="font-semibold text-[#0F172A]">
+                      <span className="font-semibold text-[#F8FAFC]">
                         {formatCurrency(loan.nextInstallmentAmount, loan.currency)}
                       </span>
                     </div>
                   )}
                 </CardContent>
 
-                <CardFooter className="border-t border-[#E2E8F0] pt-4">
+                <CardFooter className="border-t border-white/[0.08] pt-4">
                   <Button asChild variant="outline" size="sm" className="w-full">
                     <Link to={`/loans/${loan.loanReference}`}>
                       View schedule &amp; manage

@@ -50,10 +50,10 @@ export function ExpiryCountdownPill({
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums ring-1 ring-inset',
         isExpired
-          ? 'bg-[#FFF1F2] text-[#BE123C] ring-rose-200'
+          ? 'bg-[rgba(251,113,133,0.14)] text-[#FB7185] ring-[#FB7185]/25'
           : isUrgent
-            ? 'bg-[#FFFBEB] text-[#B45309] ring-amber-200'
-            : 'bg-slate-100 text-[#0F172A] ring-slate-200',
+            ? 'bg-[rgba(251,191,36,0.14)] text-[#FBBF24] ring-[#FBBF24]/25'
+            : 'bg-white/[0.08] text-[#F8FAFC] ring-white/10',
         className,
       )}
     >

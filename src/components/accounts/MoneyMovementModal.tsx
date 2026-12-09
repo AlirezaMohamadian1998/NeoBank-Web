@@ -339,7 +339,7 @@ export function MoneyMovementModal({
                           : '',
                       );
                     }}
-                    className="text-xs font-medium text-[#475569] hover:text-[#0F172A] underline-offset-4 hover:underline cursor-pointer"
+                    className="text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline cursor-pointer"
                   >
                     {destinationMode === 'own'
                       ? 'Send to another customer'
@@ -380,13 +380,13 @@ export function MoneyMovementModal({
                     required
                   />
                   {!needsFx && (
-                    <label className="flex items-center gap-2 text-xs text-[#475569] cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs text-[#94A3B8] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={manualExternalFx}
                         onChange={(e) => setManualExternalFx(e.target.checked)}
                         disabled={locked}
-                        className="rounded border-[#E2E8F0]"
+                        className="rounded border-white/[0.08]"
                       />
                       Recipient account uses a different currency (lock FX rate)
                     </label>
@@ -439,9 +439,9 @@ export function MoneyMovementModal({
           </div>
 
           {needsFx && (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#475569]">
+                <span className="text-xs font-medium text-[#94A3B8]">
                   FX rate lock ({currency} base)
                 </span>
                 {fxLock?.expiresAt && (
@@ -454,9 +454,9 @@ export function MoneyMovementModal({
               </div>
 
               {fxMutation.isPending ? (
-                <p className="text-xs text-[#475569]">Fetching live exchange rate...</p>
+                <p className="text-xs text-[#94A3B8]">Fetching live exchange rate...</p>
               ) : fxLock ? (
-                <div className="space-y-1 text-xs text-[#475569] tabular-nums">
+                <div className="space-y-1 text-xs text-[#94A3B8] tabular-nums">
                   {sourceRate && selectedAccount?.currency && selectedAccount.currency !== currency && (
                     <p>
                       Source conversion: 1 {currency} = {sourceRate.toFixed(4)}{' '}
@@ -465,7 +465,7 @@ export function MoneyMovementModal({
                         <>
                           {' '}
                           (≈{' '}
-                          <span className="font-medium text-[#0F172A]">
+                          <span className="font-medium text-[#F8FAFC]">
                             {formatCurrency(
                               numericAmount * sourceRate,
                               selectedAccount.currency,
@@ -486,7 +486,7 @@ export function MoneyMovementModal({
                           <>
                             {' '}
                             (≈{' '}
-                            <span className="font-medium text-[#0F172A]">
+                            <span className="font-medium text-[#F8FAFC]">
                               {formatCurrency(
                                 numericAmount * destRate,
                                 selectedOwnDestination.currency,

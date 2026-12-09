@@ -33,7 +33,7 @@ export function VirtualCardVisual({
   return (
     <div
       className={cn(
-        'relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl text-white shadow-sm ring-1 ring-slate-900/10 select-none',
+        'relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl text-white shadow-lg ring-1 ring-white/15 select-none',
         isTerminal && 'grayscale opacity-80',
       )}
     >
@@ -90,7 +90,7 @@ export function VirtualCardVisual({
             </div>
             <Button
               size="sm"
-              className="bg-white text-[#0F172A] hover:bg-slate-100 shrink-0"
+              className="bg-[#F8FAFC] text-[#090D16] hover:bg-[#E2E8F0] shrink-0"
               disabled={isUpdatingStatus}
               onClick={onActivate}
             >

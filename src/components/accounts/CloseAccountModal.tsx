@@ -164,11 +164,11 @@ export function CloseAccountModal({
           <DialogTitle>Close deposit account</DialogTitle>
           <DialogDescription>
             Closing{' '}
-            <span className="font-medium text-[#0F172A]">
+            <span className="font-medium text-[#F8FAFC]">
               {account?.name || account?.accountNumber}
             </span>{' '}
             is permanent and cannot be undone. Any remaining balance (
-            <span className="font-medium tabular-nums text-[#0F172A]">
+            <span className="font-medium tabular-nums text-[#F8FAFC]">
               {formatCurrency(account?.balance, account?.currency)}
             </span>
             ) will be sent to the payout account below.
@@ -184,7 +184,7 @@ export function CloseAccountModal({
           <div className="space-y-1.5">
             <Label htmlFor="close-payout-account">Payout account</Label>
             {eligiblePayoutAccounts.length === 0 ? (
-              <p className="rounded-lg border border-amber-200 bg-[#FFFBEB] p-3 text-xs text-[#B45309]">
+              <p className="rounded-lg border border-[#FBBF24]/25 bg-[rgba(251,191,36,0.12)] p-3 text-xs text-[#FBBF24]">
                 You need another active deposit account to receive the closing payout.
                 Open another account first.
               </p>
@@ -211,9 +211,9 @@ export function CloseAccountModal({
           </div>
 
           {needsFx && (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#475569]">
+                <span className="text-xs font-medium text-[#94A3B8]">
                   Currency conversion rate
                 </span>
                 {fxLock?.expiresAt && (
@@ -225,10 +225,10 @@ export function CloseAccountModal({
                 )}
               </div>
               {fxMutation.isPending ? (
-                <p className="text-xs text-[#475569]">Locking FX rate...</p>
+                <p className="text-xs text-[#94A3B8]">Locking FX rate...</p>
               ) : conversionRate ? (
                 <div className="flex items-center justify-between gap-2 text-sm tabular-nums">
-                  <span className="text-[#475569]">
+                  <span className="text-[#94A3B8]">
                     1 {account?.currency} = {conversionRate.toFixed(4)}{' '}
                     {selectedPayout?.currency}
                   </span>

@@ -44,7 +44,7 @@ export function LoginPage() {
           New to NeoBank?{' '}
           <Link
             to="/signup"
-            className="font-medium text-[#0F172A] underline-offset-4 hover:underline"
+            className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
           >
             Create an account
           </Link>
@@ -74,7 +74,7 @@ export function LoginPage() {
             <Label htmlFor="login-password">Password</Label>
             <Link
               to="/forgot-password"
-              className="text-xs font-medium text-[#475569] hover:text-[#0F172A] underline-offset-4 hover:underline"
+              className="text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
             >
               Forgot password?
             </Link>

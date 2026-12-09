@@ -36,19 +36,19 @@ export function ForgotPasswordPage() {
         footer={
           <Link
             to="/login"
-            className="font-medium text-[#0F172A] underline-offset-4 hover:underline"
+            className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
           >
             Back to sign in
           </Link>
         }
       >
         <div className="space-y-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[rgba(16,185,129,0.14)] text-[#10B981]">
             <MailCheck className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="text-sm text-[#475569] leading-relaxed">
+          <p className="text-sm text-[#94A3B8] leading-relaxed">
             If an account exists for{' '}
-            <span className="font-medium text-[#0F172A]">{submittedEmail}</span>,
+            <span className="font-medium text-[#F8FAFC]">{submittedEmail}</span>,
             we&apos;ve sent instructions to reset your password.
           </p>
           <Button
@@ -74,7 +74,7 @@ export function ForgotPasswordPage() {
       footer={
         <Link
           to="/login"
-          className="font-medium text-[#0F172A] underline-offset-4 hover:underline"
+          className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
         >
           Back to sign in
         </Link>

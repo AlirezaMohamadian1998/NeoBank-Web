@@ -9,10 +9,10 @@ export function ProtectedRoute() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] p-6">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#090D16] p-6">
         <div className="w-full max-w-sm space-y-4 text-center">
           <NeoBankLogo className="justify-center" />
-          <div className="space-y-2.5 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
+          <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#111827] p-6 shadow-xs">
             <Skeleton className="h-4 w-3/4 mx-auto" />
             <Skeleton className="h-4 w-1/2 mx-auto" />
           </div>
@@ -33,7 +33,7 @@ export function PublicOnlyRoute() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] p-6">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#090D16] p-6">
         <NeoBankLogo className="justify-center" />
       </div>
     );

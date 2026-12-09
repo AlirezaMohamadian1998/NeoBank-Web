@@ -116,10 +116,10 @@ export function AccountsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
             Accounts
           </h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-1 text-sm text-[#94A3B8]">
             Manage your Current and Savings deposit accounts and review tiered savings
             interest schedules.
           </p>
@@ -139,16 +139,16 @@ export function AccountsPage() {
         {/* Deposit Accounts Tab */}
         <TabsContent value="accounts" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-1">
+            <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
               {(['ALL', 'CURRENT', 'SAVINGS'] as const).map((filter) => (
                 <button
                   key={filter}
                   type="button"
                   onClick={() => setTypeFilter(filter)}
-                  className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
+                  className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] ${
                     typeFilter === filter
-                      ? 'bg-[#0F172A] text-white'
-                      : 'text-[#475569] hover:text-[#0F172A]'
+                      ? 'bg-[#F8FAFC] text-[#090D16]'
+                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
                   {filter === 'ALL'
@@ -161,12 +161,12 @@ export function AccountsPage() {
             </div>
 
             {closedCount > 0 && (
-              <label className="flex items-center gap-2 text-xs text-[#475569] cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-[#94A3B8] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={showClosed}
                   onChange={(e) => setShowClosed(e.target.checked)}
-                  className="rounded border-[#E2E8F0]"
+                  className="rounded border-white/[0.08]"
                 />
                 Show closed accounts ({closedCount})
               </label>
@@ -232,16 +232,16 @@ export function AccountsPage() {
 
                     <CardContent className="space-y-4">
                       <div>
-                        <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                        <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                           {formatCurrency(account.availableBalance, account.currency)}
                         </p>
-                        <p className="mt-0.5 text-xs text-[#475569]">
+                        <p className="mt-0.5 text-xs text-[#94A3B8]">
                           Available balance
                         </p>
                         {hasHolds && (
-                          <p className="mt-1 text-xs text-[#475569] tabular-nums">
+                          <p className="mt-1 text-xs text-[#94A3B8] tabular-nums">
                             Ledger balance:{' '}
-                            <span className="font-medium text-[#0F172A]">
+                            <span className="font-medium text-[#F8FAFC]">
                               {formatCurrency(account.balance, account.currency)}
                             </span>
                           </p>
@@ -250,13 +250,13 @@ export function AccountsPage() {
 
                       {/* Savings accrued interest panel */}
                       {account.savingsInterest && !isClosed && (
-                        <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
+                        <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3 space-y-2">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="flex items-center gap-1.5 font-medium text-[#475569]">
+                            <span className="flex items-center gap-1.5 font-medium text-[#94A3B8]">
                               <Percent className="h-3.5 w-3.5" aria-hidden="true" />
                               Accrued interest
                             </span>
-                            <span className="font-semibold text-[#047857] tabular-nums">
+                            <span className="font-semibold text-[#10B981] tabular-nums">
                               +{formatCurrency(
                                 account.savingsInterest.accruedInterest,
                                 account.currency,
@@ -264,22 +264,22 @@ export function AccountsPage() {
                             </span>
                           </div>
                           {account.savingsInterest.nextPaymentDate && (
-                            <p className="text-xs text-[#475569]">
+                            <p className="text-xs text-[#94A3B8]">
                               Next interest payment:{' '}
-                              <span className="font-medium text-[#0F172A]">
+                              <span className="font-medium text-[#F8FAFC]">
                                 {formatDateOnly(account.savingsInterest.nextPaymentDate)}
                               </span>
                             </p>
                           )}
                           {(account.savingsInterest.accruedBreakdown?.length ?? 0) > 0 && (
-                            <div className="space-y-1 border-t border-[#E2E8F0] pt-2 text-xs text-[#475569] tabular-nums">
+                            <div className="space-y-1 border-t border-white/[0.08] pt-2 text-xs text-[#94A3B8] tabular-nums">
                               {account.savingsInterest.accruedBreakdown?.map((line, idx) => (
                                 <div key={idx} className="flex items-center justify-between">
                                   <span>
                                     From {formatCurrency(line.lowerLimit, account.currency)} @{' '}
                                     {formatPercent((line.annualRate ?? 0) * 100)}
                                   </span>
-                                  <span className="font-medium text-[#0F172A]">
+                                  <span className="font-medium text-[#F8FAFC]">
                                     {formatCurrency(line.amount, account.currency)}
                                   </span>
                                 </div>
@@ -290,14 +290,14 @@ export function AccountsPage() {
                       )}
 
                       {isClosed && account.payoutAccountNumber && (
-                        <p className="text-xs text-[#475569] tabular-nums">
+                        <p className="text-xs text-[#94A3B8] tabular-nums">
                           Closing balance sent to account {account.payoutAccountNumber}.
                         </p>
                       )}
                     </CardContent>
 
                     {!isClosed && (
-                      <CardFooter className="flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-4">
+                      <CardFooter className="flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-4">
                         <Button
                           size="sm"
                           variant="outline"
@@ -367,7 +367,7 @@ export function AccountsPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="text-[#BE123C] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
+                            className="text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
                             onClick={() => setClosingAccount(account)}
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -405,13 +405,13 @@ export function AccountsPage() {
                   <CardHeader>
                     <div className="flex items-center justify-between">
                       <CardTitle>{schedule.currency} Savings</CardTitle>
-                      <span className="text-xs text-[#475569]">
+                      <span className="text-xs text-[#94A3B8]">
                         Effective {formatDateOnly(schedule.effectiveDate)}
                       </span>
                     </div>
                     <CardDescription className="tabular-nums">
                       Minimum daily balance to earn interest:{' '}
-                      <span className="font-medium text-[#0F172A]">
+                      <span className="font-medium text-[#F8FAFC]">
                         {formatCurrency(schedule.minimumBalance, schedule.currency)}
                       </span>
                     </CardDescription>
@@ -433,7 +433,7 @@ export function AccountsPage() {
                           return (
                             <TableRow key={idx}>
                               <TableCell className="tabular-nums">{bandLabel}</TableCell>
-                              <TableCell className="text-right font-semibold tabular-nums text-[#047857]">
+                              <TableCell className="text-right font-semibold tabular-nums text-[#10B981]">
                                 {formatPercent((tier.annualRate ?? 0) * 100)}
                               </TableCell>
                             </TableRow>

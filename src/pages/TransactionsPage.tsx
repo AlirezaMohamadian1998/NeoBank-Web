@@ -115,10 +115,10 @@ export function TransactionsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
             Transactions
           </h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-1 text-sm text-[#94A3B8]">
             Unified history across your deposit accounts, cards, and loans. Click any
             row to view full details.
           </p>
@@ -137,7 +137,7 @@ export function TransactionsPage() {
         <CardContent className="p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1">
-              <Label htmlFor="tx-filter-account" className="text-xs text-[#475569]">
+              <Label htmlFor="tx-filter-account" className="text-xs text-[#94A3B8]">
                 Account
               </Label>
               <Select
@@ -163,7 +163,7 @@ export function TransactionsPage() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="tx-filter-type" className="text-xs text-[#475569]">
+              <Label htmlFor="tx-filter-type" className="text-xs text-[#94A3B8]">
                 Type
               </Label>
               <Select
@@ -188,7 +188,7 @@ export function TransactionsPage() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="tx-filter-direction" className="text-xs text-[#475569]">
+              <Label htmlFor="tx-filter-direction" className="text-xs text-[#94A3B8]">
                 Direction
               </Label>
               <Select
@@ -210,7 +210,7 @@ export function TransactionsPage() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="tx-filter-currency" className="text-xs text-[#475569]">
+              <Label htmlFor="tx-filter-currency" className="text-xs text-[#94A3B8]">
                 Requested currency
               </Label>
               <Select
@@ -235,7 +235,7 @@ export function TransactionsPage() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="tx-filter-from" className="text-xs text-[#475569]">
+              <Label htmlFor="tx-filter-from" className="text-xs text-[#94A3B8]">
                 From date
               </Label>
               <Input
@@ -250,7 +250,7 @@ export function TransactionsPage() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="tx-filter-to" className="text-xs text-[#475569]">
+              <Label htmlFor="tx-filter-to" className="text-xs text-[#94A3B8]">
                 To date
               </Label>
               <Input
@@ -265,7 +265,7 @@ export function TransactionsPage() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="tx-filter-min" className="text-xs text-[#475569]">
+              <Label htmlFor="tx-filter-min" className="text-xs text-[#94A3B8]">
                 Min amount
               </Label>
               <Input
@@ -284,7 +284,7 @@ export function TransactionsPage() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="tx-filter-max" className="text-xs text-[#475569]">
+              <Label htmlFor="tx-filter-max" className="text-xs text-[#94A3B8]">
                 Max amount
               </Label>
               <Input
@@ -308,7 +308,7 @@ export function TransactionsPage() {
       {/* Results */}
       <Card className="overflow-hidden">
         {txQuery.isLoading ? (
-          <div className="divide-y divide-[#E2E8F0]">
+          <div className="divide-y divide-white/[0.08]">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="flex items-center justify-between p-4">
                 <div className="flex items-center gap-3">
@@ -352,7 +352,7 @@ export function TransactionsPage() {
           </div>
         ) : (
           <>
-            <div className="divide-y divide-[#E2E8F0]">
+            <div className="divide-y divide-white/[0.08]">
               {items.map((item: TransactionHistoryItem) => (
                 <TransactionRow
                   key={item.entryReference}
@@ -366,7 +366,7 @@ export function TransactionsPage() {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] px-4 py-3 text-xs text-[#475569]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] px-4 py-3 text-xs text-[#94A3B8]">
               <span className="tabular-nums">
                 Showing {items.length} of {totalElements} transactions · Page{' '}
                 {page + 1} of {Math.max(1, totalPages)}

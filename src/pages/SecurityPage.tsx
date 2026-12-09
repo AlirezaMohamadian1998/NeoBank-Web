@@ -125,12 +125,12 @@ export function SecurityPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">
+        <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
           Security &amp; Sessions
         </h1>
-        <p className="mt-1 text-sm text-[#475569]">
+        <p className="mt-1 text-sm text-[#94A3B8]">
           Manage your password and active signed-in devices for{' '}
-          <span className="font-medium text-[#0F172A]">{customer?.email}</span>.
+          <span className="font-medium text-[#F8FAFC]">{customer?.email}</span>.
         </p>
       </div>
 
@@ -139,7 +139,7 @@ export function SecurityPage() {
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
               Active sessions
             </CardTitle>
             <CardDescription className="mt-1">
@@ -175,7 +175,7 @@ export function SecurityPage() {
               description="Active signed-in devices will appear here."
             />
           ) : (
-            <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0]">
+            <div className="divide-y divide-white/[0.08] rounded-lg border border-white/[0.08]">
               {sessions.map((session: SessionResponse) => {
                 const { label, isMobile } = describeUserAgent(session.userAgent);
                 const isRevoking =
@@ -187,7 +187,7 @@ export function SecurityPage() {
                     className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#475569]">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#161F31] text-[#94A3B8]">
                         {isMobile ? (
                           <Smartphone className="h-4 w-4" aria-hidden="true" />
                         ) : (
@@ -196,20 +196,20 @@ export function SecurityPage() {
                       </div>
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-medium text-[#0F172A]">
+                          <span className="text-sm font-medium text-[#F8FAFC]">
                             {label}
                           </span>
                           {session.current && (
                             <Badge variant="emerald">Current session</Badge>
                           )}
                         </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#475569] tabular-nums">
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94A3B8] tabular-nums">
                           <span>Signed in {formatTimestamp(session.signedInAt)}</span>
                           <span>Last active {formatTimestamp(session.lastActiveAt)}</span>
                         </div>
                         {session.userAgent && (
                           <p
-                            className="truncate text-xs text-[#475569]/80 max-w-xl"
+                            className="truncate text-xs text-[#94A3B8]/80 max-w-xl"
                             title={session.userAgent}
                           >
                             {session.userAgent}
@@ -241,7 +241,7 @@ export function SecurityPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+            <KeyRound className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
             Change password
           </CardTitle>
           <CardDescription>
@@ -283,7 +283,7 @@ export function SecurityPage() {
                 aria-invalid={Boolean(pwFieldErrors.newPassword || localError)}
                 required
               />
-              <p className="text-xs text-[#475569]">
+              <p className="text-xs text-[#94A3B8]">
                 Must be at least 12 characters and differ from your current password.
               </p>
               <FieldError message={pwFieldErrors.newPassword} />

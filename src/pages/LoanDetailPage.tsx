@@ -78,7 +78,7 @@ export function LoanDetailPage() {
       <div>
         <Link
           to="/loans"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#475569] hover:text-[#0F172A]"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to loans
@@ -98,18 +98,18 @@ export function LoanDetailPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                   {formatCurrency(loan.principal, loan.currency)} Personal Loan
                 </h1>
                 {loan.overdue && <StatusBadge status="OVERDUE" />}
                 {loan.status === 'PAID_OFF' && (
-                  <span className="inline-flex items-center gap-1 text-sm font-medium text-[#047857]">
+                  <span className="inline-flex items-center gap-1 text-sm font-medium text-[#10B981]">
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                     Paid off
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-sm text-[#475569] tabular-nums">
+              <p className="mt-1 text-sm text-[#94A3B8] tabular-nums">
                 Reference {loan.loanReference} · {loan.termMonths} monthly installments ·{' '}
                 {formatPercent((loan.annualInterestRate ?? 0) * 100)} fixed APR
               </p>
@@ -134,7 +134,7 @@ export function LoanDetailPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                   {formatCurrency(loan.outstandingPrincipal, loan.currency)}
                 </p>
               </CardContent>
@@ -147,7 +147,7 @@ export function LoanDetailPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                   {formatCurrency(loan.installmentAmount, loan.currency)}
                 </p>
               </CardContent>
@@ -160,12 +160,12 @@ export function LoanDetailPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                   {loan.nextDueDate ? formatDateOnly(loan.nextDueDate) : '—'}
                 </p>
                 {loan.nextInstallmentAmount !== undefined &&
                   loan.nextInstallmentAmount !== null && (
-                    <p className="mt-0.5 text-xs text-[#475569] tabular-nums">
+                    <p className="mt-0.5 text-xs text-[#94A3B8] tabular-nums">
                       {formatCurrency(loan.nextInstallmentAmount, loan.currency)} due
                     </p>
                   )}
@@ -182,7 +182,7 @@ export function LoanDetailPage() {
                     <button
                       type="button"
                       onClick={() => setChangeAccountOpen(true)}
-                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#0F172A] underline-offset-4 hover:underline"
+                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
                     >
                       <Settings2 className="h-3 w-3" aria-hidden="true" />
                       Change
@@ -191,10 +191,10 @@ export function LoanDetailPage() {
                 </div>
               </CardHeader>
               <CardContent>
-                <p className="text-sm font-semibold text-[#0F172A] tabular-nums">
+                <p className="text-sm font-semibold text-[#F8FAFC] tabular-nums">
                   {loan.repaymentAccountNumber}
                 </p>
-                <p className="mt-1 text-xs text-[#475569] tabular-nums">
+                <p className="mt-1 text-xs text-[#94A3B8] tabular-nums">
                   Disbursed to {loan.disbursementAccountNumber}
                 </p>
               </CardContent>
@@ -206,7 +206,7 @@ export function LoanDetailPage() {
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                  <Calendar className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
                   Installment schedule
                 </CardTitle>
                 <CardDescription className="mt-1">
@@ -214,7 +214,7 @@ export function LoanDetailPage() {
                 </CardDescription>
               </div>
               {pageInfo && (
-                <span className="text-xs text-[#475569] tabular-nums">
+                <span className="text-xs text-[#94A3B8] tabular-nums">
                   {pageInfo.totalElements ?? 0} installments
                 </span>
               )}
@@ -268,18 +268,18 @@ export function LoanDetailPage() {
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
                               {fees > 0 ? (
-                                <span className="font-medium text-[#BE123C]">
+                                <span className="font-medium text-[#FB7185]">
                                   {formatCurrency(fees, loan.currency)}
                                 </span>
                               ) : (
-                                <span className="text-[#475569]">—</span>
+                                <span className="text-[#94A3B8]">—</span>
                               )}
                             </TableCell>
                             <TableCell className="text-right">
                               {statusMeta.showBadge ? (
                                 <StatusBadge status={inst.status} />
                               ) : (
-                                <span className="text-xs text-[#475569]">
+                                <span className="text-xs text-[#94A3B8]">
                                   {statusMeta.label}
                                 </span>
                               )}
@@ -291,7 +291,7 @@ export function LoanDetailPage() {
                   </Table>
 
                   {totalPages > 1 && (
-                    <div className="flex items-center justify-between border-t border-[#E2E8F0] px-4 py-3 text-xs text-[#475569]">
+                    <div className="flex items-center justify-between border-t border-white/[0.08] px-4 py-3 text-xs text-[#94A3B8]">
                       <span className="tabular-nums">
                         Page {page + 1} of {totalPages}
                       </span>
@@ -343,7 +343,7 @@ export function LoanDetailPage() {
           />
         </>
       ) : (
-        <div className="flex items-center gap-2 text-sm text-[#475569]">
+        <div className="flex items-center gap-2 text-sm text-[#94A3B8]">
           <Landmark className="h-4 w-4" />
           Loan not found.
         </div>

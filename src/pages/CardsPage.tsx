@@ -282,10 +282,10 @@ export function CardsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
             Cards
           </h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-1 text-sm text-[#94A3B8]">
             Manage virtual debit and credit cards, spending limits, statements, and
             card authorizations.
           </p>
@@ -399,31 +399,31 @@ export function CardsPage() {
                         }
                       />
 
-                      <div className="flex items-center justify-between text-xs text-[#475569]">
+                      <div className="flex items-center justify-between text-xs text-[#94A3B8]">
                         <span>Funding account</span>
-                        <span className="font-medium text-[#0F172A] tabular-nums">
+                        <span className="font-medium text-[#F8FAFC] tabular-nums">
                           {card.fundingAccountNumber}
                         </span>
                       </div>
 
                       {card.spendingLimits && (
-                        <div className="space-y-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs">
+                        <div className="space-y-1.5 rounded-lg border border-white/[0.08] bg-[#161F31] p-3 text-xs">
                           <div className="flex items-center justify-between tabular-nums">
-                            <span className="text-[#475569]">Spent today</span>
-                            <span className="font-medium text-[#0F172A]">
+                            <span className="text-[#94A3B8]">Spent today</span>
+                            <span className="font-medium text-[#F8FAFC]">
                               {formatCurrency(spentToday, currency)} /{' '}
                               {formatCurrency(dailyLimit, currency)}
                             </span>
                           </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                             <div
-                              className="h-full rounded-full bg-[#0F172A]"
+                              className="h-full rounded-full bg-[#F8FAFC]"
                               style={{ width: `${spendRatio}%` }}
                             />
                           </div>
-                          <p className="text-[#475569] tabular-nums">
+                          <p className="text-[#94A3B8] tabular-nums">
                             Per-transaction limit:{' '}
-                            <span className="font-medium text-[#0F172A]">
+                            <span className="font-medium text-[#F8FAFC]">
                               {formatCurrency(
                                 card.spendingLimits.perTransactionLimit,
                                 currency,
@@ -477,12 +477,12 @@ export function CardsPage() {
                         </Button>
 
                         {(isActive || isFrozen) && (
-                          <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-xs">
+                          <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-xs">
                             <Snowflake
-                              className="h-3.5 w-3.5 text-[#0369A1]"
+                              className="h-3.5 w-3.5 text-[#38BDF8]"
                               aria-hidden="true"
                             />
-                            <span className="font-medium text-[#0F172A]">
+                            <span className="font-medium text-[#F8FAFC]">
                               {isFrozen ? 'Frozen' : 'Freeze'}
                             </span>
                             <Switch
@@ -505,7 +505,7 @@ export function CardsPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="ml-auto text-[#BE123C] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
+                            className="ml-auto text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
                             onClick={() =>
                               card.cardReference &&
                               setBlockTarget({
@@ -594,40 +594,40 @@ export function CardsPage() {
                       />
 
                       {/* Amount owed + Available credit (never a deposit-style "balance") */}
-                      <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+                      <div className="grid grid-cols-2 gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-3.5">
                         <div>
-                          <p className="text-xs text-[#475569]">Amount owed</p>
-                          <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                          <p className="text-xs text-[#94A3B8]">Amount owed</p>
+                          <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                             {formatCurrency(amountOwed, currency)}
                           </p>
                           {creditSurplus > 0 && (
-                            <p className="mt-0.5 text-xs font-medium text-[#047857] tabular-nums">
+                            <p className="mt-0.5 text-xs font-medium text-[#10B981] tabular-nums">
                               Credit balance: +{formatCurrency(creditSurplus, currency)}
                             </p>
                           )}
                         </div>
                         <div>
-                          <p className="text-xs text-[#475569]">Available credit</p>
-                          <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                          <p className="text-xs text-[#94A3B8]">Available credit</p>
+                          <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                             {formatCurrency(card.availableCredit, currency)}
                           </p>
-                          <p className="mt-0.5 text-xs text-[#475569] tabular-nums">
+                          <p className="mt-0.5 text-xs text-[#94A3B8] tabular-nums">
                             Limit {formatCurrency(card.creditLimit, currency)}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569] tabular-nums">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8] tabular-nums">
                         <span>
                           APR:{' '}
-                          <strong className="font-medium text-[#0F172A]">
+                          <strong className="font-medium text-[#F8FAFC]">
                             {formatPercent((card.annualInterestRate ?? 0) * 100)}
                           </strong>
                         </span>
                         {card.nextStatementDate && (
                           <span>
                             Next statement:{' '}
-                            <strong className="font-medium text-[#0F172A]">
+                            <strong className="font-medium text-[#F8FAFC]">
                               {formatDateOnly(card.nextStatementDate)}
                             </strong>
                           </span>
@@ -707,12 +707,12 @@ export function CardsPage() {
                         </Button>
 
                         {(isActive || isFrozen) && (
-                          <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-xs">
+                          <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-xs">
                             <Snowflake
-                              className="h-3.5 w-3.5 text-[#0369A1]"
+                              className="h-3.5 w-3.5 text-[#38BDF8]"
                               aria-hidden="true"
                             />
-                            <span className="font-medium text-[#0F172A]">
+                            <span className="font-medium text-[#F8FAFC]">
                               {isFrozen ? 'Frozen' : 'Freeze'}
                             </span>
                             <Switch
@@ -736,7 +736,7 @@ export function CardsPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="text-[#BE123C] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
+                              className="text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
                               onClick={() =>
                                 card.cardReference &&
                                 setBlockTarget({
@@ -752,7 +752,7 @@ export function CardsPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="text-[#BE123C] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
+                              className="text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
                               onClick={() => setCloseCreditCard(card)}
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -832,7 +832,7 @@ export function CardsPage() {
             />
           ) : (
             <Card className="overflow-hidden">
-              <div className="divide-y divide-[#E2E8F0]">
+              <div className="divide-y divide-white/[0.08]">
                 {authorizations.map((item) => {
                   const isMerchantIncoming = item.direction === 'CREDIT';
                   const isAuthorized = item.status === 'AUTHORIZED';
@@ -845,20 +845,20 @@ export function CardsPage() {
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-[#0F172A]">
+                          <span className="text-sm font-semibold text-[#F8FAFC]">
                             {item.merchantName || 'Card payment'}
                           </span>
                           <StatusBadge status={item.status} />
-                          <span className="text-xs text-[#475569]">
+                          <span className="text-xs text-[#94A3B8]">
                             {isMerchantIncoming ? 'Merchant sale' : 'Card purchase'} ·
                             •••• {item.cardLastFourDigits}
                           </span>
                         </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#475569] tabular-nums">
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94A3B8] tabular-nums">
                           <span>Authorized {formatTimestamp(item.authorizedAt)}</span>
                           {/* Plain date for multi-day authorizations (never a ticking pill) */}
                           {isAuthorized && item.expiresAt && (
-                            <span className="font-medium text-[#B45309]">
+                            <span className="font-medium text-[#FBBF24]">
                               Authorization expires {formatShortDate(item.expiresAt)}
                             </span>
                           )}
@@ -874,7 +874,7 @@ export function CardsPage() {
                       <div className="flex flex-wrap items-center gap-3 sm:justify-end">
                         <p
                           className={`text-sm font-semibold tabular-nums ${
-                            isMerchantIncoming ? 'text-[#047857]' : 'text-[#0F172A]'
+                            isMerchantIncoming ? 'text-[#10B981]' : 'text-[#F8FAFC]'
                           }`}
                         >
                           {isMerchantIncoming ? '+' : '−'}

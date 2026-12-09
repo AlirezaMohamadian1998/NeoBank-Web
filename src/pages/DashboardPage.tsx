@@ -108,10 +108,10 @@ export function DashboardPage() {
       {/* Header + Quick Actions */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
             Welcome back, {firstName}
           </h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-1 text-sm text-[#94A3B8]">
             Your available balances and recent account activity at a glance.
           </p>
         </div>
@@ -170,23 +170,23 @@ export function DashboardPage() {
               <Card key={summary.currency}>
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium uppercase tracking-wider text-[#475569]">
+                    <span className="text-xs font-medium uppercase tracking-wider text-[#94A3B8]">
                       Available balance · {summary.currency}
                     </span>
-                    <span className="text-xs text-[#475569]">
+                    <span className="text-xs text-[#94A3B8]">
                       {summary.accountCount}{' '}
                       {summary.accountCount === 1 ? 'account' : 'accounts'}
                     </span>
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-4xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                  <p className="text-4xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                     {formatCurrency(summary.availableTotal, summary.currency)}
                   </p>
                   {summary.hasHolds && (
-                    <p className="mt-1.5 text-xs text-[#475569] tabular-nums">
+                    <p className="mt-1.5 text-xs text-[#94A3B8] tabular-nums">
                       Ledger balance:{' '}
-                      <span className="font-medium text-[#0F172A]">
+                      <span className="font-medium text-[#F8FAFC]">
                         {formatCurrency(summary.ledgerTotal, summary.currency)}
                       </span>{' '}
                       (includes active holds)
@@ -203,7 +203,7 @@ export function DashboardPage() {
       {openAccounts.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[#0F172A]">Your accounts</h2>
+            <h2 className="text-base font-semibold text-[#F8FAFC]">Your accounts</h2>
             <div className="flex items-center gap-3">
               <Button
                 variant="outline"
@@ -215,7 +215,7 @@ export function DashboardPage() {
               </Button>
               <Link
                 to="/accounts"
-                className="inline-flex items-center gap-1 text-sm font-medium text-[#475569] hover:text-[#0F172A]"
+                className="inline-flex items-center gap-1 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
               >
                 View all
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -246,12 +246,12 @@ export function DashboardPage() {
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
+                    <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                       {formatCurrency(account.availableBalance, account.currency)}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#475569]">Available balance</p>
+                    <p className="mt-0.5 text-xs text-[#94A3B8]">Available balance</p>
                     {hasHolds && (
-                      <p className="mt-1 text-xs text-[#475569] tabular-nums">
+                      <p className="mt-1 text-xs text-[#94A3B8] tabular-nums">
                         Ledger balance:{' '}
                         {formatCurrency(account.balance, account.currency)}
                       </p>
@@ -267,10 +267,10 @@ export function DashboardPage() {
       {/* Recent Activity */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-[#0F172A]">Recent activity</h2>
+          <h2 className="text-base font-semibold text-[#F8FAFC]">Recent activity</h2>
           <Link
             to="/transactions"
-            className="inline-flex items-center gap-1 text-sm font-medium text-[#475569] hover:text-[#0F172A]"
+            className="inline-flex items-center gap-1 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
           >
             All transactions
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -279,7 +279,7 @@ export function DashboardPage() {
 
         <Card className="overflow-hidden">
           {recentTxQuery.isLoading ? (
-            <div className="divide-y divide-[#E2E8F0]">
+            <div className="divide-y divide-white/[0.08]">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="flex items-center justify-between p-4">
                   <div className="flex items-center gap-3">
@@ -319,7 +319,7 @@ export function DashboardPage() {
               />
             </div>
           ) : (
-            <div className="divide-y divide-[#E2E8F0]">
+            <div className="divide-y divide-white/[0.08]">
               {recentTxQuery.data?.content.map((item) => (
                 <TransactionRow
                   key={item.entryReference}

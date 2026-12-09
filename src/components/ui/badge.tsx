@@ -7,14 +7,14 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-[#0F172A] text-white',
-        secondary: 'bg-[#F1F5F9] text-[#475569]',
-        sky: 'bg-[#F0F9FF] text-[#0369A1] ring-1 ring-inset ring-sky-200/80',
-        amber: 'bg-[#FFFBEB] text-[#B45309] ring-1 ring-inset ring-amber-200/80',
-        rose: 'bg-[#FFF1F2] text-[#BE123C] ring-1 ring-inset ring-rose-200/80',
-        slate: 'bg-[#F1F5F9] text-[#475569] ring-1 ring-inset ring-slate-200/80',
-        emerald: 'bg-[#ECFDF5] text-[#047857] ring-1 ring-inset ring-emerald-200/80',
-        outline: 'border border-[#E2E8F0] bg-white text-[#475569]',
+        default: 'bg-[#F8FAFC] text-[#090D16]',
+        secondary: 'bg-[rgba(148,163,184,0.14)] text-[#CBD5E1]',
+        sky: 'bg-[rgba(56,189,248,0.14)] text-[#38BDF8] ring-1 ring-inset ring-[#38BDF8]/25',
+        amber: 'bg-[rgba(251,191,36,0.14)] text-[#FBBF24] ring-1 ring-inset ring-[#FBBF24]/25',
+        rose: 'bg-[rgba(251,113,133,0.14)] text-[#FB7185] ring-1 ring-inset ring-[#FB7185]/25',
+        slate: 'bg-[rgba(148,163,184,0.14)] text-[#CBD5E1] ring-1 ring-inset ring-white/10',
+        emerald: 'bg-[rgba(16,185,129,0.14)] text-[#10B981] ring-1 ring-inset ring-[#10B981]/25',
+        outline: 'border border-white/10 bg-transparent text-[#94A3B8]',
       },
     },
     defaultVariants: {

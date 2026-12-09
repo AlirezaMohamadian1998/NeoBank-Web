@@ -7,11 +7,14 @@ const alertVariants = cva(
   {
     variants: {
       variant: {
-        default: 'border-[#E2E8F0] bg-white text-[#0F172A]',
-        destructive: 'border-rose-200 bg-[#FFF1F2] text-[#BE123C] [&>svg]:text-[#BE123C]',
-        warning: 'border-amber-200 bg-[#FFFBEB] text-[#B45309] [&>svg]:text-[#B45309]',
-        info: 'border-sky-200 bg-[#F0F9FF] text-[#0369A1] [&>svg]:text-[#0369A1]',
-        success: 'border-emerald-200 bg-[#ECFDF5] text-[#047857] [&>svg]:text-[#047857]',
+        default: 'border-white/[0.08] bg-[#161F31] text-[#F8FAFC]',
+        destructive:
+          'border-[#FB7185]/25 bg-[rgba(251,113,133,0.12)] text-[#FB7185] [&>svg]:text-[#FB7185]',
+        warning:
+          'border-[#FBBF24]/25 bg-[rgba(251,191,36,0.12)] text-[#FBBF24] [&>svg]:text-[#FBBF24]',
+        info: 'border-[#38BDF8]/25 bg-[rgba(56,189,248,0.12)] text-[#38BDF8] [&>svg]:text-[#38BDF8]',
+        success:
+          'border-[#10B981]/25 bg-[rgba(16,185,129,0.12)] text-[#10B981] [&>svg]:text-[#10B981]',
       },
     },
     defaultVariants: {
