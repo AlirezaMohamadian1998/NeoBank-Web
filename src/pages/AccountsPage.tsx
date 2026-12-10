@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
@@ -70,6 +70,9 @@ const CREDIT_PAGE_SIZE = 4;
 
 export function AccountsPage() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'credit' ? 'credit' : 'accounts';
+
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
   const [showClosed, setShowClosed] = useState(false);
   const [ratesSheetOpen, setRatesSheetOpen] = useState(false);
@@ -183,7 +186,16 @@ export function AccountsPage() {
       </div>
 
       {/* Top-level tabs: simply Deposit accounts & Credit accounts */}
-      <Tabs defaultValue="accounts">
+      <Tabs
+        value={activeTab}
+        onValueChange={(next) => {
+          if (next === 'credit') {
+            setSearchParams({ tab: 'credit' }, { replace: true });
+          } else {
+            setSearchParams({}, { replace: true });
+          }
+        }}
+      >
         <TabsList>
           <TabsTrigger value="accounts">Deposit accounts</TabsTrigger>
           <TabsTrigger value="credit">
@@ -636,7 +648,7 @@ export function AccountsPage() {
                         <Button asChild variant="outline" size="sm" className="w-full">
                           <Link
                             to={`/credit-accounts/${encodeURIComponent(card.cardReference!)}`}
-                            state={{ from: '/accounts' }}
+                            state={{ from: '/accounts?tab=credit' }}
                           >
                             View credit account, transactions &amp; statements
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

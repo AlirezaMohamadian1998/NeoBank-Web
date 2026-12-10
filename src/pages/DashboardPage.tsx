@@ -70,6 +70,18 @@ export function DashboardPage() {
     () => accounts.filter((a) => a.status !== 'CLOSED'),
     [accounts],
   );
+  const topAccounts = useMemo(
+    () =>
+      [...openAccounts]
+        .sort((a, b) => {
+          const rankA = a.status === 'ACTIVE' ? 0 : 1;
+          const rankB = b.status === 'ACTIVE' ? 0 : 1;
+          if (rankA !== rankB) return rankA - rankB;
+          return (b.availableBalance ?? 0) - (a.availableBalance ?? 0);
+        })
+        .slice(0, 3),
+    [openAccounts],
+  );
   const hasActiveAccounts = useMemo(
     () => accounts.some((a) => a.status === 'ACTIVE'),
     [accounts],
@@ -217,14 +229,16 @@ export function DashboardPage() {
                 to="/accounts"
                 className="inline-flex items-center gap-1 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
               >
-                View all
+                {openAccounts.length > 3
+                  ? `View all ${openAccounts.length} accounts`
+                  : 'View all'}
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {openAccounts.slice(0, 6).map((account: AccountResponse) => {
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {topAccounts.map((account: AccountResponse) => {
               const hasHolds =
                 Math.abs((account.balance ?? 0) - (account.availableBalance ?? 0)) >
                 0.0001;

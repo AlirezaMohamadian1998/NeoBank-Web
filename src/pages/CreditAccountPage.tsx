@@ -38,8 +38,11 @@ const PAGE_SIZE = 20;
 export function CreditAccountPage() {
   const { cardReference } = useParams<{ cardReference: string }>();
   const location = useLocation();
+  const fromState = (location.state as { from?: string } | null)?.from;
   const backTarget =
-    (location.state as { from?: string } | null)?.from || '/cards';
+    !fromState || fromState === '/accounts'
+      ? '/accounts?tab=credit'
+      : fromState;
 
   const [txPage, setTxPage] = useState(0);
   const [selectedStatement, setSelectedStatement] =
