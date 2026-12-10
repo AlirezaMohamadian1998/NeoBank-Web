@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { authApi, type CustomerResponse } from '@/api/auth';
 import { isApiError, onUnauthorized } from '@/api/client';
+import { SessionTimeoutWarning } from '@/components/SessionTimeoutWarning';
 
 export const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const;
 
@@ -61,18 +62,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [queryClient, navigate]);
 
   const customer = data ?? null;
+  const isAuthenticated = customer !== null;
 
   return (
     <AuthContext.Provider
       value={{
         customer,
         isLoading,
-        isAuthenticated: customer !== null,
+        isAuthenticated,
         refreshCustomer,
         signOut,
       }}
     >
       {children}
+      {isAuthenticated && <SessionTimeoutWarning onSignOut={signOut} />}
     </AuthContext.Provider>
   );
 }

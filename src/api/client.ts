@@ -127,6 +127,23 @@ function notifyUnauthorized() {
   }
 }
 
+type ApiActivityListener = () => void;
+const apiActivityListeners = new Set<ApiActivityListener>();
+const ACTIVITY_EXCLUDED_PATHS = new Set(['/api/auth/logout', '/api/auth/csrf']);
+
+export function onApiActivity(listener: ApiActivityListener): () => void {
+  apiActivityListeners.add(listener);
+  return () => {
+    apiActivityListeners.delete(listener);
+  };
+}
+
+function notifyApiActivity() {
+  for (const listener of apiActivityListeners) {
+    listener();
+  }
+}
+
 export interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
@@ -255,6 +272,9 @@ export async function apiRequest<T = void>(
         await sleep(delayMs);
         return execute(1);
       }
+      if (!ACTIVITY_EXCLUDED_PATHS.has(path)) {
+        notifyApiActivity();
+      }
       throw await parseErrorResponse(response);
     }
 
@@ -264,6 +284,10 @@ export async function apiRequest<T = void>(
         notifyUnauthorized();
       }
       throw apiErr;
+    }
+
+    if (!ACTIVITY_EXCLUDED_PATHS.has(path)) {
+      notifyApiActivity();
     }
 
     if (!response.ok) {
