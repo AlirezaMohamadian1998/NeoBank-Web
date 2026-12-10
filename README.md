@@ -1,6 +1,6 @@
 # NeoBank Web
 
-Dark-mode React + TypeScript web frontend for the **NeoBank** digital banking API. Built as the companion frontend to the [NeoBank Spring Boot backend](https://github.com/your-org/neobank) *(replace with your backend repository URL)*.
+Dark-mode React + TypeScript web frontend for the **NeoBank** digital banking API. Built as the companion frontend to the [NeoBank Spring Boot backend](https://github.com/AlirezaMohamadian1998/NeoBank).
 
 ## Overview
 
