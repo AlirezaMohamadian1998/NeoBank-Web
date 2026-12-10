@@ -100,6 +100,7 @@ export function CreditCardRepayModal({
 
     if (!open) {
       if (wasOpen) {
+        setSourceAccountNumber('');
         setAmount('');
         setFxLock(null);
         setFxExpired(false);
@@ -109,11 +110,10 @@ export function CreditCardRepayModal({
     }
 
     if (!wasOpen) {
-      const sameCurr = activeCurrentAccounts.find(
-        (a) => a.currency === card?.currency,
-      );
       setSourceAccountNumber(
-        sameCurr?.accountNumber ?? activeCurrentAccounts[0]?.accountNumber ?? '',
+        activeCurrentAccounts.length === 1
+          ? (activeCurrentAccounts[0]?.accountNumber ?? '')
+          : '',
       );
       if ((card?.balance ?? 0) > 0) {
         setAmount(String(card?.balance));
@@ -184,20 +184,21 @@ export function CreditCardRepayModal({
           />
 
           <div className="space-y-1.5">
-            <Label htmlFor="cc-repay-source">Pay from Current Account</Label>
+            <Label htmlFor="cc-repay-source">Current Account to debit</Label>
             <Select
               value={sourceAccountNumber}
               onValueChange={setSourceAccountNumber}
               disabled={locked}
             >
               <SelectTrigger id="cc-repay-source">
-                <SelectValue placeholder="Select a Current account" />
+                <SelectValue placeholder="Select an account..." />
               </SelectTrigger>
               <SelectContent>
                 {activeCurrentAccounts.map((acc) => (
                   <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
                     {acc.name ? `${acc.name} · ` : ''}
-                    {acc.accountNumber} ({formatCurrency(acc.availableBalance, acc.currency)})
+                    {acc.accountNumber} · {acc.currency} (
+                    {formatCurrency(acc.availableBalance, acc.currency)})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -338,6 +339,7 @@ export function CreditCardPayoutModal({
 
     if (!open) {
       if (wasOpen) {
+        setDestinationAccountNumber('');
         setFxLock(null);
         setFxExpired(false);
         resetIdempotency();
@@ -346,11 +348,10 @@ export function CreditCardPayoutModal({
     }
 
     if (!wasOpen) {
-      const sameCurr = activeCurrentAccounts.find(
-        (a) => a.currency === card?.currency,
-      );
       setDestinationAccountNumber(
-        sameCurr?.accountNumber ?? activeCurrentAccounts[0]?.accountNumber ?? '',
+        activeCurrentAccounts.length === 1
+          ? (activeCurrentAccounts[0]?.accountNumber ?? '')
+          : '',
       );
     }
   }, [open, card?.currency, activeCurrentAccounts, resetIdempotency]);
@@ -419,20 +420,21 @@ export function CreditCardPayoutModal({
           />
 
           <div className="space-y-1.5">
-            <Label htmlFor="cc-payout-dest">Destination Current Account</Label>
+            <Label htmlFor="cc-payout-dest">Current Account to credit</Label>
             <Select
               value={destinationAccountNumber}
               onValueChange={setDestinationAccountNumber}
               disabled={locked}
             >
               <SelectTrigger id="cc-payout-dest">
-                <SelectValue placeholder="Select a Current account" />
+                <SelectValue placeholder="Select an account..." />
               </SelectTrigger>
               <SelectContent>
                 {activeCurrentAccounts.map((acc) => (
                   <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
                     {acc.name ? `${acc.name} · ` : ''}
-                    {acc.accountNumber} ({acc.currency})
+                    {acc.accountNumber} · {acc.currency} (
+                    {formatCurrency(acc.availableBalance, acc.currency)})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -539,6 +541,7 @@ export function CloseCreditCardModal({
 
   useEffect(() => {
     if (!open || !card?.cardReference) {
+      setPayoffAccountNumber('');
       setQuote(null);
       setQuoteExpired(false);
       setFxLock(null);
@@ -546,11 +549,10 @@ export function CloseCreditCardModal({
       idempotency.reset();
       return;
     }
-    const sameCurr = activeCurrentAccounts.find(
-      (a) => a.currency === card.currency,
-    );
     setPayoffAccountNumber(
-      sameCurr?.accountNumber ?? activeCurrentAccounts[0]?.accountNumber ?? '',
+      activeCurrentAccounts.length === 1
+        ? (activeCurrentAccounts[0]?.accountNumber ?? '')
+        : '',
     );
     quoteMutation.mutate(card.cardReference);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -678,20 +680,25 @@ export function CloseCreditCardModal({
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="cc-close-account">Settlement Current Account</Label>
+            <Label htmlFor="cc-close-account">
+              {(quote?.payoffAmount ?? 0) < 0
+                ? 'Current Account to receive credit payout'
+                : 'Current Account to debit for payoff'}
+            </Label>
             <Select
               value={payoffAccountNumber}
               onValueChange={setPayoffAccountNumber}
               disabled={locked}
             >
               <SelectTrigger id="cc-close-account">
-                <SelectValue placeholder="Select a Current account" />
+                <SelectValue placeholder="Select an account..." />
               </SelectTrigger>
               <SelectContent>
                 {activeCurrentAccounts.map((acc) => (
                   <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
                     {acc.name ? `${acc.name} · ` : ''}
-                    {acc.accountNumber} ({formatCurrency(acc.availableBalance, acc.currency)})
+                    {acc.accountNumber} · {acc.currency} (
+                    {formatCurrency(acc.availableBalance, acc.currency)})
                   </SelectItem>
                 ))}
               </SelectContent>
