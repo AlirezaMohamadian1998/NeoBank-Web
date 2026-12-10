@@ -276,10 +276,14 @@ export function CreditCardRepayModal({
                 mutation.isPending ||
                 !sourceAccountNumber ||
                 !amount ||
-                (needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+                (!locked && needsFx && (!fxLock || fxExpired || fxMutation.isPending))
               }
             >
-              {mutation.isPending ? 'Processing...' : 'Repay'}
+              {mutation.isPending
+                ? 'Processing...'
+                : locked
+                  ? 'Retry repayment'
+                  : 'Repay'}
             </Button>
           </DialogFooter>
         </form>
@@ -474,10 +478,14 @@ export function CreditCardPayoutModal({
               disabled={
                 mutation.isPending ||
                 !destinationAccountNumber ||
-                (needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+                (!locked && needsFx && (!fxLock || fxExpired || fxMutation.isPending))
               }
             >
-              {mutation.isPending ? 'Processing...' : 'Transfer payout'}
+              {mutation.isPending
+                ? 'Processing...'
+                : locked
+                  ? 'Retry payout'
+                  : 'Transfer payout'}
             </Button>
           </DialogFooter>
         </form>
@@ -739,12 +747,16 @@ export function CloseCreditCardModal({
               disabled={
                 closeMutation.isPending ||
                 !quote ||
-                quoteExpired ||
+                (!locked && quoteExpired) ||
                 !payoffAccountNumber ||
-                (needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+                (!locked && needsFx && (!fxLock || fxExpired || fxMutation.isPending))
               }
             >
-              {closeMutation.isPending ? 'Closing...' : 'Pay off & close card'}
+              {closeMutation.isPending
+                ? 'Closing...'
+                : locked
+                  ? 'Retry closing'
+                  : 'Pay off & close card'}
             </Button>
           </DialogFooter>
         </form>

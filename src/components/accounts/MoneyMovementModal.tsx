@@ -552,7 +552,7 @@ export function MoneyMovementModal({
                 !accountNumber ||
                 !amount ||
                 (kind === 'transfer' && !destinationAccountNumber.trim()) ||
-                (needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+                (!locked && needsFx && (!fxLock || fxExpired || fxMutation.isPending))
               }
             >
               {submitMutation.isPending

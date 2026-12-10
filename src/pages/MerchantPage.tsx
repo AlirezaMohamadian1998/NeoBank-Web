@@ -1,9 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { RotateCcw, ShoppingBag, Store } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  ShoppingBag,
+  Store,
+} from 'lucide-react';
 import { accountsApi } from '@/api/accounts';
 import { cardsApi, type CardAuthorizationListItem } from '@/api/cards';
 import { formatCurrency, formatShortDate, formatTimestamp } from '@/lib/format';
+import {
+  getAccountStatusDotClass,
+  getAccountStatusSuffix,
+} from '@/lib/enums';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -27,10 +37,13 @@ import {
   ReleaseAuthorizationModal,
 } from '@/components/cards/MerchantActionModals';
 
+const PAGE_SIZE = 20;
+
 export function MerchantPage() {
   const [merchantStatus, setMerchantStatus] = useState<string>('ALL');
   const [merchantAccountFilter, setMerchantAccountFilter] =
     useState<string>('ALL');
+  const [page, setPage] = useState(0);
 
   const [simulatePurchaseOpen, setSimulatePurchaseOpen] = useState(false);
   const [captureTarget, setCaptureTarget] =
@@ -61,6 +74,7 @@ export function MerchantPage() {
       'CREDIT',
       merchantStatus,
       merchantAccountFilter,
+      page,
     ],
     queryFn: () =>
       cardsApi.listAuthorizations({
@@ -68,8 +82,8 @@ export function MerchantPage() {
         status: merchantStatus === 'ALL' ? undefined : merchantStatus,
         accountNumber:
           merchantAccountFilter === 'ALL' ? undefined : merchantAccountFilter,
-        page: 0,
-        size: 50,
+        page,
+        size: PAGE_SIZE,
       }),
   });
 
@@ -127,6 +141,10 @@ export function MerchantPage() {
   }, [debitCardsQuery.data, creditCardsQuery.data, accountByNumber]);
 
   const merchantAuthorizations = merchantAuthorizationsQuery.data?.content ?? [];
+  const pageInfo = merchantAuthorizationsQuery.data?.page;
+  const totalPages = pageInfo?.totalPages ?? 1;
+  const totalElements = pageInfo?.totalElements ?? 0;
+
   const selectedFilterAccount =
     merchantAccountFilter !== 'ALL'
       ? accountByNumber.get(merchantAccountFilter)
@@ -163,7 +181,13 @@ export function MerchantPage() {
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
-        <Select value={merchantStatus} onValueChange={setMerchantStatus}>
+        <Select
+          value={merchantStatus}
+          onValueChange={(v) => {
+            setMerchantStatus(v);
+            setPage(0);
+          }}
+        >
           <SelectTrigger className="w-[160px]">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
@@ -179,7 +203,10 @@ export function MerchantPage() {
         {sortedDepositAccounts.length > 0 && (
           <Select
             value={merchantAccountFilter}
-            onValueChange={setMerchantAccountFilter}
+            onValueChange={(v) => {
+              setMerchantAccountFilter(v);
+              setPage(0);
+            }}
           >
             <SelectTrigger className="w-[260px]">
               <SelectValue placeholder="Merchant account" />
@@ -187,18 +214,8 @@ export function MerchantPage() {
             <SelectContent>
               <SelectItem value="ALL">All accounts</SelectItem>
               {sortedDepositAccounts.map((acc) => {
-                const dotClass =
-                  acc.status === 'ACTIVE'
-                    ? 'bg-[#10B981]'
-                    : acc.status === 'FROZEN'
-                      ? 'bg-[#38BDF8]'
-                      : 'bg-[#FB7185]';
-                const statusSuffix =
-                  acc.status === 'FROZEN'
-                    ? ' · Frozen'
-                    : acc.status === 'CLOSED'
-                      ? ' · Closed'
-                      : '';
+                const dotClass = getAccountStatusDotClass(acc.status);
+                const statusSuffix = getAccountStatusSuffix(acc.status);
                 return (
                   <SelectItem
                     key={acc.accountNumber}
@@ -231,13 +248,7 @@ export function MerchantPage() {
       {selectedFilterAccount && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111827] px-3.5 py-2 text-xs text-[#94A3B8]">
           <span
-            className={`h-2 w-2 rounded-full shrink-0 ${
-              selectedFilterAccount.status === 'ACTIVE'
-                ? 'bg-[#10B981]'
-                : selectedFilterAccount.status === 'FROZEN'
-                  ? 'bg-[#38BDF8]'
-                  : 'bg-[#FB7185]'
-            }`}
+            className={`h-2 w-2 rounded-full shrink-0 ${getAccountStatusDotClass(selectedFilterAccount.status)}`}
             aria-hidden="true"
           />
           <span className="font-medium text-[#F8FAFC] tabular-nums">
@@ -302,23 +313,13 @@ export function MerchantPage() {
                       {selectedFilterAccount && (
                         <span className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] tabular-nums">
                           <span
-                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                              selectedFilterAccount.status === 'ACTIVE'
-                                ? 'bg-[#10B981]'
-                                : selectedFilterAccount.status === 'FROZEN'
-                                  ? 'bg-[#38BDF8]'
-                                  : 'bg-[#FB7185]'
-                            }`}
+                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${getAccountStatusDotClass(selectedFilterAccount.status)}`}
                             aria-hidden="true"
                           />
                           <span>
                             {selectedFilterAccount.name ||
                               selectedFilterAccount.accountNumber}
-                            {selectedFilterAccount.status === 'FROZEN'
-                              ? ' · Frozen'
-                              : selectedFilterAccount.status === 'CLOSED'
-                                ? ' · Closed'
-                                : ''}
+                            {getAccountStatusSuffix(selectedFilterAccount.status)}
                           </span>
                         </span>
                       )}
@@ -381,6 +382,33 @@ export function MerchantPage() {
                 </div>
               );
             })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] px-4 py-3 text-xs text-[#94A3B8]">
+            <span className="tabular-nums">
+              Showing {merchantAuthorizations.length} of {totalElements}{' '}
+              authorizations · Page {page + 1} of {Math.max(1, totalPages)}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page === 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page + 1 >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </div>
           </div>
         </Card>
       )}

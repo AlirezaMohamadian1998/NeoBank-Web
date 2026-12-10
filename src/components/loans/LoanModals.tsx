@@ -733,11 +733,15 @@ export function LoanPayoffModal({
               disabled={
                 payoffMutation.isPending ||
                 !quote ||
-                quoteExpired ||
+                (!locked && quoteExpired) ||
                 !payoffAccountNumber
               }
             >
-              {payoffMutation.isPending ? 'Paying off...' : 'Confirm full payoff'}
+              {payoffMutation.isPending
+                ? 'Paying off...'
+                : locked
+                  ? 'Retry payoff'
+                  : 'Confirm full payoff'}
             </Button>
           </DialogFooter>
         </form>

@@ -119,3 +119,15 @@ export function getRepaymentScopeLabel(scope: string | null | undefined): string
   if (!scope) return '';
   return LOAN_REPAYMENT_SCOPE_LABELS[scope] ?? scope;
 }
+
+export function getAccountStatusDotClass(status: string | null | undefined): string {
+  if (status === 'ACTIVE') return 'bg-[#10B981]';
+  if (status === 'FROZEN') return 'bg-[#38BDF8]';
+  return 'bg-[#FB7185]';
+}
+
+export function getAccountStatusSuffix(status: string | null | undefined): string {
+  if (status === 'FROZEN') return ' · Frozen';
+  if (status === 'CLOSED') return ' · Closed';
+  return '';
+}

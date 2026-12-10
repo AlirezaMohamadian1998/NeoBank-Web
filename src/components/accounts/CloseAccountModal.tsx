@@ -263,10 +263,16 @@ export function CloseAccountModal({
                 closeMutation.isPending ||
                 eligiblePayoutAccounts.length === 0 ||
                 !payoutAccountNumber ||
-                (needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+                (!idempotency.hasUncertainFailure &&
+                  needsFx &&
+                  (!fxLock || fxExpired || fxMutation.isPending))
               }
             >
-              {closeMutation.isPending ? 'Closing...' : 'Close account'}
+              {closeMutation.isPending
+                ? 'Closing...'
+                : idempotency.hasUncertainFailure
+                  ? 'Retry closing'
+                  : 'Close account'}
             </Button>
           </DialogFooter>
         </form>

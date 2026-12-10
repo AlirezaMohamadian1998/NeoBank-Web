@@ -20,7 +20,11 @@ import {
   formatShortDate,
   formatTimestamp,
 } from '@/lib/format';
-import { TRANSACTION_TYPE_LABELS } from '@/lib/enums';
+import {
+  getAccountStatusDotClass,
+  getAccountStatusSuffix,
+  TRANSACTION_TYPE_LABELS,
+} from '@/lib/enums';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -195,18 +199,8 @@ export function TransactionsPage() {
 
   const renderAccountSelectItems = () =>
     sortedAccounts.map((acc) => {
-      const dotClass =
-        acc.status === 'ACTIVE'
-          ? 'bg-[#10B981]'
-          : acc.status === 'FROZEN'
-            ? 'bg-[#38BDF8]'
-            : 'bg-[#FB7185]';
-      const statusSuffix =
-        acc.status === 'FROZEN'
-          ? ' · Frozen'
-          : acc.status === 'CLOSED'
-            ? ' · Closed'
-            : '';
+      const dotClass = getAccountStatusDotClass(acc.status);
+      const statusSuffix = getAccountStatusSuffix(acc.status);
       return (
         <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
           <span className="flex items-center gap-2 whitespace-nowrap min-w-0">
