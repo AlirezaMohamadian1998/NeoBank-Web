@@ -15,10 +15,10 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyState } from '@/components/EmptyState';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import { ApplyLoanModal } from '@/components/loans/LoanModals';
+import { LoanStatusIndicator } from '@/components/loans/LoanStatusIndicators';
 
 const LOANS_PAGE_SIZE = 6;
 
@@ -102,6 +102,16 @@ export function LoansPage() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {loans.map((loan: LoanSummaryResponse) => {
             const isPaidOff = loan.status === 'PAID_OFF';
+            const principal = loan.principal ?? 0;
+            const outstanding = loan.outstandingPrincipal ?? 0;
+            const repaidPercent = isPaidOff
+              ? 100
+              : principal > 0
+                ? Math.min(
+                    100,
+                    Math.max(0, ((principal - outstanding) / principal) * 100),
+                  )
+                : 0;
             return (
               <Card key={loan.loanReference} className="flex flex-col justify-between">
                 <CardHeader className="pb-3">
@@ -116,14 +126,10 @@ export function LoansPage() {
                         {loan.loanReference?.slice(0, 8)}
                       </CardDescription>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      {loan.overdue && <StatusBadge status="OVERDUE" />}
-                      {isPaidOff && (
-                        <span className="text-xs font-medium text-[#94A3B8]">
-                          Paid off
-                        </span>
-                      )}
-                    </div>
+                    <LoanStatusIndicator
+                      status={loan.status}
+                      overdue={loan.overdue}
+                    />
                   </div>
                 </CardHeader>
 
@@ -135,6 +141,27 @@ export function LoansPage() {
                     <p className="mt-0.5 text-xs text-[#94A3B8]">
                       Outstanding principal
                     </p>
+                  </div>
+
+                  {/* Subtle principal-repaid progress bar */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-[#94A3B8] tabular-nums">
+                      <span>Principal repaid</span>
+                      <span>{Math.round(repaidPercent)}%</span>
+                    </div>
+                    <div
+                      className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]"
+                      role="progressbar"
+                      aria-valuenow={Math.round(repaidPercent)}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label="Principal repaid"
+                    >
+                      <div
+                        className="h-full rounded-full bg-[#10B981] transition-all"
+                        style={{ width: `${repaidPercent}%` }}
+                      />
+                    </div>
                   </div>
 
                   {!isPaidOff && loan.nextDueDate && (

@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Calendar,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Landmark,
@@ -13,7 +12,6 @@ import {
 import { accountsApi } from '@/api/accounts';
 import { loansApi, type LoanInstallmentResponse } from '@/api/loans';
 import { formatCurrency, formatDateOnly, formatPercent } from '@/lib/format';
-import { getStatusMeta } from '@/lib/enums';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -31,13 +29,16 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatusBadge } from '@/components/StatusBadge';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import {
   ChangeRepaymentAccountModal,
   LoanPayoffModal,
   LoanRepaymentModal,
 } from '@/components/loans/LoanModals';
+import {
+  InstallmentStatusIndicator,
+  LoanStatusIndicator,
+} from '@/components/loans/LoanStatusIndicators';
 
 export function LoanDetailPage() {
   const { loanReference } = useParams<{ loanReference: string }>();
@@ -111,13 +112,10 @@ export function LoanDetailPage() {
                 <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                   {formatCurrency(loan.principal, loan.currency)} Personal Loan
                 </h1>
-                {loan.overdue && <StatusBadge status="OVERDUE" />}
-                {loan.status === 'PAID_OFF' && (
-                  <span className="inline-flex items-center gap-1 text-sm font-medium text-[#10B981]">
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    Paid off
-                  </span>
-                )}
+                <LoanStatusIndicator
+                  status={loan.status}
+                  overdue={loan.overdue}
+                />
               </div>
               <p className="mt-1 text-sm text-[#94A3B8] tabular-nums">
                 Reference {loan.loanReference} · {loan.termMonths} monthly installments ·{' '}
@@ -258,7 +256,6 @@ export function LoanDetailPage() {
                       {installments.map((inst: LoanInstallmentResponse) => {
                         const fees =
                           (inst.lateFee ?? 0) + (inst.penaltyInterest ?? 0);
-                        const statusMeta = getStatusMeta(inst.status);
                         return (
                           <TableRow key={inst.installmentNumber}>
                             <TableCell className="tabular-nums font-medium">
@@ -286,13 +283,7 @@ export function LoanDetailPage() {
                               )}
                             </TableCell>
                             <TableCell className="text-right">
-                              {statusMeta.showBadge ? (
-                                <StatusBadge status={inst.status} />
-                              ) : (
-                                <span className="text-xs text-[#94A3B8]">
-                                  {statusMeta.label}
-                                </span>
-                              )}
+                              <InstallmentStatusIndicator status={inst.status} />
                             </TableCell>
                           </TableRow>
                         );
