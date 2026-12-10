@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Landmark,
+  Receipt,
   Settings2,
 } from 'lucide-react';
 import { accountsApi } from '@/api/accounts';
@@ -39,6 +40,7 @@ import {
   InstallmentStatusIndicator,
   LoanStatusIndicator,
 } from '@/components/loans/LoanStatusIndicators';
+import { TransactionDetailDrawer } from '@/components/transactions/TransactionDetailDrawer';
 
 export function LoanDetailPage() {
   const { loanReference } = useParams<{ loanReference: string }>();
@@ -47,6 +49,7 @@ export function LoanDetailPage() {
   const [repayOpen, setRepayOpen] = useState(false);
   const [changeAccountOpen, setChangeAccountOpen] = useState(false);
   const [payoffOpen, setPayoffOpen] = useState(false);
+  const [selectedTxRef, setSelectedTxRef] = useState<string | null>(null);
 
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
@@ -256,8 +259,22 @@ export function LoanDetailPage() {
                       {installments.map((inst: LoanInstallmentResponse) => {
                         const fees =
                           (inst.lateFee ?? 0) + (inst.penaltyInterest ?? 0);
+                        const txRef = inst.repaymentTransactionReference ?? null;
+                        const isClickable = Boolean(txRef);
                         return (
-                          <TableRow key={inst.installmentNumber}>
+                          <TableRow
+                            key={inst.installmentNumber}
+                            onClick={
+                              isClickable
+                                ? () => setSelectedTxRef(txRef)
+                                : undefined
+                            }
+                            className={
+                              isClickable
+                                ? 'cursor-pointer transition-colors hover:bg-white/[0.04]'
+                                : undefined
+                            }
+                          >
                             <TableCell className="tabular-nums font-medium">
                               {inst.installmentNumber}
                             </TableCell>
@@ -283,7 +300,23 @@ export function LoanDetailPage() {
                               )}
                             </TableCell>
                             <TableCell className="text-right">
-                              <InstallmentStatusIndicator status={inst.status} />
+                              <div className="inline-flex items-center justify-end gap-2">
+                                <InstallmentStatusIndicator status={inst.status} />
+                                {isClickable && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedTxRef(txRef);
+                                    }}
+                                    className="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-[#94A3B8] transition-colors hover:bg-white/10 hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]"
+                                    aria-label={`View repayment receipt for installment ${inst.installmentNumber}`}
+                                    title="View repayment receipt"
+                                  >
+                                    <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                )}
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
@@ -341,6 +374,15 @@ export function LoanDetailPage() {
             accounts={accounts}
             open={payoffOpen}
             onOpenChange={setPayoffOpen}
+          />
+
+          <TransactionDetailDrawer
+            transactionReference={selectedTxRef}
+            open={Boolean(selectedTxRef)}
+            onOpenChange={(open) => {
+              if (!open) setSelectedTxRef(null);
+            }}
+            onSelectReference={(ref) => setSelectedTxRef(ref)}
           />
         </>
       ) : (

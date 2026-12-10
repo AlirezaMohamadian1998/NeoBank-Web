@@ -12,8 +12,25 @@ export type LoanRepaymentAccountChangeRequest =
   Schema<'LoanRepaymentAccountChangeRequest'>;
 export type LoanPayoffQuoteResponse = Schema<'LoanPayoffQuoteResponse'>;
 export type LoanPayoffRequest = Schema<'LoanPayoffRequest'>;
+export type LoanTermsResponse = Schema<'LoanTermsResponse'>;
+export type LoanCurrencyTermsResponse = Schema<'LoanCurrencyTermsResponse'>;
+export type LoanRateBandResponse = Schema<'LoanRateBandResponse'>;
+export type LoanPreviewResponse = Schema<'LoanPreviewResponse'>;
 
 export const loansApi = {
+  getTerms: () =>
+    apiRequest<LoanTermsResponse>('/api/loans/terms', { method: 'GET' }),
+
+  preview: (
+    query: { currency: string; principal: number; termMonths: number },
+    signal?: AbortSignal,
+  ) =>
+    apiRequest<LoanPreviewResponse>('/api/loans/preview', {
+      method: 'GET',
+      query,
+      signal,
+    }),
+
   list: (query?: { page?: number; size?: number }) =>
     apiRequest<PagedLoans>('/api/loans', { method: 'GET', query }),
 

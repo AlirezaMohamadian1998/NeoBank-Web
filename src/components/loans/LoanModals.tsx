@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import type { AccountResponse } from '@/api/accounts';
@@ -10,7 +10,7 @@ import {
 } from '@/api/loans';
 import { isApiError } from '@/api/client';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatPercent } from '@/lib/format';
 import {
   LOAN_REPAYMENT_SCOPE_DESCRIPTIONS,
   LOAN_REPAYMENT_SCOPE_LABELS,
@@ -64,9 +64,30 @@ export function ApplyLoanModal({
   const [principal, setPrincipal] = useState('');
   const [termMonths, setTermMonths] = useState('12');
 
+  const termsQuery = useQuery({
+    queryKey: ['loans', 'terms'],
+    queryFn: loansApi.getTerms,
+    enabled: open,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const loanTerms = termsQuery.data;
+  const minTermMonths = loanTerms?.minTermMonths ?? 1;
+  const maxTermMonths = loanTerms?.maxTermMonths ?? 120;
+
   const selectedDisbursement = activeCurrentAccounts.find(
     (a) => a.accountNumber === disbursementAccountNumber,
   );
+  const selectedCurrency = selectedDisbursement?.currency;
+
+  const currencyTerms = useMemo(
+    () =>
+      selectedCurrency
+        ? loanTerms?.currencies?.find((c) => c.currency === selectedCurrency)
+        : undefined,
+    [loanTerms?.currencies, selectedCurrency],
+  );
+
   const sameCurrencyCurrentAccounts = useMemo(
     () =>
       activeCurrentAccounts.filter(
@@ -84,6 +105,8 @@ export function ApplyLoanModal({
 
     if (!open) {
       if (wasOpen) {
+        setDisbursementAccountNumber('');
+        setRepaymentAccountNumber('');
         setPrincipal('');
         setTermMonths('12');
         resetIdempotency();
@@ -92,13 +115,87 @@ export function ApplyLoanModal({
     }
 
     if (!wasOpen) {
-      const first = activeCurrentAccounts[0];
-      if (first?.accountNumber) {
-        setDisbursementAccountNumber(first.accountNumber);
-        setRepaymentAccountNumber(first.accountNumber);
+      if (activeCurrentAccounts.length === 1 && activeCurrentAccounts[0]?.accountNumber) {
+        const onlyAcc = activeCurrentAccounts[0].accountNumber;
+        setDisbursementAccountNumber(onlyAcc);
+        setRepaymentAccountNumber(onlyAcc);
+      } else {
+        setDisbursementAccountNumber('');
+        setRepaymentAccountNumber('');
       }
     }
   }, [open, activeCurrentAccounts, resetIdempotency]);
+
+  // Debounced live loan preview
+  const parsedPrincipal = Number(principal);
+  const parsedTerm = Number.parseInt(termMonths, 10);
+  const isPrincipalValid =
+    principal.trim() !== '' &&
+    Number.isFinite(parsedPrincipal) &&
+    parsedPrincipal > 0 &&
+    (currencyTerms?.minPrincipal === undefined ||
+      parsedPrincipal >= currencyTerms.minPrincipal) &&
+    (currencyTerms?.maxPrincipal === undefined ||
+      parsedPrincipal <= currencyTerms.maxPrincipal);
+  const isTermValid =
+    termMonths.trim() !== '' &&
+    Number.isInteger(parsedTerm) &&
+    String(parsedTerm) === termMonths.trim() &&
+    parsedTerm >= minTermMonths &&
+    parsedTerm <= maxTermMonths;
+
+  const previewCandidate =
+    open && selectedCurrency && isPrincipalValid && isTermValid
+      ? {
+          currency: selectedCurrency,
+          principal: parsedPrincipal,
+          termMonths: parsedTerm,
+        }
+      : null;
+
+  const [debouncedPreview, setDebouncedPreview] = useState<{
+    currency: string;
+    principal: number;
+    termMonths: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!previewCandidate) {
+      setDebouncedPreview(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedPreview(previewCandidate);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [
+    previewCandidate?.currency,
+    previewCandidate?.principal,
+    previewCandidate?.termMonths,
+  ]);
+
+  const previewQuery = useQuery({
+    queryKey: [
+      'loans',
+      'preview',
+      debouncedPreview?.currency,
+      debouncedPreview?.principal,
+      debouncedPreview?.termMonths,
+    ],
+    queryFn: ({ signal }) => loansApi.preview(debouncedPreview!, signal),
+    enabled: Boolean(debouncedPreview),
+    retry: false,
+  });
+
+  const rateBandLabels = useMemo(() => {
+    const bands = currencyTerms?.rateBands ?? [];
+    return bands.map((band, idx) => {
+      const prevMax = idx === 0 ? minTermMonths : (bands[idx - 1]?.maxTermMonths ?? 0) + 1;
+      const maxM = band.maxTermMonths ?? maxTermMonths;
+      const range = prevMax === maxM ? `${maxM}m` : `${prevMax}–${maxM}m`;
+      return `${range}: ${formatPercent((band.annualInterestRate ?? 0) * 100)}`;
+    });
+  }, [currencyTerms?.rateBands, minTermMonths, maxTermMonths]);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -156,11 +253,16 @@ export function ApplyLoanModal({
               onValueChange={(val) => {
                 setDisbursementAccountNumber(val);
                 const acc = activeCurrentAccounts.find((a) => a.accountNumber === val);
+                const sameCurrency = activeCurrentAccounts.filter(
+                  (a) => a.currency === acc?.currency,
+                );
                 const rep = activeCurrentAccounts.find(
                   (a) => a.accountNumber === repaymentAccountNumber,
                 );
                 if (!rep || rep.currency !== acc?.currency) {
-                  setRepaymentAccountNumber(val);
+                  setRepaymentAccountNumber(
+                    sameCurrency.length === 1 ? val : '',
+                  );
                 }
               }}
               disabled={locked}
@@ -185,10 +287,16 @@ export function ApplyLoanModal({
             <Select
               value={repaymentAccountNumber}
               onValueChange={setRepaymentAccountNumber}
-              disabled={locked}
+              disabled={locked || !disbursementAccountNumber}
             >
               <SelectTrigger id="loan-repayment">
-                <SelectValue placeholder="Select a Current account" />
+                <SelectValue
+                  placeholder={
+                    disbursementAccountNumber
+                      ? 'Select a Current account'
+                      : 'Choose disbursement account first'
+                  }
+                />
               </SelectTrigger>
               <SelectContent>
                 {sameCurrencyCurrentAccounts.map((acc) => (
@@ -205,14 +313,19 @@ export function ApplyLoanModal({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="loan-principal">
-                Principal ({selectedDisbursement?.currency ?? 'USD'})
+                Principal{selectedCurrency ? ` (${selectedCurrency})` : ''}
               </Label>
               <Input
                 id="loan-principal"
                 type="number"
                 step="0.01"
-                min="1"
-                placeholder="e.g. 5000"
+                min={currencyTerms?.minPrincipal ?? 1}
+                max={currencyTerms?.maxPrincipal}
+                placeholder={
+                  currencyTerms?.minPrincipal !== undefined
+                    ? `e.g. ${currencyTerms.minPrincipal}`
+                    : 'e.g. 5000'
+                }
                 className="tabular-nums"
                 value={principal}
                 onChange={(e) => setPrincipal(e.target.value)}
@@ -220,6 +333,14 @@ export function ApplyLoanModal({
                 aria-invalid={Boolean(fieldErrors.principal)}
                 required
               />
+              {currencyTerms?.minPrincipal !== undefined &&
+                currencyTerms?.maxPrincipal !== undefined && (
+                  <p className="text-[11px] text-[#94A3B8] tabular-nums">
+                    Range:{' '}
+                    {formatCurrency(currencyTerms.minPrincipal, selectedCurrency)} –{' '}
+                    {formatCurrency(currencyTerms.maxPrincipal, selectedCurrency)}
+                  </p>
+                )}
               <FieldError message={fieldErrors.principal} />
             </div>
 
@@ -228,8 +349,8 @@ export function ApplyLoanModal({
               <Input
                 id="loan-term"
                 type="number"
-                min="1"
-                max="120"
+                min={minTermMonths}
+                max={maxTermMonths}
                 className="tabular-nums"
                 value={termMonths}
                 onChange={(e) => setTermMonths(e.target.value)}
@@ -237,9 +358,95 @@ export function ApplyLoanModal({
                 aria-invalid={Boolean(fieldErrors.termMonths)}
                 required
               />
+              {loanTerms?.minTermMonths !== undefined &&
+                loanTerms?.maxTermMonths !== undefined && (
+                  <p className="text-[11px] text-[#94A3B8] tabular-nums">
+                    {loanTerms.minTermMonths}–{loanTerms.maxTermMonths} months
+                    {loanTerms.maxActiveLoans !== undefined
+                      ? ` · Max ${loanTerms.maxActiveLoans} active loans`
+                      : ''}
+                  </p>
+                )}
               <FieldError message={fieldErrors.termMonths} />
             </div>
           </div>
+
+          {/* Rate bands summary for selected currency */}
+          {rateBandLabels.length > 0 && (
+            <div className="rounded-lg border border-white/[0.08] bg-[#0B1220] px-3.5 py-2.5 text-[11px] text-[#94A3B8] tabular-nums">
+              <span className="font-medium text-[#CBD5E1]">
+                {selectedCurrency} APR bands:
+              </span>{' '}
+              {rateBandLabels.join(' · ')}
+            </div>
+          )}
+
+          {/* Live loan cost preview */}
+          {previewCandidate && (
+            previewQuery.isLoading || !debouncedPreview ? (
+              <Skeleton className="h-32 w-full rounded-lg" />
+            ) : previewQuery.isError ? (
+              <RetryCountdownAlert error={previewQuery.error} />
+            ) : previewQuery.data ? (
+              <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2 text-xs">
+                <p className="font-semibold uppercase tracking-wider text-[#94A3B8]">
+                  Estimated repayment summary
+                </p>
+                <div className="space-y-1.5 tabular-nums">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[#94A3B8]">Fixed APR</span>
+                    <span className="font-medium text-[#F8FAFC]">
+                      {formatPercent(
+                        (previewQuery.data.annualInterestRate ?? 0) * 100,
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[#94A3B8]">
+                      Regular monthly installment
+                    </span>
+                    <span className="font-semibold text-[#F8FAFC]">
+                      {formatCurrency(
+                        previewQuery.data.installmentAmount,
+                        previewQuery.data.currency,
+                      )}
+                    </span>
+                  </div>
+                  {previewQuery.data.lastInstallmentAmount !== undefined &&
+                    previewQuery.data.lastInstallmentAmount !==
+                      previewQuery.data.installmentAmount && (
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#94A3B8]">Last installment</span>
+                        <span className="font-medium text-[#F8FAFC]">
+                          {formatCurrency(
+                            previewQuery.data.lastInstallmentAmount,
+                            previewQuery.data.currency,
+                          )}
+                        </span>
+                      </div>
+                    )}
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[#94A3B8]">Total interest</span>
+                    <span className="font-medium text-[#F8FAFC]">
+                      {formatCurrency(
+                        previewQuery.data.totalInterest,
+                        previewQuery.data.currency,
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] pt-2 text-sm font-semibold text-[#F8FAFC]">
+                    <span>Total repaid</span>
+                    <span>
+                      {formatCurrency(
+                        previewQuery.data.totalRepayment,
+                        previewQuery.data.currency,
+                      )}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : null
+          )}
 
           <DialogFooter>
             <Button
@@ -281,18 +488,44 @@ export function LoanRepaymentModal({
 }) {
   const queryClient = useQueryClient();
   const idempotency = useIdempotencyKey();
+  const dueAndOverdueAmount = loan?.dueAndOverdueAmount ?? 0;
+  const dueOverdueAndCurrentAmount = loan?.dueOverdueAndCurrentAmount ?? 0;
+
   const [scope, setScope] = useState<'DUE_AND_OVERDUE' | 'DUE_OVERDUE_AND_CURRENT'>(
     'DUE_AND_OVERDUE',
   );
 
+  const wasOpenRef = useRef(false);
   const { reset: resetIdempotency } = idempotency;
 
   useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+
     if (!open) {
-      setScope('DUE_AND_OVERDUE');
-      resetIdempotency();
+      if (wasOpen) {
+        setScope('DUE_AND_OVERDUE');
+        resetIdempotency();
+      }
+      return;
     }
-  }, [open, resetIdempotency]);
+
+    if (!wasOpen) {
+      if (dueAndOverdueAmount > 0) {
+        setScope('DUE_AND_OVERDUE');
+      } else if (dueOverdueAndCurrentAmount > 0) {
+        setScope('DUE_OVERDUE_AND_CURRENT');
+      } else {
+        setScope('DUE_AND_OVERDUE');
+      }
+    }
+  }, [open, dueAndOverdueAmount, dueOverdueAndCurrentAmount, resetIdempotency]);
+
+  const scopeAmounts: Record<'DUE_AND_OVERDUE' | 'DUE_OVERDUE_AND_CURRENT', number> = {
+    DUE_AND_OVERDUE: dueAndOverdueAmount,
+    DUE_OVERDUE_AND_CURRENT: dueOverdueAndCurrentAmount,
+  };
+  const selectedScopeAmount = scopeAmounts[scope];
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -340,34 +573,54 @@ export function LoanRepaymentModal({
 
           <div className="space-y-2.5">
             {(['DUE_AND_OVERDUE', 'DUE_OVERDUE_AND_CURRENT'] as const).map(
-              (option) => (
-                <label
-                  key={option}
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${
-                    scope === option
-                      ? 'border-[#F8FAFC] bg-[#161F31]'
-                      : 'border-white/[0.08] hover:bg-white/[0.04]'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="repayment-scope"
-                    value={option}
-                    checked={scope === option}
-                    onChange={() => setScope(option)}
-                    disabled={locked}
-                    className="mt-0.5 accent-[#F8FAFC]"
-                  />
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-[#F8FAFC]">
-                      {LOAN_REPAYMENT_SCOPE_LABELS[option]}
-                    </p>
-                    <p className="text-xs text-[#94A3B8]">
-                      {LOAN_REPAYMENT_SCOPE_DESCRIPTIONS[option]}
-                    </p>
-                  </div>
-                </label>
-              ),
+              (option) => {
+                const optionAmount = scopeAmounts[option];
+                const isZero = optionAmount <= 0;
+                const isDisabled = locked || isZero;
+                return (
+                  <label
+                    key={option}
+                    className={`flex items-start justify-between gap-3 rounded-lg border p-3.5 transition-colors ${
+                      isDisabled
+                        ? 'cursor-not-allowed border-white/[0.06] opacity-55'
+                        : scope === option
+                          ? 'cursor-pointer border-[#F8FAFC] bg-[#161F31]'
+                          : 'cursor-pointer border-white/[0.08] hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="radio"
+                        name="repayment-scope"
+                        value={option}
+                        checked={scope === option}
+                        onChange={() => setScope(option)}
+                        disabled={isDisabled}
+                        className="mt-0.5 accent-[#F8FAFC]"
+                      />
+                      <div className="space-y-0.5">
+                        <p className="text-sm font-medium text-[#F8FAFC]">
+                          {LOAN_REPAYMENT_SCOPE_LABELS[option]}
+                        </p>
+                        <p className="text-xs text-[#94A3B8]">
+                          {LOAN_REPAYMENT_SCOPE_DESCRIPTIONS[option]}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 text-right text-sm tabular-nums ${
+                        isZero
+                          ? 'text-xs font-medium text-[#94A3B8]'
+                          : 'font-semibold text-[#F8FAFC]'
+                      }`}
+                    >
+                      {isZero
+                        ? 'Nothing due'
+                        : formatCurrency(optionAmount, loan?.currency)}
+                    </span>
+                  </label>
+                );
+              },
             )}
           </div>
 
@@ -380,8 +633,19 @@ export function LoanRepaymentModal({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Processing...' : 'Pay now'}
+            <Button
+              type="submit"
+              disabled={
+                mutation.isPending || (!locked && selectedScopeAmount <= 0)
+              }
+            >
+              {mutation.isPending
+                ? 'Processing...'
+                : locked
+                  ? 'Retry repayment'
+                  : selectedScopeAmount > 0
+                    ? `Pay ${formatCurrency(selectedScopeAmount, loan?.currency)}`
+                    : 'Pay now'}
             </Button>
           </DialogFooter>
         </form>
