@@ -74,6 +74,12 @@ export function MerchantPage() {
   });
 
   const accounts = accountsQuery.data ?? [];
+  const sortedDepositAccounts = useMemo(() => {
+    const rank: Record<string, number> = { ACTIVE: 0, FROZEN: 1, CLOSED: 2 };
+    return [...accounts].sort(
+      (a, b) => (rank[a.status ?? ''] ?? 99) - (rank[b.status ?? ''] ?? 99),
+    );
+  }, [accounts]);
   const activeDepositAccounts = useMemo(
     () => accounts.filter((a) => a.status === 'ACTIVE'),
     [accounts],
@@ -121,8 +127,15 @@ export function MerchantPage() {
   }, [debitCardsQuery.data, creditCardsQuery.data, accountByNumber]);
 
   const merchantAuthorizations = merchantAuthorizationsQuery.data?.content ?? [];
+  const selectedFilterAccount =
+    merchantAccountFilter !== 'ALL'
+      ? accountByNumber.get(merchantAccountFilter)
+      : undefined;
+  const isFilteredAccountClosed = selectedFilterAccount?.status === 'CLOSED';
   const preselectedMerchantAccount =
-    merchantAccountFilter !== 'ALL' ? merchantAccountFilter : undefined;
+    selectedFilterAccount?.status === 'ACTIVE'
+      ? merchantAccountFilter
+      : undefined;
 
   return (
     <div className="space-y-6">
@@ -163,22 +176,52 @@ export function MerchantPage() {
           </SelectContent>
         </Select>
 
-        {activeDepositAccounts.length > 0 && (
+        {sortedDepositAccounts.length > 0 && (
           <Select
             value={merchantAccountFilter}
             onValueChange={setMerchantAccountFilter}
           >
-            <SelectTrigger className="w-[240px]">
+            <SelectTrigger className="w-[260px]">
               <SelectValue placeholder="Merchant account" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">All accounts</SelectItem>
-              {activeDepositAccounts.map((acc) => (
-                <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
-                  {acc.name ? `${acc.name} · ` : ''}
-                  {acc.accountNumber} ({acc.currency})
-                </SelectItem>
-              ))}
+              {sortedDepositAccounts.map((acc) => {
+                const dotClass =
+                  acc.status === 'ACTIVE'
+                    ? 'bg-[#10B981]'
+                    : acc.status === 'FROZEN'
+                      ? 'bg-[#38BDF8]'
+                      : 'bg-[#FB7185]';
+                const statusSuffix =
+                  acc.status === 'FROZEN'
+                    ? ' · Frozen'
+                    : acc.status === 'CLOSED'
+                      ? ' · Closed'
+                      : '';
+                return (
+                  <SelectItem
+                    key={acc.accountNumber}
+                    value={acc.accountNumber!}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {acc.name ? `${acc.name} · ` : ''}
+                        {acc.accountNumber} ({acc.currency})
+                        {statusSuffix && (
+                          <span className="text-[#94A3B8]">
+                            {statusSuffix}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
         )}
@@ -252,7 +295,7 @@ export function MerchantPage() {
                       +{formatCurrency(item.amount, item.currency)}
                     </p>
 
-                    {isAuthorized && (
+                    {isAuthorized && !isFilteredAccountClosed && (
                       <div className="flex items-center gap-2">
                         <Button
                           size="sm"
@@ -272,17 +315,19 @@ export function MerchantPage() {
                       </div>
                     )}
 
-                    {isCaptured && item.purchaseReference && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={activeDepositAccounts.length === 0}
-                        onClick={() => setRefundTarget(item)}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Refund
-                      </Button>
-                    )}
+                    {isCaptured &&
+                      item.purchaseReference &&
+                      !isFilteredAccountClosed && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={activeDepositAccounts.length === 0}
+                          onClick={() => setRefundTarget(item)}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                          Refund
+                        </Button>
+                      )}
                   </div>
                 </div>
               );
