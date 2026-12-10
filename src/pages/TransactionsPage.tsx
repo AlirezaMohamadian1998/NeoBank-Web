@@ -116,7 +116,12 @@ export function TransactionsPage() {
     setPage(0);
   };
 
-  const accounts = accountsQuery.data ?? [];
+  const sortedAccounts = useMemo(() => {
+    const rank: Record<string, number> = { ACTIVE: 0, FROZEN: 1, CLOSED: 2 };
+    return [...(accountsQuery.data ?? [])].sort(
+      (a, b) => (rank[a.status ?? ''] ?? 99) - (rank[b.status ?? ''] ?? 99),
+    );
+  }, [accountsQuery.data]);
   const items = txQuery.data?.content ?? [];
   const pageInfo = txQuery.data?.page;
   const totalPages = pageInfo?.totalPages ?? 1;
@@ -168,12 +173,42 @@ export function TransactionsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All accounts</SelectItem>
-                  {accounts.map((acc) => (
-                    <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
-                      {acc.name ? `${acc.name} · ` : ''}
-                      {acc.accountNumber} ({acc.currency})
-                    </SelectItem>
-                  ))}
+                  {sortedAccounts.map((acc) => {
+                    const dotClass =
+                      acc.status === 'ACTIVE'
+                        ? 'bg-[#10B981]'
+                        : acc.status === 'FROZEN'
+                          ? 'bg-[#38BDF8]'
+                          : 'bg-[#FB7185]';
+                    const statusSuffix =
+                      acc.status === 'FROZEN'
+                        ? ' · Frozen'
+                        : acc.status === 'CLOSED'
+                          ? ' · Closed'
+                          : '';
+                    return (
+                      <SelectItem
+                        key={acc.accountNumber}
+                        value={acc.accountNumber!}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {acc.name ? `${acc.name} · ` : ''}
+                            {acc.accountNumber} ({acc.currency})
+                            {statusSuffix && (
+                              <span className="text-[#94A3B8]">
+                                {statusSuffix}
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
