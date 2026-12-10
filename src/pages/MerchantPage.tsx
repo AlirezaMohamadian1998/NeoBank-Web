@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ChevronLeft,
@@ -144,6 +144,16 @@ export function MerchantPage() {
   const pageInfo = merchantAuthorizationsQuery.data?.page;
   const totalPages = pageInfo?.totalPages ?? 1;
   const totalElements = pageInfo?.totalElements ?? 0;
+
+  useEffect(() => {
+    if (
+      pageInfo?.totalPages !== undefined &&
+      pageInfo.totalPages > 0 &&
+      page >= pageInfo.totalPages
+    ) {
+      setPage(pageInfo.totalPages - 1);
+    }
+  }, [page, pageInfo?.totalPages]);
 
   const selectedFilterAccount =
     merchantAccountFilter !== 'ALL'

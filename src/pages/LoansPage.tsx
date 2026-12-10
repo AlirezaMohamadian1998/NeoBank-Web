@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronLeft, ChevronRight, Landmark, Plus } from 'lucide-react';
@@ -44,6 +44,16 @@ export function LoansPage() {
   const loans = loansQuery.data?.content ?? [];
   const pageInfo = loansQuery.data?.page;
   const totalPages = pageInfo?.totalPages ?? 1;
+
+  useEffect(() => {
+    if (
+      pageInfo?.totalPages !== undefined &&
+      pageInfo.totalPages > 0 &&
+      page >= pageInfo.totalPages
+    ) {
+      setPage(pageInfo.totalPages - 1);
+    }
+  }, [page, pageInfo?.totalPages]);
 
   return (
     <div className="space-y-6">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -72,6 +72,16 @@ export function LoanDetailPage() {
   const installments = installmentsQuery.data?.content ?? [];
   const pageInfo = installmentsQuery.data?.page;
   const totalPages = pageInfo?.totalPages ?? 1;
+
+  useEffect(() => {
+    if (
+      pageInfo?.totalPages !== undefined &&
+      pageInfo.totalPages > 0 &&
+      page >= pageInfo.totalPages
+    ) {
+      setPage(pageInfo.totalPages - 1);
+    }
+  }, [page, pageInfo?.totalPages]);
 
   return (
     <div className="space-y-6">

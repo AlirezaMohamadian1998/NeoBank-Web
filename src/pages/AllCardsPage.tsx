@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ChevronLeft, ChevronRight, CreditCard, Search } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, CreditCard } from 'lucide-react';
 import { toast } from 'sonner';
 import { accountsApi } from '@/api/accounts';
 import {
@@ -12,17 +12,11 @@ import {
 } from '@/api/cards';
 import { isApiError } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
-import {
-  CreditCardPanel,
-  DebitCardPanel,
-  sortActiveCreditCards,
-  sortActiveDebitCards,
-} from '@/components/cards/CardPanels';
+import { CreditCardPanel, DebitCardPanel } from '@/components/cards/CardPanels';
 import { SpendingLimitsModal } from '@/components/cards/SpendingLimitsModal';
 import {
   CloseCreditCardModal,
@@ -33,16 +27,8 @@ import {
 import { cn } from '@/lib/utils';
 
 type CardTab = 'debit' | 'credit';
-type CardStatusFilter = 'active' | 'inactive_frozen' | 'blocked' | 'closed';
 
-const CARDS_PAGE_SIZE = 6;
-
-function parseStatusParam(raw: string | null): CardStatusFilter {
-  if (raw === 'inactive_frozen') return 'inactive_frozen';
-  if (raw === 'blocked') return 'blocked';
-  if (raw === 'closed') return 'closed';
-  return 'active';
-}
+const CARDS_PAGE_SIZE = 4;
 
 export function AllCardsPage() {
   const queryClient = useQueryClient();
@@ -51,12 +37,13 @@ export function AllCardsPage() {
 
   const tab: CardTab =
     searchParams.get('tab') === 'credit' ? 'credit' : 'debit';
-  const statusFilter: CardStatusFilter = parseStatusParam(
-    searchParams.get('status'),
-  );
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [cardPage, setCardPage] = useState(0);
+  const [page, setPage] = useState(0);
+
+  // Reset page when switching between Debit and Credit tabs
+  useEffect(() => {
+    setPage(0);
+  }, [tab]);
 
   // Action modals
   const [limitsTarget, setLimitsTarget] = useState<{
@@ -90,14 +77,19 @@ export function AllCardsPage() {
     queryFn: accountsApi.list,
   });
 
+  const debitPage = tab === 'debit' ? page : 0;
+  const creditPage = tab === 'credit' ? page : 0;
+
   const debitCardsQuery = useQuery({
-    queryKey: ['debit-cards'],
-    queryFn: () => cardsApi.listDebitCards({ page: 0, size: 100 }),
+    queryKey: ['debit-cards', 'paged', debitPage],
+    queryFn: () =>
+      cardsApi.listDebitCards({ page: debitPage, size: CARDS_PAGE_SIZE }),
   });
 
   const creditCardsQuery = useQuery({
-    queryKey: ['credit-cards'],
-    queryFn: () => cardsApi.listCreditCards({ page: 0, size: 100 }),
+    queryKey: ['credit-cards', 'paged', creditPage],
+    queryFn: () =>
+      cardsApi.listCreditCards({ page: creditPage, size: CARDS_PAGE_SIZE }),
   });
 
   const statusMutation = useMutation({
@@ -147,89 +139,40 @@ export function AllCardsPage() {
     return map;
   }, [accounts]);
 
-  const allDebit = debitCardsQuery.data?.content ?? [];
-  const allCredit = creditCardsQuery.data?.content ?? [];
+  const debitCards = debitCardsQuery.data?.content ?? [];
+  const creditCards = creditCardsQuery.data?.content ?? [];
+  const debitTotalElements = debitCardsQuery.data?.page?.totalElements;
+  const creditTotalElements = creditCardsQuery.data?.page?.totalElements;
 
-  const debitBuckets = useMemo(
-    () => ({
-      active: sortActiveDebitCards(allDebit),
-      inactive_frozen: allDebit.filter(
-        (c) => c.status === 'FROZEN' || c.status === 'INACTIVE',
-      ),
-      blocked: allDebit.filter((c) => c.status === 'BLOCKED'),
-      closed: allDebit.filter((c) => c.status === 'CLOSED'),
-    }),
-    [allDebit],
-  );
+  const activePageInfo =
+    tab === 'debit' ? debitCardsQuery.data?.page : creditCardsQuery.data?.page;
+  const totalPages = activePageInfo?.totalPages ?? 1;
+  const totalElements = activePageInfo?.totalElements ?? 0;
 
-  const creditBuckets = useMemo(
-    () => ({
-      active: sortActiveCreditCards(allCredit),
-      inactive_frozen: allCredit.filter(
-        (c) => c.status === 'FROZEN' || c.status === 'INACTIVE',
-      ),
-      blocked: allCredit.filter((c) => c.status === 'BLOCKED'),
-      closed: allCredit.filter((c) => c.status === 'CLOSED'),
-    }),
-    [allCredit],
-  );
+  useEffect(() => {
+    if (
+      activePageInfo?.totalPages !== undefined &&
+      activePageInfo.totalPages > 0 &&
+      page >= activePageInfo.totalPages
+    ) {
+      setPage(activePageInfo.totalPages - 1);
+    }
+  }, [page, activePageInfo?.totalPages]);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
-  const visibleDebit = useMemo(() => {
-    const base = debitBuckets[statusFilter];
-    if (!normalizedQuery) return base;
-    return base.filter(
-      (c) =>
-        (c.lastFourDigits ?? '').toLowerCase().includes(normalizedQuery) ||
-        (c.fundingAccountNumber ?? '').toLowerCase().includes(normalizedQuery),
-    );
-  }, [debitBuckets, statusFilter, normalizedQuery]);
-
-  const visibleCredit = useMemo(() => {
-    const base = creditBuckets[statusFilter];
-    if (!normalizedQuery) return base;
-    return base.filter(
-      (c) =>
-        (c.lastFourDigits ?? '').toLowerCase().includes(normalizedQuery) ||
-        (c.creditAccountNumber ?? '').toLowerCase().includes(normalizedQuery),
-    );
-  }, [creditBuckets, statusFilter, normalizedQuery]);
-
-  const setFilterParams = (nextTab: CardTab, nextStatus: CardStatusFilter) => {
-    setCardPage(0);
-    setSearchParams({ tab: nextTab, status: nextStatus }, { replace: true });
+  const switchTab = (nextTab: CardTab) => {
+    setPage(0);
+    if (nextTab === 'credit') {
+      setSearchParams({ tab: 'credit' }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
   };
-
-  const activeVisibleCount = tab === 'debit' ? visibleDebit.length : visibleCredit.length;
-  const totalPages = Math.max(1, Math.ceil(activeVisibleCount / CARDS_PAGE_SIZE));
-  const safeCardPage = Math.min(cardPage, totalPages - 1);
-  const pagedDebit = visibleDebit.slice(
-    safeCardPage * CARDS_PAGE_SIZE,
-    (safeCardPage + 1) * CARDS_PAGE_SIZE,
-  );
-  const pagedCredit = visibleCredit.slice(
-    safeCardPage * CARDS_PAGE_SIZE,
-    (safeCardPage + 1) * CARDS_PAGE_SIZE,
-  );
-
-  const activeBuckets = tab === 'debit' ? debitBuckets : creditBuckets;
 
   const isLoading =
     tab === 'debit' ? debitCardsQuery.isLoading : creditCardsQuery.isLoading;
   const queryError =
     tab === 'debit' ? debitCardsQuery.error : creditCardsQuery.error;
-
-  const statusPills: { id: CardStatusFilter; label: string; count: number }[] = [
-    { id: 'active', label: 'Active', count: activeBuckets.active.length },
-    {
-      id: 'inactive_frozen',
-      label: 'Frozen / Inactive',
-      count: activeBuckets.inactive_frozen.length,
-    },
-    { id: 'blocked', label: 'Blocked', count: activeBuckets.blocked.length },
-    { id: 'closed', label: 'Closed', count: activeBuckets.closed.length },
-  ];
+  const activeCount = tab === 'debit' ? debitCards.length : creditCards.length;
 
   return (
     <div className="space-y-6">
@@ -247,83 +190,41 @@ export function AllCardsPage() {
             All cards
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Browse, search, and manage every active, frozen, inactive, blocked, and
-            closed card.
+            Browse and manage all of your active, frozen, inactive, blocked, and
+            closed cards.
           </p>
         </div>
       </div>
 
-      {/* Filters bar: Debit/Credit + 4 Status Pills + Search */}
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Debit / Credit switcher */}
-          <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
-            <button
-              type="button"
-              onClick={() => setFilterParams('debit', statusFilter)}
-              className={cn(
-                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
-                tab === 'debit'
-                  ? 'bg-[#F8FAFC] text-[#090D16]'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC]',
-              )}
-            >
-              Debit ({allDebit.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterParams('credit', statusFilter)}
-              className={cn(
-                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
-                tab === 'credit'
-                  ? 'bg-[#F8FAFC] text-[#090D16]'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC]',
-              )}
-            >
-              Credit ({allCredit.length})
-            </button>
-          </div>
-
-          {/* 4 Status pills */}
-          <div className="inline-flex flex-wrap rounded-lg border border-white/[0.08] bg-[#111827] p-1">
-            {statusPills.map((pill) => (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setFilterParams(tab, pill.id)}
-                className={cn(
-                  'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
-                  statusFilter === pill.id
-                    ? 'bg-[#161F31] text-[#F8FAFC]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]',
-                )}
-              >
-                {pill.label} ({pill.count})
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Search by last 4 digits or account number */}
-        <div className="relative w-full xl:w-72">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            placeholder="Search last 4 digits or account..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCardPage(0);
-            }}
-            className="pl-9"
-          />
-        </div>
+      {/* Debit / Credit switcher */}
+      <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
+        <button
+          type="button"
+          onClick={() => switchTab('debit')}
+          className={cn(
+            'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] tabular-nums',
+            tab === 'debit'
+              ? 'bg-[#F8FAFC] text-[#090D16]'
+              : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+          )}
+        >
+          Debit{debitTotalElements !== undefined ? ` (${debitTotalElements})` : ''}
+        </button>
+        <button
+          type="button"
+          onClick={() => switchTab('credit')}
+          className={cn(
+            'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] tabular-nums',
+            tab === 'credit'
+              ? 'bg-[#F8FAFC] text-[#090D16]'
+              : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+          )}
+        >
+          Credit{creditTotalElements !== undefined ? ` (${creditTotalElements})` : ''}
+        </button>
       </div>
 
-      {/* Card grid with smooth exit animations */}
+      {/* Card grid */}
       {isLoading ? (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <Skeleton className="h-80 w-full rounded-xl" />
@@ -332,24 +233,16 @@ export function AllCardsPage() {
       ) : queryError ? (
         <RetryCountdownAlert error={queryError} />
       ) : tab === 'debit' ? (
-        visibleDebit.length === 0 ? (
+        debitCards.length === 0 ? (
           <EmptyState
             icon={<CreditCard className="h-5 w-5" />}
-            title={
-              normalizedQuery
-                ? 'No debit cards match your search'
-                : `No ${statusPills.find((p) => p.id === statusFilter)?.label.toLowerCase()} debit cards`
-            }
-            description={
-              normalizedQuery
-                ? 'Try a different last 4 digits or account number.'
-                : 'Switch status filters or return to Cards to issue a new virtual debit card.'
-            }
+            title="No debit cards yet"
+            description="Return to Cards to issue a new virtual debit card linked to an active Current account."
           />
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <AnimatePresence mode="popLayout">
-              {pagedDebit.map((card) => {
+              {debitCards.map((card) => {
                 const currency =
                   card.spendingLimits?.currency ||
                   (card.fundingAccountNumber
@@ -423,24 +316,16 @@ export function AllCardsPage() {
             </AnimatePresence>
           </div>
         )
-      ) : visibleCredit.length === 0 ? (
+      ) : creditCards.length === 0 ? (
         <EmptyState
           icon={<CreditCard className="h-5 w-5" />}
-          title={
-            normalizedQuery
-              ? 'No credit cards match your search'
-              : `No ${statusPills.find((p) => p.id === statusFilter)?.label.toLowerCase()} credit cards`
-          }
-          description={
-            normalizedQuery
-              ? 'Try a different last 4 digits or credit account number.'
-              : 'Switch status filters or return to Cards to issue a new virtual credit card.'
-          }
+          title="No credit cards yet"
+          description="Return to Cards to issue a new virtual credit card in USD, EUR, GBP, or TRY."
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <AnimatePresence mode="popLayout">
-            {pagedCredit.map((card) => {
+            {creditCards.map((card) => {
               const currency = card.currency || 'USD';
               const isUpdatingThis =
                 statusMutation.isPending &&
@@ -512,17 +397,17 @@ export function AllCardsPage() {
         </div>
       )}
 
-      {!isLoading && !queryError && totalPages > 1 && (
-        <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#111827] px-4 py-3 text-xs text-[#94A3B8]">
+      {!isLoading && !queryError && activeCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#111827] px-4 py-3 text-xs text-[#94A3B8]">
           <span className="tabular-nums">
-            Page {safeCardPage + 1} of {totalPages}
+            Page {page + 1} of {Math.max(1, totalPages)} ({totalElements} total)
           </span>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
-              disabled={safeCardPage === 0}
-              onClick={() => setCardPage((p) => Math.max(0, p - 1))}
+              disabled={page === 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Previous
@@ -530,8 +415,8 @@ export function AllCardsPage() {
             <Button
               variant="outline"
               size="sm"
-              disabled={safeCardPage + 1 >= totalPages}
-              onClick={() => setCardPage((p) => p + 1)}
+              disabled={page + 1 >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
             >
               Next
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

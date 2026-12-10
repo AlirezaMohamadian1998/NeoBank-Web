@@ -195,6 +195,16 @@ export function TransactionsPage() {
   const totalPages = pageInfo?.totalPages ?? 1;
   const totalElements = pageInfo?.totalElements ?? 0;
 
+  useEffect(() => {
+    if (
+      pageInfo?.totalPages !== undefined &&
+      pageInfo.totalPages > 0 &&
+      page >= pageInfo.totalPages
+    ) {
+      setPage(pageInfo.totalPages - 1);
+    }
+  }, [page, pageInfo?.totalPages]);
+
   const pendingHolds = pendingHoldsQuery.data?.content ?? [];
 
   const renderAccountSelectItems = () =>

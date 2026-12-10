@@ -193,12 +193,6 @@ export function CardsPage() {
       if (vars.status === 'ACTIVE') {
         toast.success('Card is now active.');
       } else {
-        const targetStatus =
-          vars.status === 'FROZEN'
-            ? 'inactive_frozen'
-            : vars.status === 'BLOCKED'
-              ? 'blocked'
-              : 'closed';
         const message =
           vars.status === 'FROZEN'
             ? 'Card frozen.'
@@ -209,7 +203,9 @@ export function CardsPage() {
           action: {
             label: 'View in All cards',
             onClick: () =>
-              navigate(`/cards/all?tab=${vars.kind}&status=${targetStatus}`),
+              navigate(
+                vars.kind === 'credit' ? '/cards/all?tab=credit' : '/cards/all',
+              ),
           },
         });
       }
@@ -375,7 +371,15 @@ export function CardsPage() {
               Activate
             </Button>
             <Button asChild variant="outline" size="sm">
-              <Link to="/cards/all?status=inactive_frozen">View</Link>
+              <Link
+                to={
+                  pendingActivationCards[0]?.kind === 'credit'
+                    ? '/cards/all?tab=credit'
+                    : '/cards/all'
+                }
+              >
+                View
+              </Link>
             </Button>
           </div>
         </div>
@@ -396,7 +400,7 @@ export function CardsPage() {
             <div className="flex flex-wrap items-center gap-4 text-xs">
               {totalFrozenInactiveCount > 0 && (
                 <Link
-                  to="/cards/all?status=inactive_frozen"
+                  to="/cards/all"
                   className="font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
                 >
                   Frozen / Inactive ({totalFrozenInactiveCount})
@@ -404,7 +408,7 @@ export function CardsPage() {
               )}
               {totalBlockedClosedCount > 0 && (
                 <Link
-                  to="/cards/all?status=blocked"
+                  to="/cards/all"
                   className="font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
                 >
                   Blocked / Closed ({totalBlockedClosedCount})
@@ -446,19 +450,10 @@ export function CardsPage() {
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Issue debit card
                   </Button>
-                  {debitFrozenInactiveCount > 0 && (
+                  {allDebitCards.length > 0 && (
                     <Button asChild variant="outline">
-                      <Link to="/cards/all?tab=debit&status=inactive_frozen">
-                        Frozen / Inactive ({debitFrozenInactiveCount})
-                      </Link>
-                    </Button>
-                  )}
-                  {debitBlockedCount + debitClosedCount > 0 && (
-                    <Button asChild variant="outline">
-                      <Link
-                        to={`/cards/all?tab=debit&status=${debitBlockedCount > 0 ? 'blocked' : 'closed'}`}
-                      >
-                        Blocked / Closed ({debitBlockedCount + debitClosedCount})
+                      <Link to="/cards/all">
+                        View all debit cards ({allDebitCards.length})
                       </Link>
                     </Button>
                   )}
@@ -554,31 +549,22 @@ export function CardsPage() {
                   </span>
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     {debitFrozenInactiveCount > 0 && (
-                      <Link
-                        to="/cards/all?tab=debit&status=inactive_frozen"
-                        className="font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
-                      >
+                      <span className="text-[#94A3B8] tabular-nums">
                         Frozen / Inactive ({debitFrozenInactiveCount})
-                      </Link>
+                      </span>
                     )}
                     {debitBlockedCount > 0 && (
-                      <Link
-                        to="/cards/all?tab=debit&status=blocked"
-                        className="font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
-                      >
+                      <span className="text-[#94A3B8] tabular-nums">
                         Blocked ({debitBlockedCount})
-                      </Link>
+                      </span>
                     )}
                     {debitClosedCount > 0 && (
-                      <Link
-                        to="/cards/all?tab=debit&status=closed"
-                        className="font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
-                      >
+                      <span className="text-[#94A3B8] tabular-nums">
                         Closed ({debitClosedCount})
-                      </Link>
+                      </span>
                     )}
                     <Button asChild variant="outline" size="sm">
-                      <Link to="/cards/all?tab=debit&status=active">
+                      <Link to="/cards/all">
                         Show all {allDebitCards.length} debit cards
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
@@ -614,19 +600,10 @@ export function CardsPage() {
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Issue credit card
                   </Button>
-                  {creditFrozenInactiveCount > 0 && (
+                  {allCreditCards.length > 0 && (
                     <Button asChild variant="outline">
-                      <Link to="/cards/all?tab=credit&status=inactive_frozen">
-                        Frozen / Inactive ({creditFrozenInactiveCount})
-                      </Link>
-                    </Button>
-                  )}
-                  {creditBlockedCount + creditClosedCount > 0 && (
-                    <Button asChild variant="outline">
-                      <Link
-                        to={`/cards/all?tab=credit&status=${creditBlockedCount > 0 ? 'blocked' : 'closed'}`}
-                      >
-                        Blocked / Closed ({creditBlockedCount + creditClosedCount})
+                      <Link to="/cards/all?tab=credit">
+                        View all credit cards ({allCreditCards.length})
                       </Link>
                     </Button>
                   )}
@@ -720,31 +697,22 @@ export function CardsPage() {
                   </span>
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     {creditFrozenInactiveCount > 0 && (
-                      <Link
-                        to="/cards/all?tab=credit&status=inactive_frozen"
-                        className="font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
-                      >
+                      <span className="text-[#94A3B8] tabular-nums">
                         Frozen / Inactive ({creditFrozenInactiveCount})
-                      </Link>
+                      </span>
                     )}
                     {creditBlockedCount > 0 && (
-                      <Link
-                        to="/cards/all?tab=credit&status=blocked"
-                        className="font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
-                      >
+                      <span className="text-[#94A3B8] tabular-nums">
                         Blocked ({creditBlockedCount})
-                      </Link>
+                      </span>
                     )}
                     {creditClosedCount > 0 && (
-                      <Link
-                        to="/cards/all?tab=credit&status=closed"
-                        className="font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
-                      >
+                      <span className="text-[#94A3B8] tabular-nums">
                         Closed ({creditClosedCount})
-                      </Link>
+                      </span>
                     )}
                     <Button asChild variant="outline" size="sm">
-                      <Link to="/cards/all?tab=credit&status=active">
+                      <Link to="/cards/all?tab=credit">
                         Show all {allCreditCards.length} credit cards
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
