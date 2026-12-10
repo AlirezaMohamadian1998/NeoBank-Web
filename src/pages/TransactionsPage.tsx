@@ -119,6 +119,16 @@ export function TransactionsPage() {
       }),
   });
 
+  const debitCardsQuery = useQuery({
+    queryKey: ['debit-cards'],
+    queryFn: () => cardsApi.listDebitCards({ page: 0, size: 100 }),
+  });
+
+  const creditCardsQuery = useQuery({
+    queryKey: ['credit-cards'],
+    queryFn: () => cardsApi.listCreditCards({ page: 0, size: 100 }),
+  });
+
   const hasActiveFilters =
     accountNumber !== 'ALL' ||
     type !== 'ALL' ||
@@ -151,6 +161,31 @@ export function TransactionsPage() {
     );
   }, [accountsQuery.data]);
 
+  const accountStatusByNumber = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const acc of accountsQuery.data ?? []) {
+      if (acc.accountNumber && acc.status) {
+        map.set(acc.accountNumber, acc.status);
+      }
+    }
+    return map;
+  }, [accountsQuery.data]);
+
+  const cardStatusLookup = useMemo(() => {
+    const byRef = new Map<string, string>();
+    const byLast4 = new Map<string, string>();
+    for (const c of [
+      ...(debitCardsQuery.data?.content ?? []),
+      ...(creditCardsQuery.data?.content ?? []),
+    ]) {
+      if (c.cardReference && c.status) byRef.set(c.cardReference, c.status);
+      if (c.lastFourDigits && c.status && !byLast4.has(c.lastFourDigits)) {
+        byLast4.set(c.lastFourDigits, c.status);
+      }
+    }
+    return { byRef, byLast4 };
+  }, [debitCardsQuery.data, creditCardsQuery.data]);
+
   const items = txQuery.data?.content ?? [];
   const pageInfo = txQuery.data?.page;
   const totalPages = pageInfo?.totalPages ?? 1;
@@ -174,12 +209,12 @@ export function TransactionsPage() {
             : '';
       return (
         <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
-          <span className="inline-flex items-center gap-2">
+          <span className="flex items-center gap-2 whitespace-nowrap min-w-0">
             <span
               className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`}
               aria-hidden="true"
             />
-            <span>
+            <span className="truncate">
               {acc.name ? `${acc.name} · ` : ''}
               {acc.accountNumber} ({acc.currency})
               {statusSuffix && (
@@ -468,6 +503,11 @@ export function TransactionsPage() {
                     <TransactionRow
                       key={item.entryReference}
                       item={item}
+                      accountStatus={
+                        item.accountNumber
+                          ? accountStatusByNumber.get(item.accountNumber)
+                          : undefined
+                      }
                       onSelect={(selected) => {
                         if (selected.transactionReference) {
                           setSelectedTxRef(selected.transactionReference);
@@ -557,9 +597,35 @@ export function TransactionsPage() {
                   const isAuthorized = item.status === 'AUTHORIZED';
                   const isCaptured = item.status === 'CAPTURED';
                   const debitItem = item as {
+                    cardReference?: string;
                     heldAmount?: number;
                     heldCurrency?: string;
                   };
+                  const cardStatus =
+                    (debitItem.cardReference
+                      ? cardStatusLookup.byRef.get(debitItem.cardReference)
+                      : undefined) ??
+                    (item.cardLastFourDigits
+                      ? cardStatusLookup.byLast4.get(item.cardLastFourDigits)
+                      : undefined);
+                  const cardDotClass =
+                    cardStatus === 'ACTIVE'
+                      ? 'bg-[#10B981]'
+                      : cardStatus === 'FROZEN'
+                        ? 'bg-[#38BDF8]'
+                        : cardStatus === 'BLOCKED' || cardStatus === 'CLOSED'
+                          ? 'bg-[#FB7185]'
+                          : 'bg-[#94A3B8]';
+                  const cardStatusLabel =
+                    cardStatus === 'FROZEN'
+                      ? 'Frozen'
+                      : cardStatus === 'BLOCKED'
+                        ? 'Blocked'
+                        : cardStatus === 'CLOSED'
+                          ? 'Closed'
+                          : cardStatus === 'INACTIVE'
+                            ? 'Inactive'
+                            : null;
                   const hasHeldConversion =
                     debitItem.heldAmount !== undefined &&
                     debitItem.heldCurrency &&
@@ -576,8 +642,19 @@ export function TransactionsPage() {
                             {item.merchantName || 'Card purchase'}
                           </span>
                           <StatusBadge status={item.status} />
-                          <span className="text-xs text-[#94A3B8] tabular-nums">
-                            Card •••• {item.cardLastFourDigits}
+                          <span className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] tabular-nums">
+                            {cardStatus && (
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full shrink-0 ${cardDotClass}`}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>Card •••• {item.cardLastFourDigits}</span>
+                            {cardStatusLabel && (
+                              <span className="text-[#94A3B8]">
+                                · {cardStatusLabel}
+                              </span>
+                            )}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94A3B8] tabular-nums">

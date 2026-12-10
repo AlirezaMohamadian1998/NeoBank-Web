@@ -68,10 +68,37 @@ function TransactionIcon({ item }: { item: TransactionHistoryItem }) {
 
 interface TransactionRowProps {
   item: TransactionHistoryItem;
+  accountStatus?: string;
   onSelect?: (item: TransactionHistoryItem) => void;
 }
 
-export function TransactionRow({ item, onSelect }: TransactionRowProps) {
+function StatusDot({ status }: { status?: string }) {
+  if (!status) return null;
+  const dotClass =
+    status === 'ACTIVE'
+      ? 'bg-[#10B981]'
+      : status === 'FROZEN'
+        ? 'bg-[#38BDF8]'
+        : 'bg-[#FB7185]';
+  const label =
+    status === 'FROZEN' ? 'Frozen' : status === 'CLOSED' ? 'Closed' : null;
+
+  return (
+    <span className="inline-flex items-center gap-1.5 shrink-0">
+      <span
+        className={cn('h-1.5 w-1.5 rounded-full', dotClass)}
+        aria-hidden="true"
+      />
+      {label && <span className="text-[11px] text-[#94A3B8]">{label}</span>}
+    </span>
+  );
+}
+
+export function TransactionRow({
+  item,
+  accountStatus,
+  onSelect,
+}: TransactionRowProps) {
   const isCredit = item.direction === 'CREDIT';
   const label = getTransactionTypeLabel(item.transactionType);
   const subtitle = getTransactionSummarySubtitle(item);
@@ -92,8 +119,9 @@ export function TransactionRow({ item, onSelect }: TransactionRowProps) {
         <TransactionIcon item={item} />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-[#F8FAFC]">{label}</p>
-          <p className="truncate text-xs text-[#94A3B8] tabular-nums">
-            {item.accountNumber}
+          <p className="flex items-center gap-1.5 truncate text-xs text-[#94A3B8] tabular-nums">
+            <StatusDot status={accountStatus} />
+            <span className="truncate">{item.accountNumber}</span>
           </p>
         </div>
         <div className="min-w-0">
@@ -135,7 +163,10 @@ export function TransactionRow({ item, onSelect }: TransactionRowProps) {
             </p>
           </div>
           <div className="flex items-baseline justify-between gap-2 text-xs text-[#94A3B8]">
-            <p className="truncate">{subtitle || item.accountNumber}</p>
+            <p className="flex items-center gap-1.5 truncate min-w-0">
+              <StatusDot status={accountStatus} />
+              <span className="truncate">{subtitle || item.accountNumber}</span>
+            </p>
             <p className="shrink-0 tabular-nums">{formatTimestamp(item.createdAt)}</p>
           </div>
         </div>

@@ -95,6 +95,7 @@ export function AccountTransactionsSheet({
                     <TransactionRow
                       key={item.entryReference}
                       item={item}
+                      accountStatus={account?.status}
                       onSelect={(selected) => {
                         if (selected.transactionReference) {
                           setSelectedTxRef(selected.transactionReference);

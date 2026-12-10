@@ -66,6 +66,15 @@ export function DashboardPage() {
   });
 
   const accounts = accountsQuery.data ?? [];
+  const accountStatusByNumber = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const acc of accounts) {
+      if (acc.accountNumber && acc.status) {
+        map.set(acc.accountNumber, acc.status);
+      }
+    }
+    return map;
+  }, [accounts]);
   const openAccounts = useMemo(
     () => accounts.filter((a) => a.status !== 'CLOSED'),
     [accounts],
@@ -347,6 +356,11 @@ export function DashboardPage() {
                 <TransactionRow
                   key={item.entryReference}
                   item={item}
+                  accountStatus={
+                    item.accountNumber
+                      ? accountStatusByNumber.get(item.accountNumber)
+                      : undefined
+                  }
                   onSelect={(selected) => {
                     if (selected.transactionReference) {
                       setSelectedTxRef(selected.transactionReference);

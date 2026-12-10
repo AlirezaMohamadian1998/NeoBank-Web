@@ -204,12 +204,12 @@ export function MerchantPage() {
                     key={acc.accountNumber}
                     value={acc.accountNumber!}
                   >
-                    <span className="inline-flex items-center gap-2">
+                    <span className="flex items-center gap-2 whitespace-nowrap min-w-0">
                       <span
                         className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`}
                         aria-hidden="true"
                       />
-                      <span>
+                      <span className="truncate">
                         {acc.name ? `${acc.name} · ` : ''}
                         {acc.accountNumber} ({acc.currency})
                         {statusSuffix && (
@@ -226,6 +226,32 @@ export function MerchantPage() {
           </Select>
         )}
       </div>
+
+      {/* Selected Merchant Account Status Strip */}
+      {selectedFilterAccount && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111827] px-3.5 py-2 text-xs text-[#94A3B8]">
+          <span
+            className={`h-2 w-2 rounded-full shrink-0 ${
+              selectedFilterAccount.status === 'ACTIVE'
+                ? 'bg-[#10B981]'
+                : selectedFilterAccount.status === 'FROZEN'
+                  ? 'bg-[#38BDF8]'
+                  : 'bg-[#FB7185]'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="font-medium text-[#F8FAFC] tabular-nums">
+            {selectedFilterAccount.name ? `${selectedFilterAccount.name} · ` : ''}
+            {selectedFilterAccount.accountNumber} ({selectedFilterAccount.currency})
+          </span>
+          {selectedFilterAccount.status === 'FROZEN' && (
+            <span className="text-[#38BDF8]">· Frozen</span>
+          )}
+          {selectedFilterAccount.status === 'CLOSED' && (
+            <span className="text-[#FB7185]">· Closed (read-only history)</span>
+          )}
+        </div>
+      )}
 
       {/* Incoming Merchant Authorizations List */}
       {merchantAuthorizationsQuery.isLoading ? (
@@ -273,6 +299,29 @@ export function MerchantPage() {
                       <span className="text-xs text-[#94A3B8] tabular-nums">
                         Card •••• {item.cardLastFourDigits}
                       </span>
+                      {selectedFilterAccount && (
+                        <span className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] tabular-nums">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                              selectedFilterAccount.status === 'ACTIVE'
+                                ? 'bg-[#10B981]'
+                                : selectedFilterAccount.status === 'FROZEN'
+                                  ? 'bg-[#38BDF8]'
+                                  : 'bg-[#FB7185]'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {selectedFilterAccount.name ||
+                              selectedFilterAccount.accountNumber}
+                            {selectedFilterAccount.status === 'FROZEN'
+                              ? ' · Frozen'
+                              : selectedFilterAccount.status === 'CLOSED'
+                                ? ' · Closed'
+                                : ''}
+                          </span>
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94A3B8] tabular-nums">
                       <span>Authorized {formatTimestamp(item.authorizedAt)}</span>
