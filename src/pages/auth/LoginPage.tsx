@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/auth';
 import { isApiError } from '@/api/client';
@@ -14,7 +14,7 @@ import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { refreshCustomer } = useAuth();
+  const { isAuthenticated, isLoading, refreshCustomer } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -34,6 +34,10 @@ export function LoginPage() {
     e.preventDefault();
     mutation.mutate();
   };
+
+  if (!isLoading && isAuthenticated) {
+    return <Navigate to={from} replace />;
+  }
 
   return (
     <AuthLayout

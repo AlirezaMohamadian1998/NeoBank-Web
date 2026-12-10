@@ -46,7 +46,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [queryClient, navigate]);
 
   const refreshCustomer = useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY });
+    try {
+      const me = await authApi.getMe();
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, me);
+    } catch (err) {
+      if (isApiError(err) && err.status === 401) {
+        queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
+        return;
+      }
+      throw err;
+    }
   }, [queryClient]);
 
   const signOut = useCallback(async () => {

@@ -39,9 +39,16 @@ export function ExpiryCountdownPill({
     return () => window.clearInterval(timer);
   }, [expiresAt, onExpire]);
 
-  const minutes = Math.floor(remaining / 60);
-  const seconds = remaining % 60;
-  const formatted = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  let formatted: string;
+  if (remaining >= 3600) {
+    const hours = Math.floor(remaining / 3600);
+    const minutes = Math.floor((remaining % 3600) / 60);
+    formatted = `${hours}h ${String(minutes).padStart(2, '0')}m`;
+  } else {
+    const minutes = Math.floor(remaining / 60);
+    const seconds = remaining % 60;
+    formatted = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
   const isExpired = remaining === 0;
   const isUrgent = remaining > 0 && remaining <= 30;
 
