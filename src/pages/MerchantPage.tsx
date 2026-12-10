@@ -8,7 +8,10 @@ import {
   Store,
 } from 'lucide-react';
 import { accountsApi } from '@/api/accounts';
-import { cardsApi, type CardAuthorizationListItem } from '@/api/cards';
+import {
+  cardsApi,
+  type MerchantCardAuthorizationResponse,
+} from '@/api/cards';
 import { formatCurrency, formatShortDate, formatTimestamp } from '@/lib/format';
 import {
   getAccountStatusDotClass,
@@ -47,11 +50,11 @@ export function MerchantPage() {
 
   const [simulatePurchaseOpen, setSimulatePurchaseOpen] = useState(false);
   const [captureTarget, setCaptureTarget] =
-    useState<CardAuthorizationListItem | null>(null);
+    useState<MerchantCardAuthorizationResponse | null>(null);
   const [releaseTarget, setReleaseTarget] =
-    useState<CardAuthorizationListItem | null>(null);
+    useState<MerchantCardAuthorizationResponse | null>(null);
   const [refundTarget, setRefundTarget] =
-    useState<CardAuthorizationListItem | null>(null);
+    useState<MerchantCardAuthorizationResponse | null>(null);
 
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
@@ -94,10 +97,6 @@ export function MerchantPage() {
       (a, b) => (rank[a.status ?? ''] ?? 99) - (rank[b.status ?? ''] ?? 99),
     );
   }, [accounts]);
-  const activeDepositAccounts = useMemo(
-    () => accounts.filter((a) => a.status === 'ACTIVE'),
-    [accounts],
-  );
 
   const accountByNumber = useMemo(() => {
     const map = new Map<string, (typeof accounts)[number]>();
@@ -140,7 +139,8 @@ export function MerchantPage() {
     return options;
   }, [debitCardsQuery.data, creditCardsQuery.data, accountByNumber]);
 
-  const merchantAuthorizations = merchantAuthorizationsQuery.data?.content ?? [];
+  const merchantAuthorizations = (merchantAuthorizationsQuery.data?.content ??
+    []) as MerchantCardAuthorizationResponse[];
   const pageInfo = merchantAuthorizationsQuery.data?.page;
   const totalPages = pageInfo?.totalPages ?? 1;
   const totalElements = pageInfo?.totalElements ?? 0;
@@ -158,11 +158,6 @@ export function MerchantPage() {
   const selectedFilterAccount =
     merchantAccountFilter !== 'ALL'
       ? accountByNumber.get(merchantAccountFilter)
-      : undefined;
-  const isFilteredAccountClosed = selectedFilterAccount?.status === 'CLOSED';
-  const preselectedMerchantAccount =
-    selectedFilterAccount?.status === 'ACTIVE'
-      ? merchantAccountFilter
       : undefined;
 
   return (
@@ -305,6 +300,12 @@ export function MerchantPage() {
             {merchantAuthorizations.map((item) => {
               const isAuthorized = item.status === 'AUTHORIZED';
               const isCaptured = item.status === 'CAPTURED';
+              const rowAccount = item.merchantAccountNumber
+                ? accountByNumber.get(item.merchantAccountNumber)
+                : undefined;
+              const isRowAccountClosed = rowAccount?.status === 'CLOSED';
+              const canMutateRow =
+                Boolean(item.merchantAccountNumber) && !isRowAccountClosed;
 
               return (
                 <div
@@ -320,16 +321,18 @@ export function MerchantPage() {
                       <span className="text-xs text-[#94A3B8] tabular-nums">
                         Card •••• {item.cardLastFourDigits}
                       </span>
-                      {selectedFilterAccount && (
+                      {item.merchantAccountNumber && (
                         <span className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] tabular-nums">
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${getAccountStatusDotClass(selectedFilterAccount.status)}`}
-                            aria-hidden="true"
-                          />
+                          {rowAccount?.status && (
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full shrink-0 ${getAccountStatusDotClass(rowAccount.status)}`}
+                              aria-hidden="true"
+                            />
+                          )}
                           <span>
-                            {selectedFilterAccount.name ||
-                              selectedFilterAccount.accountNumber}
-                            {getAccountStatusSuffix(selectedFilterAccount.status)}
+                            {rowAccount?.name ? `${rowAccount.name} · ` : ''}
+                            {item.merchantAccountNumber}
+                            {getAccountStatusSuffix(rowAccount?.status)}
                           </span>
                         </span>
                       )}
@@ -355,19 +358,17 @@ export function MerchantPage() {
                       +{formatCurrency(item.amount, item.currency)}
                     </p>
 
-                    {isAuthorized && !isFilteredAccountClosed && (
+                    {isAuthorized && canMutateRow && (
                       <div className="flex items-center gap-2">
                         <Button
                           size="sm"
                           onClick={() => setCaptureTarget(item)}
-                          disabled={activeDepositAccounts.length === 0}
                         >
                           Capture
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={activeDepositAccounts.length === 0}
                           onClick={() => setReleaseTarget(item)}
                         >
                           Release
@@ -375,19 +376,16 @@ export function MerchantPage() {
                       </div>
                     )}
 
-                    {isCaptured &&
-                      item.purchaseReference &&
-                      !isFilteredAccountClosed && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={activeDepositAccounts.length === 0}
-                          onClick={() => setRefundTarget(item)}
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                          Refund
-                        </Button>
-                      )}
+                    {isCaptured && item.purchaseReference && canMutateRow && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setRefundTarget(item)}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        Refund
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -433,8 +431,11 @@ export function MerchantPage() {
       {/* Capture, Release & Refund Modals */}
       <CaptureAuthorizationModal
         authorization={captureTarget}
-        merchantAccounts={activeDepositAccounts}
-        defaultMerchantAccount={preselectedMerchantAccount}
+        merchantAccountName={
+          captureTarget?.merchantAccountNumber
+            ? accountByNumber.get(captureTarget.merchantAccountNumber)?.name
+            : undefined
+        }
         open={Boolean(captureTarget)}
         onOpenChange={(open) => {
           if (!open) setCaptureTarget(null);
@@ -443,8 +444,11 @@ export function MerchantPage() {
 
       <ReleaseAuthorizationModal
         authorization={releaseTarget}
-        merchantAccounts={activeDepositAccounts}
-        defaultMerchantAccount={preselectedMerchantAccount}
+        merchantAccountName={
+          releaseTarget?.merchantAccountNumber
+            ? accountByNumber.get(releaseTarget.merchantAccountNumber)?.name
+            : undefined
+        }
         open={Boolean(releaseTarget)}
         onOpenChange={(open) => {
           if (!open) setReleaseTarget(null);
@@ -453,8 +457,11 @@ export function MerchantPage() {
 
       <RefundPurchaseModal
         authorization={refundTarget}
-        merchantAccounts={activeDepositAccounts}
-        defaultMerchantAccount={preselectedMerchantAccount}
+        merchantAccountName={
+          refundTarget?.merchantAccountNumber
+            ? accountByNumber.get(refundTarget.merchantAccountNumber)?.name
+            : undefined
+        }
         open={Boolean(refundTarget)}
         onOpenChange={(open) => {
           if (!open) setRefundTarget(null);

@@ -1053,7 +1053,7 @@ export interface paths {
         };
         /**
          * List Authorizations
-         * @description A page of the Authorizations that touch the customer, newest first; a requested sort is ignored. `direction=DEBIT` lists those made with the customer's cards, `direction=CREDIT` those to the customer's Deposit Accounts as a merchant; without it, both.
+         * @description A page of the Authorizations that touch the customer, newest first; a requested sort is ignored. `direction=DEBIT` lists those made with the customer's cards, `direction=CREDIT` those to the customer's Deposit Accounts as a merchant; without it, both. A payment with the customer's own card into their own account is a single `DEBIT` item without a filter, and a `CREDIT` item with `direction=CREDIT`.
          */
         get: operations["getCardAuthorizations"];
         put?: never;
@@ -2303,6 +2303,11 @@ export interface components {
              * @example CREDIT
              */
             direction?: components["schemas"]["EntryDirection"];
+            /**
+             * @description The 14-digit number of the customer's Deposit Account the payment is to.
+             * @example 40281937465099
+             */
+            merchantAccountNumber?: string;
             /**
              * @description The amount the merchant asked for, in `currency`.
              * @example 49.9

@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { AccountResponse } from '@/api/accounts';
-import { cardsApi, type CardAuthorizationListItem } from '@/api/cards';
+import {
+  cardsApi,
+  type MerchantCardAuthorizationResponse,
+} from '@/api/cards';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import { formatCurrency } from '@/lib/format';
 import {
@@ -14,49 +16,28 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 
 /* ─── Release Merchant Authorization Modal ─────────────────────────────────── */
 
 export function ReleaseAuthorizationModal({
   authorization,
-  merchantAccounts,
-  defaultMerchantAccount,
+  merchantAccountName,
   open,
   onOpenChange,
 }: {
-  authorization: CardAuthorizationListItem | null;
-  merchantAccounts: AccountResponse[];
-  defaultMerchantAccount?: string;
+  authorization: MerchantCardAuthorizationResponse | null;
+  merchantAccountName?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
-  const [merchantAccountNumber, setMerchantAccountNumber] = useState('');
-  const wasOpenRef = useRef(false);
-
-  useEffect(() => {
-    const wasOpen = wasOpenRef.current;
-    wasOpenRef.current = open;
-    if (open && !wasOpen) {
-      setMerchantAccountNumber(
-        defaultMerchantAccount || merchantAccounts[0]?.accountNumber || '',
-      );
-    }
-  }, [open, defaultMerchantAccount, merchantAccounts]);
+  const merchantAccountNumber = authorization?.merchantAccountNumber;
 
   const mutation = useMutation({
     mutationFn: () => {
-      if (!authorization?.authorizationReference) {
-        throw new Error('No authorization selected');
+      if (!authorization?.authorizationReference || !merchantAccountNumber) {
+        throw new Error('No authorization or merchant account selected');
       }
       return cardsApi.releaseAuthorization(
         merchantAccountNumber,
@@ -95,25 +76,15 @@ export function ReleaseAuthorizationModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           <RetryCountdownAlert error={mutation.error} />
 
-          <div className="space-y-1.5">
-            <Label htmlFor="release-merchant-account">Merchant deposit account</Label>
-            <Select
-              value={merchantAccountNumber}
-              onValueChange={setMerchantAccountNumber}
-            >
-              <SelectTrigger id="release-merchant-account">
-                <SelectValue placeholder="Select merchant account" />
-              </SelectTrigger>
-              <SelectContent>
-                {merchantAccounts.map((acc) => (
-                  <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
-                    {acc.name ? `${acc.name} · ` : ''}
-                    {acc.accountNumber} ({acc.currency})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {merchantAccountNumber && (
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] px-3.5 py-2.5 text-xs">
+              <span className="text-[#94A3B8]">Merchant deposit account</span>
+              <p className="mt-0.5 font-medium text-[#F8FAFC] tabular-nums">
+                {merchantAccountName ? `${merchantAccountName} · ` : ''}
+                {merchantAccountNumber}
+              </p>
+            </div>
+          )}
 
           <DialogFooter>
             <Button
@@ -141,20 +112,17 @@ export function ReleaseAuthorizationModal({
 
 export function RefundPurchaseModal({
   authorization,
-  merchantAccounts,
-  defaultMerchantAccount,
+  merchantAccountName,
   open,
   onOpenChange,
 }: {
-  authorization: CardAuthorizationListItem | null;
-  merchantAccounts: AccountResponse[];
-  defaultMerchantAccount?: string;
+  authorization: MerchantCardAuthorizationResponse | null;
+  merchantAccountName?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const idempotency = useIdempotencyKey();
-  const [merchantAccountNumber, setMerchantAccountNumber] = useState('');
   const wasOpenRef = useRef(false);
   const { reset: resetIdempotency } = idempotency;
 
@@ -162,24 +130,17 @@ export function RefundPurchaseModal({
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = open;
 
-    if (!open) {
-      if (wasOpen) {
-        resetIdempotency();
-      }
-      return;
+    if (!open && wasOpen) {
+      resetIdempotency();
     }
+  }, [open, resetIdempotency]);
 
-    if (!wasOpen) {
-      setMerchantAccountNumber(
-        defaultMerchantAccount || merchantAccounts[0]?.accountNumber || '',
-      );
-    }
-  }, [open, defaultMerchantAccount, merchantAccounts, resetIdempotency]);
+  const merchantAccountNumber = authorization?.merchantAccountNumber;
 
   const mutation = useMutation({
     mutationFn: () => {
-      if (!authorization?.purchaseReference) {
-        throw new Error('No captured purchase reference available');
+      if (!authorization?.purchaseReference || !merchantAccountNumber) {
+        throw new Error('No captured purchase or merchant account available');
       }
       return cardsApi.refundCardPurchase(
         merchantAccountNumber,
@@ -231,26 +192,15 @@ export function RefundPurchaseModal({
             hasUncertainFailure={locked}
           />
 
-          <div className="space-y-1.5">
-            <Label htmlFor="refund-merchant-account">Merchant deposit account</Label>
-            <Select
-              value={merchantAccountNumber}
-              onValueChange={setMerchantAccountNumber}
-              disabled={locked}
-            >
-              <SelectTrigger id="refund-merchant-account">
-                <SelectValue placeholder="Select merchant account" />
-              </SelectTrigger>
-              <SelectContent>
-                {merchantAccounts.map((acc) => (
-                  <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
-                    {acc.name ? `${acc.name} · ` : ''}
-                    {acc.accountNumber} ({acc.currency})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {merchantAccountNumber && (
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] px-3.5 py-2.5 text-xs">
+              <span className="text-[#94A3B8]">Merchant deposit account</span>
+              <p className="mt-0.5 font-medium text-[#F8FAFC] tabular-nums">
+                {merchantAccountName ? `${merchantAccountName} · ` : ''}
+                {merchantAccountNumber}
+              </p>
+            </div>
+          )}
 
           <DialogFooter>
             <Button
