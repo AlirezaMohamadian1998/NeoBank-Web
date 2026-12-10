@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   CreditCard,
   Plus,
   RotateCcw,
+  ShieldCheck,
   ShoppingBag,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -57,7 +59,14 @@ import {
   sortActiveDebitCards,
 } from '@/components/cards/CardPanels';
 import { SpendingLimitsModal } from '@/components/cards/SpendingLimitsModal';
-import { CardPaymentModal } from '@/components/cards/CardPaymentModal';
+import {
+  CardPaymentModal,
+  type ActiveCardOption,
+} from '@/components/cards/CardPaymentModal';
+import {
+  CardIssuedModal,
+  type NewlyIssuedCard,
+} from '@/components/cards/CardIssuedModal';
 import { CaptureAuthorizationModal } from '@/components/cards/CaptureAuthorizationModal';
 import {
   CloseCreditCardModal,
@@ -67,15 +76,21 @@ import {
 } from '@/components/cards/CreditCardModals';
 
 export function CardsPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const prefersReducedMotion = useReducedMotion();
   const debitIssueIdem = useIdempotencyKey();
   const creditIssueIdem = useIdempotencyKey();
 
-  // Issue modals
+  // Issue & activation modals
   const [issueDebitOpen, setIssueDebitOpen] = useState(false);
   const [debitFundingAccount, setDebitFundingAccount] = useState('');
   const [issueCreditOpen, setIssueCreditOpen] = useState(false);
   const [creditCurrency, setCreditCurrency] = useState<CurrencyCode>('USD');
+  const [activationCard, setActivationCard] = useState<NewlyIssuedCard | null>(null);
+
+  // Purchase simulator modal
+  const [simulatePurchaseOpen, setSimulatePurchaseOpen] = useState(false);
 
   // Card action modals
   const [limitsTarget, setLimitsTarget] = useState<{
@@ -86,12 +101,6 @@ export function CardsPage() {
     perTransactionLimit?: number;
     dailyLimit?: number;
     spentToday?: number;
-  } | null>(null);
-
-  const [paymentTarget, setPaymentTarget] = useState<{
-    cardReference: string;
-    lastFourDigits?: string;
-    currency?: string;
   } | null>(null);
 
   const [blockTarget, setBlockTarget] = useState<{
@@ -160,11 +169,11 @@ export function CardsPage() {
     [accounts],
   );
 
-  const accountCurrencyByNumber = useMemo(() => {
-    const map = new Map<string, string>();
+  const accountByNumber = useMemo(() => {
+    const map = new Map<string, (typeof accounts)[number]>();
     for (const acc of accounts) {
-      if (acc.accountNumber && acc.currency) {
-        map.set(acc.accountNumber, acc.currency);
+      if (acc.accountNumber) {
+        map.set(acc.accountNumber, acc);
       }
     }
     return map;
@@ -174,13 +183,22 @@ export function CardsPage() {
   const issueDebitMutation = useMutation({
     mutationFn: () =>
       cardsApi.issueDebitCard(debitFundingAccount, debitIssueIdem.getKey()),
-    onSuccess: () => {
+    onSuccess: (issued) => {
       debitIssueIdem.handleSuccess();
-      toast.success(
-        'Debit card issued as Inactive. Open Frozen / Inactive cards to activate it.',
-      );
       queryClient.invalidateQueries({ queryKey: ['debit-cards'] });
       setIssueDebitOpen(false);
+      if (issued.cardReference) {
+        const fundingAcc = issued.fundingAccountNumber
+          ? accountByNumber.get(issued.fundingAccountNumber)
+          : undefined;
+        setActivationCard({
+          kind: 'debit',
+          cardReference: issued.cardReference,
+          lastFourDigits: issued.lastFourDigits,
+          expirationYearMonth: issued.expirationYearMonth,
+          currency: fundingAcc?.currency || 'USD',
+        });
+      }
     },
     onError: (err) => debitIssueIdem.handleError(err),
   });
@@ -188,13 +206,19 @@ export function CardsPage() {
   const issueCreditMutation = useMutation({
     mutationFn: () =>
       cardsApi.issueCreditCard({ currency: creditCurrency }, creditIssueIdem.getKey()),
-    onSuccess: () => {
+    onSuccess: (issued) => {
       creditIssueIdem.handleSuccess();
-      toast.success(
-        'Credit card issued as Inactive. Open Frozen / Inactive cards to activate it.',
-      );
       queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
       setIssueCreditOpen(false);
+      if (issued.cardReference) {
+        setActivationCard({
+          kind: 'credit',
+          cardReference: issued.cardReference,
+          lastFourDigits: issued.lastFourDigits,
+          expirationYearMonth: issued.expirationYearMonth,
+          currency: creditCurrency,
+        });
+      }
     },
     onError: (err) => creditIssueIdem.handleError(err),
   });
@@ -213,17 +237,29 @@ export function CardsPage() {
         ? cardsApi.updateDebitCardStatus(cardReference, status)
         : cardsApi.updateCreditCardStatus(cardReference, status),
     onSuccess: (_, vars) => {
-      const msg =
-        vars.status === 'ACTIVE'
-          ? 'Card is now active.'
-          : vars.status === 'FROZEN'
-            ? 'Card frozen. You can unfreeze it anytime.'
+      if (vars.status === 'ACTIVE') {
+        toast.success('Card is now active.');
+      } else {
+        const targetStatus =
+          vars.status === 'FROZEN'
+            ? 'inactive_frozen'
+            : vars.status === 'BLOCKED'
+              ? 'blocked'
+              : 'closed';
+        const message =
+          vars.status === 'FROZEN'
+            ? 'Card frozen.'
             : vars.status === 'BLOCKED'
               ? 'Card permanently blocked.'
-              : vars.status === 'CLOSED'
-                ? 'Card closed permanently.'
-                : 'Card status updated.';
-      toast.success(msg);
+              : 'Card closed permanently.';
+        toast.success(message, {
+          action: {
+            label: 'View in All cards',
+            onClick: () =>
+              navigate(`/cards/all?tab=${vars.kind}&status=${targetStatus}`),
+          },
+        });
+      }
       queryClient.invalidateQueries({
         queryKey: [vars.kind === 'debit' ? 'debit-cards' : 'credit-cards'],
       });
@@ -324,6 +360,71 @@ export function CardsPage() {
     [allCreditCards],
   );
 
+  // Pending activation banner list (all INACTIVE debit & credit cards)
+  const pendingActivationCards = useMemo<NewlyIssuedCard[]>(() => {
+    const list: NewlyIssuedCard[] = [];
+    for (const c of allDebitCards) {
+      if (c.status === 'INACTIVE' && c.cardReference) {
+        const funding = c.fundingAccountNumber
+          ? accountByNumber.get(c.fundingAccountNumber)
+          : undefined;
+        list.push({
+          kind: 'debit',
+          cardReference: c.cardReference,
+          lastFourDigits: c.lastFourDigits,
+          expirationYearMonth: c.expirationYearMonth,
+          currency: c.spendingLimits?.currency || funding?.currency || 'USD',
+        });
+      }
+    }
+    for (const c of allCreditCards) {
+      if (c.status === 'INACTIVE' && c.cardReference) {
+        list.push({
+          kind: 'credit',
+          cardReference: c.cardReference,
+          lastFourDigits: c.lastFourDigits,
+          expirationYearMonth: c.expirationYearMonth,
+          currency: c.currency || 'USD',
+        });
+      }
+    }
+    return list;
+  }, [allDebitCards, allCreditCards, accountByNumber]);
+
+  // Active cards for the Simulate Purchase dropdown
+  const activeCardOptions = useMemo<ActiveCardOption[]>(() => {
+    const options: ActiveCardOption[] = [];
+    for (const c of activeDebitCards) {
+      if (!c.cardReference) continue;
+      const funding = c.fundingAccountNumber
+        ? accountByNumber.get(c.fundingAccountNumber)
+        : undefined;
+      const currency = c.spendingLimits?.currency || funding?.currency || 'USD';
+      options.push({
+        cardReference: c.cardReference,
+        kind: 'debit',
+        lastFourDigits: c.lastFourDigits ?? '••••',
+        currency,
+        availableLabel:
+          funding?.availableBalance !== undefined
+            ? `Available ${formatCurrency(funding.availableBalance, currency)}`
+            : currency,
+      });
+    }
+    for (const c of activeCreditCards) {
+      if (!c.cardReference) continue;
+      const currency = c.currency || 'USD';
+      options.push({
+        cardReference: c.cardReference,
+        kind: 'credit',
+        lastFourDigits: c.lastFourDigits ?? '••••',
+        currency,
+        availableLabel: `Available credit ${formatCurrency(c.availableCredit, currency)}`,
+      });
+    }
+    return options;
+  }, [activeDebitCards, activeCreditCards, accountByNumber]);
+
   const totalCardsCount = allDebitCards.length + allCreditCards.length;
   const totalBlockedClosedCount =
     debitBlockedCount + debitClosedCount + creditBlockedCount + creditClosedCount;
@@ -361,6 +462,15 @@ export function CardsPage() {
           <Button
             variant="outline"
             size="sm"
+            disabled={activeCardOptions.length === 0}
+            onClick={() => setSimulatePurchaseOpen(true)}
+          >
+            <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+            Simulate purchase
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => {
               setDebitFundingAccount(activeCurrentAccounts[0]?.accountNumber ?? '');
               setIssueDebitOpen(true);
@@ -376,6 +486,34 @@ export function CardsPage() {
           </Button>
         </div>
       </div>
+
+      {/* Calm 1-line "Pending activation" banner if any INACTIVE cards exist */}
+      {pendingActivationCards.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111827] px-4 py-3 text-sm">
+          <div className="flex items-center gap-2.5 text-[#CBD5E1]">
+            <ShieldCheck className="h-4 w-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+            <span>
+              <strong className="font-semibold text-[#F8FAFC] tabular-nums">
+                {pendingActivationCards.length}
+              </strong>{' '}
+              {pendingActivationCards.length === 1
+                ? 'card waiting to be activated'
+                : 'cards waiting to be activated'}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              size="sm"
+              onClick={() => setActivationCard(pendingActivationCards[0])}
+            >
+              Activate
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/cards/all?status=inactive_frozen">View</Link>
+            </Button>
+          </div>
+        </div>
+      )}
 
       <Tabs defaultValue="debit">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -465,72 +603,79 @@ export function CardsPage() {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {topActiveDebit.map((card) => {
-                  const currency =
-                    card.spendingLimits?.currency ||
-                    (card.fundingAccountNumber
-                      ? accountCurrencyByNumber.get(card.fundingAccountNumber)
-                      : undefined) ||
-                    'USD';
-                  const isUpdatingThis =
-                    statusMutation.isPending &&
-                    statusMutation.variables?.cardReference === card.cardReference;
+                <AnimatePresence mode="popLayout">
+                  {topActiveDebit.map((card) => {
+                    const funding = card.fundingAccountNumber
+                      ? accountByNumber.get(card.fundingAccountNumber)
+                      : undefined;
+                    const currency =
+                      card.spendingLimits?.currency || funding?.currency || 'USD';
+                    const isUpdatingThis =
+                      statusMutation.isPending &&
+                      statusMutation.variables?.cardReference === card.cardReference;
 
-                  return (
-                    <DebitCardPanel
-                      key={card.cardReference}
-                      card={card}
-                      currency={currency}
-                      isUpdatingStatus={isUpdatingThis}
-                      onActivate={() =>
-                        card.cardReference &&
-                        statusMutation.mutate({
-                          kind: 'debit',
-                          cardReference: card.cardReference,
-                          status: 'ACTIVE',
-                        })
-                      }
-                      onToggleFreeze={(freeze) =>
-                        card.cardReference &&
-                        statusMutation.mutate({
-                          kind: 'debit',
-                          cardReference: card.cardReference,
-                          status: freeze ? 'FROZEN' : 'ACTIVE',
-                        })
-                      }
-                      onPay={() =>
-                        card.cardReference &&
-                        setPaymentTarget({
-                          cardReference: card.cardReference,
-                          lastFourDigits: card.lastFourDigits,
-                          currency,
-                        })
-                      }
-                      onEditLimits={() =>
-                        card.cardReference &&
-                        setLimitsTarget({
-                          kind: 'debit',
-                          cardReference: card.cardReference,
-                          lastFourDigits: card.lastFourDigits,
-                          currency,
-                          perTransactionLimit:
-                            card.spendingLimits?.perTransactionLimit,
-                          dailyLimit: card.spendingLimits?.dailyLimit,
-                          spentToday: card.spendingLimits?.spentToday,
-                        })
-                      }
-                      onBlock={() =>
-                        card.cardReference &&
-                        setBlockTarget({
-                          kind: 'debit',
-                          cardReference: card.cardReference,
-                          lastFourDigits: card.lastFourDigits,
-                        })
-                      }
-                      onClose={() => setCloseDebitTarget(card)}
-                    />
-                  );
-                })}
+                    return (
+                      <motion.div
+                        key={card.cardReference}
+                        layout={!prefersReducedMotion}
+                        initial={
+                          prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }
+                        }
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={
+                          prefersReducedMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, scale: 0.95, y: -8 }
+                        }
+                        transition={{ duration: 0.25, ease: 'easeOut' }}
+                      >
+                        <DebitCardPanel
+                          card={card}
+                          currency={currency}
+                          isUpdatingStatus={isUpdatingThis}
+                          onActivate={() =>
+                            card.cardReference &&
+                            statusMutation.mutate({
+                              kind: 'debit',
+                              cardReference: card.cardReference,
+                              status: 'ACTIVE',
+                            })
+                          }
+                          onToggleFreeze={(freeze) =>
+                            card.cardReference &&
+                            statusMutation.mutate({
+                              kind: 'debit',
+                              cardReference: card.cardReference,
+                              status: freeze ? 'FROZEN' : 'ACTIVE',
+                            })
+                          }
+                          onEditLimits={() =>
+                            card.cardReference &&
+                            setLimitsTarget({
+                              kind: 'debit',
+                              cardReference: card.cardReference,
+                              lastFourDigits: card.lastFourDigits,
+                              currency,
+                              perTransactionLimit:
+                                card.spendingLimits?.perTransactionLimit,
+                              dailyLimit: card.spendingLimits?.dailyLimit,
+                              spentToday: card.spendingLimits?.spentToday,
+                            })
+                          }
+                          onBlock={() =>
+                            card.cardReference &&
+                            setBlockTarget({
+                              kind: 'debit',
+                              cardReference: card.cardReference,
+                              lastFourDigits: card.lastFourDigits,
+                            })
+                          }
+                          onClose={() => setCloseDebitTarget(card)}
+                        />
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
               </div>
 
               {(allDebitCards.length > topActiveDebit.length ||
@@ -626,69 +771,77 @@ export function CardsPage() {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {topActiveCredit.map((card) => {
-                  const currency = card.currency || 'USD';
-                  const isUpdatingThis =
-                    statusMutation.isPending &&
-                    statusMutation.variables?.cardReference === card.cardReference;
+                <AnimatePresence mode="popLayout">
+                  {topActiveCredit.map((card) => {
+                    const currency = card.currency || 'USD';
+                    const isUpdatingThis =
+                      statusMutation.isPending &&
+                      statusMutation.variables?.cardReference === card.cardReference;
 
-                  return (
-                    <CreditCardPanel
-                      key={card.cardReference}
-                      card={card}
-                      isUpdatingStatus={isUpdatingThis}
-                      onActivate={() =>
-                        card.cardReference &&
-                        statusMutation.mutate({
-                          kind: 'credit',
-                          cardReference: card.cardReference,
-                          status: 'ACTIVE',
-                        })
-                      }
-                      onToggleFreeze={(freeze) =>
-                        card.cardReference &&
-                        statusMutation.mutate({
-                          kind: 'credit',
-                          cardReference: card.cardReference,
-                          status: freeze ? 'FROZEN' : 'ACTIVE',
-                        })
-                      }
-                      onPay={() =>
-                        card.cardReference &&
-                        setPaymentTarget({
-                          cardReference: card.cardReference,
-                          lastFourDigits: card.lastFourDigits,
-                          currency,
-                        })
-                      }
-                      onRepay={() => setRepayCard(card)}
-                      onPayout={() => setPayoutCard(card)}
-                      onStatements={() => setStatementsCard(card)}
-                      onEditLimits={() =>
-                        card.cardReference &&
-                        setLimitsTarget({
-                          kind: 'credit',
-                          cardReference: card.cardReference,
-                          lastFourDigits: card.lastFourDigits,
-                          currency,
-                          perTransactionLimit:
-                            card.spendingLimits?.perTransactionLimit,
-                          dailyLimit: card.spendingLimits?.dailyLimit,
-                          spentToday: card.spendingLimits?.spentToday,
-                        })
-                      }
-                      onBlock={() =>
-                        card.cardReference &&
-                        setBlockTarget({
-                          kind: 'credit',
-                          cardReference: card.cardReference,
-                          lastFourDigits: card.lastFourDigits,
-                        })
-                      }
-                      onClose={() => setCloseCreditCard(card)}
-                    />
-                  );
-                })}
+                    return (
+                      <motion.div
+                        key={card.cardReference}
+                        layout={!prefersReducedMotion}
+                        initial={
+                          prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }
+                        }
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={
+                          prefersReducedMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, scale: 0.95, y: -8 }
+                        }
+                        transition={{ duration: 0.25, ease: 'easeOut' }}
+                      >
+                        <CreditCardPanel
+                          card={card}
+                          isUpdatingStatus={isUpdatingThis}
+                          onActivate={() =>
+                            card.cardReference &&
+                            statusMutation.mutate({
+                              kind: 'credit',
+                              cardReference: card.cardReference,
+                              status: 'ACTIVE',
+                            })
+                          }
+                          onToggleFreeze={(freeze) =>
+                            card.cardReference &&
+                            statusMutation.mutate({
+                              kind: 'credit',
+                              cardReference: card.cardReference,
+                              status: freeze ? 'FROZEN' : 'ACTIVE',
+                            })
+                          }
+                          onRepay={() => setRepayCard(card)}
+                          onPayout={() => setPayoutCard(card)}
+                          onStatements={() => setStatementsCard(card)}
+                          onEditLimits={() =>
+                            card.cardReference &&
+                            setLimitsTarget({
+                              kind: 'credit',
+                              cardReference: card.cardReference,
+                              lastFourDigits: card.lastFourDigits,
+                              currency,
+                              perTransactionLimit:
+                                card.spendingLimits?.perTransactionLimit,
+                              dailyLimit: card.spendingLimits?.dailyLimit,
+                              spentToday: card.spendingLimits?.spentToday,
+                            })
+                          }
+                          onBlock={() =>
+                            card.cardReference &&
+                            setBlockTarget({
+                              kind: 'credit',
+                              cardReference: card.cardReference,
+                              lastFourDigits: card.lastFourDigits,
+                            })
+                          }
+                          onClose={() => setCloseCreditCard(card)}
+                        />
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
               </div>
 
               {(allCreditCards.length > topActiveCredit.length ||
@@ -740,50 +893,61 @@ export function CardsPage() {
 
         {/* ─── AUTHORIZATIONS TAB ──────────────────────────────────────────── */}
         <TabsContent value="authorizations" className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Select value={authDirection} onValueChange={setAuthDirection}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Direction" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All directions</SelectItem>
-                <SelectItem value="DEBIT">My card payments</SelectItem>
-                <SelectItem value="CREDIT">Merchant incoming</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={authStatus} onValueChange={setAuthStatus}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All statuses</SelectItem>
-                <SelectItem value="AUTHORIZED">Authorized</SelectItem>
-                <SelectItem value="CAPTURED">Captured</SelectItem>
-                <SelectItem value="RELEASED">Released</SelectItem>
-                <SelectItem value="EXPIRED">Expired</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {activeDepositAccounts.length > 0 && (
-              <Select
-                value={merchantAccountFilter}
-                onValueChange={setMerchantAccountFilter}
-              >
-                <SelectTrigger className="w-[230px]">
-                  <SelectValue placeholder="Filter by account" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Select value={authDirection} onValueChange={setAuthDirection}>
+                <SelectTrigger className="w-[160px]">
+                  <SelectValue placeholder="Direction" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All accounts</SelectItem>
-                  {activeDepositAccounts.map((acc) => (
-                    <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
-                      {acc.name ? `${acc.name} · ` : ''}
-                      {acc.accountNumber}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="ALL">All directions</SelectItem>
+                  <SelectItem value="DEBIT">My card payments</SelectItem>
+                  <SelectItem value="CREDIT">Merchant incoming</SelectItem>
                 </SelectContent>
               </Select>
-            )}
+
+              <Select value={authStatus} onValueChange={setAuthStatus}>
+                <SelectTrigger className="w-[160px]">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All statuses</SelectItem>
+                  <SelectItem value="AUTHORIZED">Authorized</SelectItem>
+                  <SelectItem value="CAPTURED">Captured</SelectItem>
+                  <SelectItem value="RELEASED">Released</SelectItem>
+                  <SelectItem value="EXPIRED">Expired</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {activeDepositAccounts.length > 0 && (
+                <Select
+                  value={merchantAccountFilter}
+                  onValueChange={setMerchantAccountFilter}
+                >
+                  <SelectTrigger className="w-[230px]">
+                    <SelectValue placeholder="Filter by account" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All accounts</SelectItem>
+                    {activeDepositAccounts.map((acc) => (
+                      <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
+                        {acc.name ? `${acc.name} · ` : ''}
+                        {acc.accountNumber}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <Button
+              size="sm"
+              disabled={activeCardOptions.length === 0}
+              onClick={() => setSimulatePurchaseOpen(true)}
+            >
+              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+              Simulate purchase
+            </Button>
           </div>
 
           {authorizationsQuery.isLoading ? (
@@ -798,6 +962,17 @@ export function CardsPage() {
               icon={<ShoppingBag className="h-5 w-5" />}
               title="No card authorizations"
               description="Card purchases and incoming merchant authorizations will appear here."
+              action={
+                activeCardOptions.length > 0 ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => setSimulatePurchaseOpen(true)}
+                  >
+                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                    Simulate purchase
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <Card className="overflow-hidden">
@@ -918,8 +1093,8 @@ export function CardsPage() {
           <DialogHeader>
             <DialogTitle>Issue a virtual debit card</DialogTitle>
             <DialogDescription>
-              Choose the active Current account that will fund this debit card. New
-              cards start inactive until you activate them.
+              Choose the active Current account that will fund this debit card. You can
+              activate it right away on the next screen.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -978,8 +1153,8 @@ export function CardsPage() {
           <DialogHeader>
             <DialogTitle>Issue a virtual credit card</DialogTitle>
             <DialogDescription>
-              Select your credit card&apos;s billing currency. The currency cannot be
-              changed later.
+              Select your credit card&apos;s billing currency. You can activate it right
+              away on the next screen.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -1024,6 +1199,22 @@ export function CardsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Post-Issuance Activation Modal */}
+      <CardIssuedModal
+        card={activationCard}
+        open={Boolean(activationCard)}
+        onOpenChange={(open) => {
+          if (!open) setActivationCard(null);
+        }}
+      />
+
+      {/* Simulate Purchase Modal */}
+      <CardPaymentModal
+        activeCards={activeCardOptions}
+        open={simulatePurchaseOpen}
+        onOpenChange={setSimulatePurchaseOpen}
+      />
 
       {/* Destructive Block Card Modal */}
       <ConfirmModal
@@ -1081,17 +1272,6 @@ export function CardsPage() {
         open={Boolean(limitsTarget)}
         onOpenChange={(open) => {
           if (!open) setLimitsTarget(null);
-        }}
-      />
-
-      {/* Card Payment Modal */}
-      <CardPaymentModal
-        cardReference={paymentTarget?.cardReference ?? null}
-        lastFourDigits={paymentTarget?.lastFourDigits}
-        defaultCurrency={paymentTarget?.currency}
-        open={Boolean(paymentTarget)}
-        onOpenChange={(open) => {
-          if (!open) setPaymentTarget(null);
         }}
       />
 

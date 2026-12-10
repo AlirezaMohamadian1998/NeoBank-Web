@@ -4,7 +4,6 @@ import {
   Ban,
   ExternalLink,
   FileText,
-  ShoppingBag,
   SlidersHorizontal,
   Snowflake,
   Trash2,
@@ -97,7 +96,6 @@ interface DebitCardPanelProps {
   isUpdatingStatus: boolean;
   onActivate: () => void;
   onToggleFreeze: (freeze: boolean) => void;
-  onPay: () => void;
   onEditLimits: () => void;
   onBlock: () => void;
   onClose: () => void;
@@ -109,7 +107,6 @@ export function DebitCardPanel({
   isUpdatingStatus,
   onActivate,
   onToggleFreeze,
-  onPay,
   onEditLimits,
   onBlock,
   onClose,
@@ -119,7 +116,7 @@ export function DebitCardPanel({
   const isBlocked = card.status === 'BLOCKED';
   const isClosed = card.status === 'CLOSED';
   const spendingDisabled = isBlocked || isClosed;
-  const hasRow1Actions = isActive || !spendingDisabled || isFrozen;
+  const hasRow1Actions = !spendingDisabled || isFrozen;
 
   const dailyLimit = card.spendingLimits?.dailyLimit ?? 0;
   const spentToday = card.spendingLimits?.spentToday ?? 0;
@@ -184,13 +181,6 @@ export function DebitCardPanel({
           {/* Row 1: Everyday card controls */}
           {hasRow1Actions && (
             <div className="flex flex-wrap items-center gap-2">
-              {isActive && (
-                <Button size="sm" onClick={onPay}>
-                  <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                  Pay
-                </Button>
-              )}
-
               {!spendingDisabled && (
                 <Button size="sm" variant="outline" onClick={onEditLimits}>
                   <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -265,7 +255,6 @@ interface CreditCardPanelProps {
   isUpdatingStatus: boolean;
   onActivate: () => void;
   onToggleFreeze: (freeze: boolean) => void;
-  onPay: () => void;
   onRepay: () => void;
   onPayout: () => void;
   onStatements: () => void;
@@ -279,7 +268,6 @@ export function CreditCardPanel({
   isUpdatingStatus,
   onActivate,
   onToggleFreeze,
-  onPay,
   onRepay,
   onPayout,
   onStatements,
@@ -377,13 +365,6 @@ export function CreditCardPanel({
         <div className="mt-auto space-y-3 pt-1">
           {/* Row 1: Everyday card & account actions */}
           <div className="flex flex-wrap items-center gap-2">
-            {isActive && (
-              <Button size="sm" onClick={onPay}>
-                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                Pay
-              </Button>
-            )}
-
             {!isClosed && amountOwed > 0 && (
               <Button size="sm" variant="outline" onClick={onRepay}>
                 Repay

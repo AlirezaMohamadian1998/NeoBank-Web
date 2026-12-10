@@ -26,30 +26,33 @@ import {
 import { FieldError } from '@/components/FieldError';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 
+export interface ActiveCardOption {
+  cardReference: string;
+  kind: 'debit' | 'credit';
+  lastFourDigits: string;
+  currency: string;
+  availableLabel: string;
+}
+
 interface CardPaymentModalProps {
-  cardReference: string | null;
-  lastFourDigits?: string;
-  defaultCurrency?: string;
+  activeCards: ActiveCardOption[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 export function CardPaymentModal({
-  cardReference,
-  lastFourDigits,
-  defaultCurrency = 'USD',
+  activeCards,
   open,
   onOpenChange,
 }: CardPaymentModalProps) {
   const queryClient = useQueryClient();
   const idempotency = useIdempotencyKey();
 
+  const [cardReference, setCardReference] = useState('');
   const [merchantName, setMerchantName] = useState('');
   const [merchantAccountNumber, setMerchantAccountNumber] = useState('');
   const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState<CurrencyCode>(
-    (defaultCurrency as CurrencyCode) || 'USD',
-  );
+  const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [note, setNote] = useState('');
 
   const wasOpenRef = useRef(false);
@@ -71,9 +74,15 @@ export function CardPaymentModal({
     }
 
     if (!wasOpen) {
-      setCurrency((defaultCurrency as CurrencyCode) || 'USD');
+      const first = activeCards[0];
+      if (first) {
+        setCardReference(first.cardReference);
+        setCurrency((first.currency as CurrencyCode) || 'USD');
+      } else {
+        setCardReference('');
+      }
     }
-  }, [open, defaultCurrency, resetIdempotency]);
+  }, [open, activeCards, resetIdempotency]);
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -94,8 +103,8 @@ export function CardPaymentModal({
       idempotency.handleSuccess();
       toast.success(
         auth.status === 'CAPTURED'
-          ? 'Card payment completed.'
-          : 'Card payment authorized. Awaiting merchant capture.',
+          ? 'Card purchase completed.'
+          : 'Card purchase authorized. Awaiting merchant capture.',
       );
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['debit-cards'] });
@@ -121,10 +130,11 @@ export function CardPaymentModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Make a card payment · •••• {lastFourDigits}</DialogTitle>
+          <DialogTitle>Simulate a card purchase</DialogTitle>
           <DialogDescription>
-            Pay an external merchant (captured immediately) or enter an internal
-            merchant&apos;s 14-digit account number to create an authorization hold.
+            Simulate a physical or online card purchase at a merchant. Leave the
+            merchant account blank for an external merchant (captured immediately), or
+            enter an internal 14-digit NeoBank account to create an authorization hold.
           </DialogDescription>
         </DialogHeader>
 
@@ -133,6 +143,33 @@ export function CardPaymentModal({
             error={mutation.error}
             hasUncertainFailure={locked}
           />
+
+          <div className="space-y-1.5">
+            <Label htmlFor="sim-card">Active card</Label>
+            <Select
+              value={cardReference}
+              onValueChange={(val) => {
+                setCardReference(val);
+                const selected = activeCards.find((c) => c.cardReference === val);
+                if (selected?.currency) {
+                  setCurrency(selected.currency as CurrencyCode);
+                }
+              }}
+              disabled={locked || activeCards.length === 0}
+            >
+              <SelectTrigger id="sim-card">
+                <SelectValue placeholder="Select an active card" />
+              </SelectTrigger>
+              <SelectContent>
+                {activeCards.map((c) => (
+                  <SelectItem key={c.cardReference} value={c.cardReference}>
+                    {c.kind === 'debit' ? 'Debit' : 'Credit'} •••• {c.lastFourDigits} ·{' '}
+                    {c.currency} ({c.availableLabel})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="pay-merchant">Merchant name</Label>
@@ -192,7 +229,7 @@ export function CardPaymentModal({
 
           <div className="space-y-1.5">
             <Label htmlFor="pay-merchant-account">
-              Merchant NeoBank account (optional)
+              Internal merchant account (optional)
             </Label>
             <Input
               id="pay-merchant-account"
@@ -230,12 +267,15 @@ export function CardPaymentModal({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={mutation.isPending}>
+            <Button
+              type="submit"
+              disabled={mutation.isPending || !cardReference}
+            >
               {mutation.isPending
                 ? 'Processing...'
                 : locked
-                  ? 'Retry payment'
-                  : 'Pay now'}
+                  ? 'Retry purchase'
+                  : 'Simulate purchase'}
             </Button>
           </DialogFooter>
         </form>

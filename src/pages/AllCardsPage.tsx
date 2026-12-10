@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, CreditCard, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { accountsApi } from '@/api/accounts';
@@ -22,7 +23,6 @@ import {
   sortActiveDebitCards,
 } from '@/components/cards/CardPanels';
 import { SpendingLimitsModal } from '@/components/cards/SpendingLimitsModal';
-import { CardPaymentModal } from '@/components/cards/CardPaymentModal';
 import {
   CloseCreditCardModal,
   CreditCardPayoutModal,
@@ -43,6 +43,7 @@ function parseStatusParam(raw: string | null): CardStatusFilter {
 
 export function AllCardsPage() {
   const queryClient = useQueryClient();
+  const prefersReducedMotion = useReducedMotion();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const tab: CardTab =
@@ -62,12 +63,6 @@ export function AllCardsPage() {
     perTransactionLimit?: number;
     dailyLimit?: number;
     spentToday?: number;
-  } | null>(null);
-
-  const [paymentTarget, setPaymentTarget] = useState<{
-    cardReference: string;
-    lastFourDigits?: string;
-    currency?: string;
   } | null>(null);
 
   const [blockTarget, setBlockTarget] = useState<{
@@ -308,7 +303,7 @@ export function AllCardsPage() {
         </div>
       </div>
 
-      {/* Card grid */}
+      {/* Card grid with smooth exit animations */}
       {isLoading ? (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <Skeleton className="h-80 w-full rounded-xl" />
@@ -333,71 +328,79 @@ export function AllCardsPage() {
           />
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {visibleDebit.map((card) => {
-              const currency =
-                card.spendingLimits?.currency ||
-                (card.fundingAccountNumber
-                  ? accountCurrencyByNumber.get(card.fundingAccountNumber)
-                  : undefined) ||
-                'USD';
-              const isUpdatingThis =
-                statusMutation.isPending &&
-                statusMutation.variables?.cardReference === card.cardReference;
+            <AnimatePresence mode="popLayout">
+              {visibleDebit.map((card) => {
+                const currency =
+                  card.spendingLimits?.currency ||
+                  (card.fundingAccountNumber
+                    ? accountCurrencyByNumber.get(card.fundingAccountNumber)
+                    : undefined) ||
+                  'USD';
+                const isUpdatingThis =
+                  statusMutation.isPending &&
+                  statusMutation.variables?.cardReference === card.cardReference;
 
-              return (
-                <DebitCardPanel
-                  key={card.cardReference}
-                  card={card}
-                  currency={currency}
-                  isUpdatingStatus={isUpdatingThis}
-                  onActivate={() =>
-                    card.cardReference &&
-                    statusMutation.mutate({
-                      kind: 'debit',
-                      cardReference: card.cardReference,
-                      status: 'ACTIVE',
-                    })
-                  }
-                  onToggleFreeze={(freeze) =>
-                    card.cardReference &&
-                    statusMutation.mutate({
-                      kind: 'debit',
-                      cardReference: card.cardReference,
-                      status: freeze ? 'FROZEN' : 'ACTIVE',
-                    })
-                  }
-                  onPay={() =>
-                    card.cardReference &&
-                    setPaymentTarget({
-                      cardReference: card.cardReference,
-                      lastFourDigits: card.lastFourDigits,
-                      currency,
-                    })
-                  }
-                  onEditLimits={() =>
-                    card.cardReference &&
-                    setLimitsTarget({
-                      kind: 'debit',
-                      cardReference: card.cardReference,
-                      lastFourDigits: card.lastFourDigits,
-                      currency,
-                      perTransactionLimit: card.spendingLimits?.perTransactionLimit,
-                      dailyLimit: card.spendingLimits?.dailyLimit,
-                      spentToday: card.spendingLimits?.spentToday,
-                    })
-                  }
-                  onBlock={() =>
-                    card.cardReference &&
-                    setBlockTarget({
-                      kind: 'debit',
-                      cardReference: card.cardReference,
-                      lastFourDigits: card.lastFourDigits,
-                    })
-                  }
-                  onClose={() => setCloseDebitTarget(card)}
-                />
-              );
-            })}
+                return (
+                  <motion.div
+                    key={card.cardReference}
+                    layout={!prefersReducedMotion}
+                    initial={
+                      prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }
+                    }
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, scale: 0.95, y: -8 }
+                    }
+                    transition={{ duration: 0.25, ease: 'easeOut' }}
+                  >
+                    <DebitCardPanel
+                      card={card}
+                      currency={currency}
+                      isUpdatingStatus={isUpdatingThis}
+                      onActivate={() =>
+                        card.cardReference &&
+                        statusMutation.mutate({
+                          kind: 'debit',
+                          cardReference: card.cardReference,
+                          status: 'ACTIVE',
+                        })
+                      }
+                      onToggleFreeze={(freeze) =>
+                        card.cardReference &&
+                        statusMutation.mutate({
+                          kind: 'debit',
+                          cardReference: card.cardReference,
+                          status: freeze ? 'FROZEN' : 'ACTIVE',
+                        })
+                      }
+                      onEditLimits={() =>
+                        card.cardReference &&
+                        setLimitsTarget({
+                          kind: 'debit',
+                          cardReference: card.cardReference,
+                          lastFourDigits: card.lastFourDigits,
+                          currency,
+                          perTransactionLimit: card.spendingLimits?.perTransactionLimit,
+                          dailyLimit: card.spendingLimits?.dailyLimit,
+                          spentToday: card.spendingLimits?.spentToday,
+                        })
+                      }
+                      onBlock={() =>
+                        card.cardReference &&
+                        setBlockTarget({
+                          kind: 'debit',
+                          cardReference: card.cardReference,
+                          lastFourDigits: card.lastFourDigits,
+                        })
+                      }
+                      onClose={() => setCloseDebitTarget(card)}
+                    />
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
           </div>
         )
       ) : visibleCredit.length === 0 ? (
@@ -416,68 +419,76 @@ export function AllCardsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {visibleCredit.map((card) => {
-            const currency = card.currency || 'USD';
-            const isUpdatingThis =
-              statusMutation.isPending &&
-              statusMutation.variables?.cardReference === card.cardReference;
+          <AnimatePresence mode="popLayout">
+            {visibleCredit.map((card) => {
+              const currency = card.currency || 'USD';
+              const isUpdatingThis =
+                statusMutation.isPending &&
+                statusMutation.variables?.cardReference === card.cardReference;
 
-            return (
-              <CreditCardPanel
-                key={card.cardReference}
-                card={card}
-                isUpdatingStatus={isUpdatingThis}
-                onActivate={() =>
-                  card.cardReference &&
-                  statusMutation.mutate({
-                    kind: 'credit',
-                    cardReference: card.cardReference,
-                    status: 'ACTIVE',
-                  })
-                }
-                onToggleFreeze={(freeze) =>
-                  card.cardReference &&
-                  statusMutation.mutate({
-                    kind: 'credit',
-                    cardReference: card.cardReference,
-                    status: freeze ? 'FROZEN' : 'ACTIVE',
-                  })
-                }
-                onPay={() =>
-                  card.cardReference &&
-                  setPaymentTarget({
-                    cardReference: card.cardReference,
-                    lastFourDigits: card.lastFourDigits,
-                    currency,
-                  })
-                }
-                onRepay={() => setRepayCard(card)}
-                onPayout={() => setPayoutCard(card)}
-                onStatements={() => setStatementsCard(card)}
-                onEditLimits={() =>
-                  card.cardReference &&
-                  setLimitsTarget({
-                    kind: 'credit',
-                    cardReference: card.cardReference,
-                    lastFourDigits: card.lastFourDigits,
-                    currency,
-                    perTransactionLimit: card.spendingLimits?.perTransactionLimit,
-                    dailyLimit: card.spendingLimits?.dailyLimit,
-                    spentToday: card.spendingLimits?.spentToday,
-                  })
-                }
-                onBlock={() =>
-                  card.cardReference &&
-                  setBlockTarget({
-                    kind: 'credit',
-                    cardReference: card.cardReference,
-                    lastFourDigits: card.lastFourDigits,
-                  })
-                }
-                onClose={() => setCloseCreditCard(card)}
-              />
-            );
-          })}
+              return (
+                <motion.div
+                  key={card.cardReference}
+                  layout={!prefersReducedMotion}
+                  initial={
+                    prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }
+                  }
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.95, y: -8 }
+                  }
+                  transition={{ duration: 0.25, ease: 'easeOut' }}
+                >
+                  <CreditCardPanel
+                    card={card}
+                    isUpdatingStatus={isUpdatingThis}
+                    onActivate={() =>
+                      card.cardReference &&
+                      statusMutation.mutate({
+                        kind: 'credit',
+                        cardReference: card.cardReference,
+                        status: 'ACTIVE',
+                      })
+                    }
+                    onToggleFreeze={(freeze) =>
+                      card.cardReference &&
+                      statusMutation.mutate({
+                        kind: 'credit',
+                        cardReference: card.cardReference,
+                        status: freeze ? 'FROZEN' : 'ACTIVE',
+                      })
+                    }
+                    onRepay={() => setRepayCard(card)}
+                    onPayout={() => setPayoutCard(card)}
+                    onStatements={() => setStatementsCard(card)}
+                    onEditLimits={() =>
+                      card.cardReference &&
+                      setLimitsTarget({
+                        kind: 'credit',
+                        cardReference: card.cardReference,
+                        lastFourDigits: card.lastFourDigits,
+                        currency,
+                        perTransactionLimit: card.spendingLimits?.perTransactionLimit,
+                        dailyLimit: card.spendingLimits?.dailyLimit,
+                        spentToday: card.spendingLimits?.spentToday,
+                      })
+                    }
+                    onBlock={() =>
+                      card.cardReference &&
+                      setBlockTarget({
+                        kind: 'credit',
+                        cardReference: card.cardReference,
+                        lastFourDigits: card.lastFourDigits,
+                      })
+                    }
+                    onClose={() => setCloseCreditCard(card)}
+                  />
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
         </div>
       )}
 
@@ -537,17 +548,6 @@ export function AllCardsPage() {
         open={Boolean(limitsTarget)}
         onOpenChange={(open) => {
           if (!open) setLimitsTarget(null);
-        }}
-      />
-
-      {/* Card Payment Modal */}
-      <CardPaymentModal
-        cardReference={paymentTarget?.cardReference ?? null}
-        lastFourDigits={paymentTarget?.lastFourDigits}
-        defaultCurrency={paymentTarget?.currency}
-        open={Boolean(paymentTarget)}
-        onOpenChange={(open) => {
-          if (!open) setPaymentTarget(null);
         }}
       />
 
