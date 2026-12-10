@@ -1,0 +1,578 @@
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, CreditCard, Search } from 'lucide-react';
+import { toast } from 'sonner';
+import { accountsApi } from '@/api/accounts';
+import {
+  cardsApi,
+  type CreditCardRetrieveResponse,
+  type DebitCardRetrieveResponse,
+} from '@/api/cards';
+import { isApiError } from '@/api/client';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/EmptyState';
+import { ConfirmModal } from '@/components/ConfirmModal';
+import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
+import {
+  CreditCardPanel,
+  DebitCardPanel,
+  sortOpenCreditCards,
+  sortOpenDebitCards,
+} from '@/components/cards/CardPanels';
+import { SpendingLimitsModal } from '@/components/cards/SpendingLimitsModal';
+import { CardPaymentModal } from '@/components/cards/CardPaymentModal';
+import {
+  CloseCreditCardModal,
+  CreditCardPayoutModal,
+  CreditCardRepayModal,
+  CreditStatementsSheet,
+} from '@/components/cards/CreditCardModals';
+import { cn } from '@/lib/utils';
+
+type CardTab = 'debit' | 'credit';
+type CardStatusFilter = 'open' | 'closed';
+
+export function AllCardsPage() {
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const tab: CardTab =
+    searchParams.get('tab') === 'credit' ? 'credit' : 'debit';
+  const statusFilter: CardStatusFilter =
+    searchParams.get('status') === 'closed' ? 'closed' : 'open';
+
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Action modals
+  const [limitsTarget, setLimitsTarget] = useState<{
+    kind: 'debit' | 'credit';
+    cardReference: string;
+    lastFourDigits?: string;
+    currency?: string;
+    perTransactionLimit?: number;
+    dailyLimit?: number;
+    spentToday?: number;
+  } | null>(null);
+
+  const [paymentTarget, setPaymentTarget] = useState<{
+    cardReference: string;
+    lastFourDigits?: string;
+    currency?: string;
+  } | null>(null);
+
+  const [blockTarget, setBlockTarget] = useState<{
+    kind: 'debit' | 'credit';
+    cardReference: string;
+    lastFourDigits?: string;
+  } | null>(null);
+
+  const [closeDebitTarget, setCloseDebitTarget] =
+    useState<DebitCardRetrieveResponse | null>(null);
+
+  const [repayCard, setRepayCard] = useState<CreditCardRetrieveResponse | null>(null);
+  const [payoutCard, setPayoutCard] = useState<CreditCardRetrieveResponse | null>(null);
+  const [closeCreditCard, setCloseCreditCard] =
+    useState<CreditCardRetrieveResponse | null>(null);
+  const [statementsCard, setStatementsCard] =
+    useState<CreditCardRetrieveResponse | null>(null);
+
+  const accountsQuery = useQuery({
+    queryKey: ['accounts'],
+    queryFn: accountsApi.list,
+  });
+
+  const debitCardsQuery = useQuery({
+    queryKey: ['debit-cards'],
+    queryFn: () => cardsApi.listDebitCards({ page: 0, size: 100 }),
+  });
+
+  const creditCardsQuery = useQuery({
+    queryKey: ['credit-cards'],
+    queryFn: () => cardsApi.listCreditCards({ page: 0, size: 100 }),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({
+      kind,
+      cardReference,
+      status,
+    }: {
+      kind: 'debit' | 'credit';
+      cardReference: string;
+      status: string;
+    }) =>
+      kind === 'debit'
+        ? cardsApi.updateDebitCardStatus(cardReference, status)
+        : cardsApi.updateCreditCardStatus(cardReference, status),
+    onSuccess: (_, vars) => {
+      const msg =
+        vars.status === 'ACTIVE'
+          ? 'Card is now active.'
+          : vars.status === 'FROZEN'
+            ? 'Card frozen. You can unfreeze it anytime.'
+            : vars.status === 'BLOCKED'
+              ? 'Card permanently blocked.'
+              : vars.status === 'CLOSED'
+                ? 'Card closed permanently.'
+                : 'Card status updated.';
+      toast.success(msg);
+      queryClient.invalidateQueries({
+        queryKey: [vars.kind === 'debit' ? 'debit-cards' : 'credit-cards'],
+      });
+      setBlockTarget(null);
+      setCloseDebitTarget(null);
+    },
+    onError: (err) => {
+      if (isApiError(err)) toast.error(err.detail);
+    },
+  });
+
+  const accounts = accountsQuery.data ?? [];
+  const accountCurrencyByNumber = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const acc of accounts) {
+      if (acc.accountNumber && acc.currency) {
+        map.set(acc.accountNumber, acc.currency);
+      }
+    }
+    return map;
+  }, [accounts]);
+
+  const allDebit = debitCardsQuery.data?.content ?? [];
+  const allCredit = creditCardsQuery.data?.content ?? [];
+
+  const openDebit = useMemo(() => sortOpenDebitCards(allDebit), [allDebit]);
+  const closedDebit = useMemo(
+    () => allDebit.filter((c) => c.status === 'CLOSED'),
+    [allDebit],
+  );
+
+  const openCredit = useMemo(() => sortOpenCreditCards(allCredit), [allCredit]);
+  const closedCredit = useMemo(
+    () => allCredit.filter((c) => c.status === 'CLOSED'),
+    [allCredit],
+  );
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const visibleDebit = useMemo(() => {
+    const base = statusFilter === 'closed' ? closedDebit : openDebit;
+    if (!normalizedQuery) return base;
+    return base.filter(
+      (c) =>
+        (c.lastFourDigits ?? '').toLowerCase().includes(normalizedQuery) ||
+        (c.fundingAccountNumber ?? '').toLowerCase().includes(normalizedQuery),
+    );
+  }, [statusFilter, openDebit, closedDebit, normalizedQuery]);
+
+  const visibleCredit = useMemo(() => {
+    const base = statusFilter === 'closed' ? closedCredit : openCredit;
+    if (!normalizedQuery) return base;
+    return base.filter(
+      (c) =>
+        (c.lastFourDigits ?? '').toLowerCase().includes(normalizedQuery) ||
+        (c.creditAccountNumber ?? '').toLowerCase().includes(normalizedQuery),
+    );
+  }, [statusFilter, openCredit, closedCredit, normalizedQuery]);
+
+  const setFilterParams = (nextTab: CardTab, nextStatus: CardStatusFilter) => {
+    setSearchParams({ tab: nextTab, status: nextStatus }, { replace: true });
+  };
+
+  const openCountForTab = tab === 'debit' ? openDebit.length : openCredit.length;
+  const closedCountForTab = tab === 'debit' ? closedDebit.length : closedCredit.length;
+
+  const isLoading =
+    tab === 'debit' ? debitCardsQuery.isLoading : creditCardsQuery.isLoading;
+  const queryError =
+    tab === 'debit' ? debitCardsQuery.error : creditCardsQuery.error;
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <Link
+          to="/cards"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to Cards
+        </Link>
+
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+            All cards
+          </h1>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            Browse, search, and manage every open, blocked, and closed debit or credit
+            card.
+          </p>
+        </div>
+      </div>
+
+      {/* Filters bar: Debit/Credit + Open/Closed + Search */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Debit / Credit switcher */}
+          <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
+            <button
+              type="button"
+              onClick={() => setFilterParams('debit', statusFilter)}
+              className={cn(
+                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
+                tab === 'debit'
+                  ? 'bg-[#F8FAFC] text-[#090D16]'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+              )}
+            >
+              Debit ({allDebit.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterParams('credit', statusFilter)}
+              className={cn(
+                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
+                tab === 'credit'
+                  ? 'bg-[#F8FAFC] text-[#090D16]'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+              )}
+            >
+              Credit ({allCredit.length})
+            </button>
+          </div>
+
+          {/* Open / Closed switcher */}
+          <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
+            <button
+              type="button"
+              onClick={() => setFilterParams(tab, 'open')}
+              className={cn(
+                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
+                statusFilter === 'open'
+                  ? 'bg-[#161F31] text-[#F8FAFC]'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+              )}
+            >
+              Open ({openCountForTab})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterParams(tab, 'closed')}
+              className={cn(
+                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
+                statusFilter === 'closed'
+                  ? 'bg-[#161F31] text-[#F8FAFC]'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+              )}
+            >
+              Closed ({closedCountForTab})
+            </button>
+          </div>
+        </div>
+
+        {/* Search by last 4 digits or account number */}
+        <div className="relative w-full lg:w-72">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            placeholder="Search last 4 digits or account..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+      </div>
+
+      {/* Card grid */}
+      {isLoading ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <Skeleton className="h-80 w-full rounded-xl" />
+          <Skeleton className="h-80 w-full rounded-xl" />
+        </div>
+      ) : queryError ? (
+        <RetryCountdownAlert error={queryError} />
+      ) : tab === 'debit' ? (
+        visibleDebit.length === 0 ? (
+          <EmptyState
+            icon={<CreditCard className="h-5 w-5" />}
+            title={
+              normalizedQuery
+                ? 'No debit cards match your search'
+                : statusFilter === 'closed'
+                  ? 'No closed debit cards'
+                  : 'No open debit cards'
+            }
+            description={
+              normalizedQuery
+                ? 'Try a different last 4 digits or account number.'
+                : statusFilter === 'closed'
+                  ? 'Closed debit cards will appear here for reference.'
+                  : 'Return to Cards to issue a new virtual debit card.'
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {visibleDebit.map((card) => {
+              const currency =
+                card.spendingLimits?.currency ||
+                (card.fundingAccountNumber
+                  ? accountCurrencyByNumber.get(card.fundingAccountNumber)
+                  : undefined) ||
+                'USD';
+              const isUpdatingThis =
+                statusMutation.isPending &&
+                statusMutation.variables?.cardReference === card.cardReference;
+
+              return (
+                <DebitCardPanel
+                  key={card.cardReference}
+                  card={card}
+                  currency={currency}
+                  isUpdatingStatus={isUpdatingThis}
+                  onActivate={() =>
+                    card.cardReference &&
+                    statusMutation.mutate({
+                      kind: 'debit',
+                      cardReference: card.cardReference,
+                      status: 'ACTIVE',
+                    })
+                  }
+                  onToggleFreeze={(freeze) =>
+                    card.cardReference &&
+                    statusMutation.mutate({
+                      kind: 'debit',
+                      cardReference: card.cardReference,
+                      status: freeze ? 'FROZEN' : 'ACTIVE',
+                    })
+                  }
+                  onPay={() =>
+                    card.cardReference &&
+                    setPaymentTarget({
+                      cardReference: card.cardReference,
+                      lastFourDigits: card.lastFourDigits,
+                      currency,
+                    })
+                  }
+                  onEditLimits={() =>
+                    card.cardReference &&
+                    setLimitsTarget({
+                      kind: 'debit',
+                      cardReference: card.cardReference,
+                      lastFourDigits: card.lastFourDigits,
+                      currency,
+                      perTransactionLimit: card.spendingLimits?.perTransactionLimit,
+                      dailyLimit: card.spendingLimits?.dailyLimit,
+                      spentToday: card.spendingLimits?.spentToday,
+                    })
+                  }
+                  onBlock={() =>
+                    card.cardReference &&
+                    setBlockTarget({
+                      kind: 'debit',
+                      cardReference: card.cardReference,
+                      lastFourDigits: card.lastFourDigits,
+                    })
+                  }
+                  onClose={() => setCloseDebitTarget(card)}
+                />
+              );
+            })}
+          </div>
+        )
+      ) : visibleCredit.length === 0 ? (
+        <EmptyState
+          icon={<CreditCard className="h-5 w-5" />}
+          title={
+            normalizedQuery
+              ? 'No credit cards match your search'
+              : statusFilter === 'closed'
+                ? 'No closed credit cards'
+                : 'No open credit cards'
+          }
+          description={
+            normalizedQuery
+              ? 'Try a different last 4 digits or credit account number.'
+              : statusFilter === 'closed'
+                ? 'Closed credit cards remain accessible here so you can inspect historical statements.'
+                : 'Return to Cards to issue a new virtual credit card.'
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {visibleCredit.map((card) => {
+            const currency = card.currency || 'USD';
+            const isUpdatingThis =
+              statusMutation.isPending &&
+              statusMutation.variables?.cardReference === card.cardReference;
+
+            return (
+              <CreditCardPanel
+                key={card.cardReference}
+                card={card}
+                isUpdatingStatus={isUpdatingThis}
+                onActivate={() =>
+                  card.cardReference &&
+                  statusMutation.mutate({
+                    kind: 'credit',
+                    cardReference: card.cardReference,
+                    status: 'ACTIVE',
+                  })
+                }
+                onToggleFreeze={(freeze) =>
+                  card.cardReference &&
+                  statusMutation.mutate({
+                    kind: 'credit',
+                    cardReference: card.cardReference,
+                    status: freeze ? 'FROZEN' : 'ACTIVE',
+                  })
+                }
+                onPay={() =>
+                  card.cardReference &&
+                  setPaymentTarget({
+                    cardReference: card.cardReference,
+                    lastFourDigits: card.lastFourDigits,
+                    currency,
+                  })
+                }
+                onRepay={() => setRepayCard(card)}
+                onPayout={() => setPayoutCard(card)}
+                onStatements={() => setStatementsCard(card)}
+                onEditLimits={() =>
+                  card.cardReference &&
+                  setLimitsTarget({
+                    kind: 'credit',
+                    cardReference: card.cardReference,
+                    lastFourDigits: card.lastFourDigits,
+                    currency,
+                    perTransactionLimit: card.spendingLimits?.perTransactionLimit,
+                    dailyLimit: card.spendingLimits?.dailyLimit,
+                    spentToday: card.spendingLimits?.spentToday,
+                  })
+                }
+                onBlock={() =>
+                  card.cardReference &&
+                  setBlockTarget({
+                    kind: 'credit',
+                    cardReference: card.cardReference,
+                    lastFourDigits: card.lastFourDigits,
+                  })
+                }
+                onClose={() => setCloseCreditCard(card)}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {/* Destructive Block Card Modal */}
+      <ConfirmModal
+        open={Boolean(blockTarget)}
+        onOpenChange={(open) => {
+          if (!open) setBlockTarget(null);
+        }}
+        title={`Block card ending in ${blockTarget?.lastFourDigits ?? ''}?`}
+        description="Blocking a card is permanent and cannot be undone (use Freeze instead if you want a temporary pause). All future purchases on this card will be declined."
+        confirmLabel="Block card permanently"
+        intent="destructive"
+        isPending={statusMutation.isPending}
+        onConfirm={() => {
+          if (blockTarget) {
+            statusMutation.mutate({
+              kind: blockTarget.kind,
+              cardReference: blockTarget.cardReference,
+              status: 'BLOCKED',
+            });
+          }
+        }}
+      />
+
+      {/* Destructive Close Debit Card Modal */}
+      <ConfirmModal
+        open={Boolean(closeDebitTarget)}
+        onOpenChange={(open) => {
+          if (!open) setCloseDebitTarget(null);
+        }}
+        title={`Close debit card ending in ${closeDebitTarget?.lastFourDigits ?? ''}?`}
+        description="Closing this debit card is permanent and cannot be undone. Your funding Current account will remain open."
+        confirmLabel="Close debit card"
+        intent="destructive"
+        isPending={statusMutation.isPending}
+        onConfirm={() => {
+          if (closeDebitTarget?.cardReference) {
+            statusMutation.mutate({
+              kind: 'debit',
+              cardReference: closeDebitTarget.cardReference,
+              status: 'CLOSED',
+            });
+          }
+        }}
+      />
+
+      {/* Spending Limits Modal */}
+      <SpendingLimitsModal
+        kind={limitsTarget?.kind ?? 'debit'}
+        cardReference={limitsTarget?.cardReference ?? null}
+        lastFourDigits={limitsTarget?.lastFourDigits}
+        currency={limitsTarget?.currency}
+        currentPerTransaction={limitsTarget?.perTransactionLimit}
+        currentDaily={limitsTarget?.dailyLimit}
+        spentToday={limitsTarget?.spentToday}
+        open={Boolean(limitsTarget)}
+        onOpenChange={(open) => {
+          if (!open) setLimitsTarget(null);
+        }}
+      />
+
+      {/* Card Payment Modal */}
+      <CardPaymentModal
+        cardReference={paymentTarget?.cardReference ?? null}
+        lastFourDigits={paymentTarget?.lastFourDigits}
+        defaultCurrency={paymentTarget?.currency}
+        open={Boolean(paymentTarget)}
+        onOpenChange={(open) => {
+          if (!open) setPaymentTarget(null);
+        }}
+      />
+
+      {/* Credit Card Modals */}
+      <CreditCardRepayModal
+        card={repayCard}
+        accounts={accounts}
+        open={Boolean(repayCard)}
+        onOpenChange={(open) => {
+          if (!open) setRepayCard(null);
+        }}
+      />
+
+      <CreditCardPayoutModal
+        card={payoutCard}
+        accounts={accounts}
+        open={Boolean(payoutCard)}
+        onOpenChange={(open) => {
+          if (!open) setPayoutCard(null);
+        }}
+      />
+
+      <CloseCreditCardModal
+        card={closeCreditCard}
+        accounts={accounts}
+        open={Boolean(closeCreditCard)}
+        onOpenChange={(open) => {
+          if (!open) setCloseCreditCard(null);
+        }}
+      />
+
+      <CreditStatementsSheet
+        card={statementsCard}
+        open={Boolean(statementsCard)}
+        onOpenChange={(open) => {
+          if (!open) setStatementsCard(null);
+        }}
+      />
+    </div>
+  );
+}

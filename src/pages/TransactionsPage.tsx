@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
@@ -33,7 +34,16 @@ import { TransactionDetailDrawer } from '@/components/transactions/TransactionDe
 const PAGE_SIZE = 20;
 
 export function TransactionsPage() {
-  const [accountNumber, setAccountNumber] = useState('ALL');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialAccount = searchParams.get('accountNumber')?.trim() || 'ALL';
+
+  const [accountNumber, setAccountNumber] = useState(initialAccount);
+
+  useEffect(() => {
+    const paramAccount = searchParams.get('accountNumber')?.trim() || 'ALL';
+    setAccountNumber(paramAccount);
+    setPage(0);
+  }, [searchParams]);
   const [type, setType] = useState('ALL');
   const [direction, setDirection] = useState('ALL');
   const [requestedCurrency, setRequestedCurrency] = useState('ALL');
@@ -95,6 +105,7 @@ export function TransactionsPage() {
 
   const resetFilters = () => {
     setAccountNumber('ALL');
+    setSearchParams({}, { replace: true });
     setType('ALL');
     setDirection('ALL');
     setRequestedCurrency('ALL');
@@ -144,6 +155,11 @@ export function TransactionsPage() {
                 value={accountNumber}
                 onValueChange={(v) => {
                   setAccountNumber(v);
+                  if (v === 'ALL') {
+                    setSearchParams({}, { replace: true });
+                  } else {
+                    setSearchParams({ accountNumber: v }, { replace: true });
+                  }
                   setPage(0);
                 }}
               >
@@ -152,6 +168,12 @@ export function TransactionsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All accounts</SelectItem>
+                  {accountNumber !== 'ALL' &&
+                    !accounts.some((a) => a.accountNumber === accountNumber) && (
+                      <SelectItem value={accountNumber}>
+                        Credit account · {accountNumber}
+                      </SelectItem>
+                    )}
                   {accounts.map((acc) => (
                     <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
                       {acc.name ? `${acc.name} · ` : ''}
