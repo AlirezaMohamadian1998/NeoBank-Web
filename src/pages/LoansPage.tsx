@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Landmark, Plus } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Landmark, Plus } from 'lucide-react';
 import { accountsApi } from '@/api/accounts';
 import { loansApi, type LoanSummaryResponse } from '@/api/loans';
 import { formatCurrency, formatDateOnly, formatPercent } from '@/lib/format';
@@ -20,9 +20,12 @@ import { EmptyState } from '@/components/EmptyState';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import { ApplyLoanModal } from '@/components/loans/LoanModals';
 
+const LOANS_PAGE_SIZE = 6;
+
 export function LoansPage() {
   const navigate = useNavigate();
   const [applyOpen, setApplyOpen] = useState(false);
+  const [page, setPage] = useState(0);
 
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
@@ -30,8 +33,8 @@ export function LoansPage() {
   });
 
   const loansQuery = useQuery({
-    queryKey: ['loans'],
-    queryFn: () => loansApi.list({ page: 0, size: 50 }),
+    queryKey: ['loans', page],
+    queryFn: () => loansApi.list({ page, size: LOANS_PAGE_SIZE }),
   });
 
   const accounts = accountsQuery.data ?? [];
@@ -39,6 +42,8 @@ export function LoansPage() {
     (a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT',
   );
   const loans = loansQuery.data?.content ?? [];
+  const pageInfo = loansQuery.data?.page;
+  const totalPages = pageInfo?.totalPages ?? 1;
 
   return (
     <div className="space-y-6">
@@ -145,6 +150,34 @@ export function LoansPage() {
               </Card>
             );
           })}
+        </div>
+      )}
+
+      {!loansQuery.isLoading && !loansQuery.isError && totalPages > 1 && (
+        <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#111827] px-4 py-3 text-xs text-[#94A3B8]">
+          <span className="tabular-nums">
+            Page {page + 1} of {totalPages}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page === 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page + 1 >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
       )}
 

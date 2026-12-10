@@ -66,6 +66,7 @@ import {
 type TypeFilter = 'ALL' | 'CURRENT' | 'SAVINGS';
 type CreditAccountFilter = 'ACTIVE' | 'BLOCKED' | 'CLOSED';
 
+const DEPOSIT_PAGE_SIZE = 6;
 const CREDIT_PAGE_SIZE = 4;
 
 export function AccountsPage() {
@@ -75,6 +76,7 @@ export function AccountsPage() {
 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
   const [showClosed, setShowClosed] = useState(false);
+  const [depositPage, setDepositPage] = useState(0);
   const [ratesSheetOpen, setRatesSheetOpen] = useState(false);
 
   const [creditFilter, setCreditFilter] = useState<CreditAccountFilter>('ACTIVE');
@@ -145,6 +147,16 @@ export function AccountsPage() {
     [accounts],
   );
 
+  const depositTotalPages = Math.max(
+    1,
+    Math.ceil(filteredAccounts.length / DEPOSIT_PAGE_SIZE),
+  );
+  const safeDepositPage = Math.min(depositPage, depositTotalPages - 1);
+  const pagedDepositAccounts = filteredAccounts.slice(
+    safeDepositPage * DEPOSIT_PAGE_SIZE,
+    (safeDepositPage + 1) * DEPOSIT_PAGE_SIZE,
+  );
+
   // Credit accounts buckets + pagination (4 per page)
   const creditBuckets = useMemo(
     () => ({
@@ -212,7 +224,10 @@ export function AccountsPage() {
                   <button
                     key={filter}
                     type="button"
-                    onClick={() => setTypeFilter(filter)}
+                    onClick={() => {
+                      setTypeFilter(filter);
+                      setDepositPage(0);
+                    }}
                     className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] ${
                       typeFilter === filter
                         ? 'bg-[#F8FAFC] text-[#090D16]'
@@ -243,7 +258,10 @@ export function AccountsPage() {
                 <input
                   type="checkbox"
                   checked={showClosed}
-                  onChange={(e) => setShowClosed(e.target.checked)}
+                  onChange={(e) => {
+                    setShowClosed(e.target.checked);
+                    setDepositPage(0);
+                  }}
                   className="rounded border-white/[0.08]"
                 />
                 Show closed accounts ({closedCount})
@@ -292,7 +310,7 @@ export function AccountsPage() {
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {filteredAccounts.map((account) => {
+              {pagedDepositAccounts.map((account) => {
                 const isActive = account.status === 'ACTIVE';
                 const isFrozen = account.status === 'FROZEN';
                 const isClosed = account.status === 'CLOSED';
@@ -500,6 +518,34 @@ export function AccountsPage() {
                   </Card>
                 );
               })}
+            </div>
+          )}
+
+          {!accountsQuery.isLoading && !accountsQuery.isError && depositTotalPages > 1 && (
+            <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#111827] px-4 py-3 text-xs text-[#94A3B8]">
+              <span className="tabular-nums">
+                Page {safeDepositPage + 1} of {depositTotalPages}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={safeDepositPage === 0}
+                  onClick={() => setDepositPage((p) => Math.max(0, p - 1))}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={safeDepositPage + 1 >= depositTotalPages}
+                  onClick={() => setDepositPage((p) => p + 1)}
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </div>
             </div>
           )}
         </TabsContent>

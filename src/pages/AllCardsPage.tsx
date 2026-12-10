@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, CreditCard, Search } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, CreditCard, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { accountsApi } from '@/api/accounts';
 import {
@@ -11,6 +11,7 @@ import {
   type DebitCardRetrieveResponse,
 } from '@/api/cards';
 import { isApiError } from '@/api/client';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
@@ -34,6 +35,8 @@ import { cn } from '@/lib/utils';
 type CardTab = 'debit' | 'credit';
 type CardStatusFilter = 'active' | 'inactive_frozen' | 'blocked' | 'closed';
 
+const CARDS_PAGE_SIZE = 6;
+
 function parseStatusParam(raw: string | null): CardStatusFilter {
   if (raw === 'inactive_frozen') return 'inactive_frozen';
   if (raw === 'blocked') return 'blocked';
@@ -53,6 +56,7 @@ export function AllCardsPage() {
   );
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [cardPage, setCardPage] = useState(0);
 
   // Action modals
   const [limitsTarget, setLimitsTarget] = useState<{
@@ -193,8 +197,21 @@ export function AllCardsPage() {
   }, [creditBuckets, statusFilter, normalizedQuery]);
 
   const setFilterParams = (nextTab: CardTab, nextStatus: CardStatusFilter) => {
+    setCardPage(0);
     setSearchParams({ tab: nextTab, status: nextStatus }, { replace: true });
   };
+
+  const activeVisibleCount = tab === 'debit' ? visibleDebit.length : visibleCredit.length;
+  const totalPages = Math.max(1, Math.ceil(activeVisibleCount / CARDS_PAGE_SIZE));
+  const safeCardPage = Math.min(cardPage, totalPages - 1);
+  const pagedDebit = visibleDebit.slice(
+    safeCardPage * CARDS_PAGE_SIZE,
+    (safeCardPage + 1) * CARDS_PAGE_SIZE,
+  );
+  const pagedCredit = visibleCredit.slice(
+    safeCardPage * CARDS_PAGE_SIZE,
+    (safeCardPage + 1) * CARDS_PAGE_SIZE,
+  );
 
   const activeBuckets = tab === 'debit' ? debitBuckets : creditBuckets;
 
@@ -297,7 +314,10 @@ export function AllCardsPage() {
             type="search"
             placeholder="Search last 4 digits or account..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCardPage(0);
+            }}
             className="pl-9"
           />
         </div>
@@ -329,7 +349,7 @@ export function AllCardsPage() {
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <AnimatePresence mode="popLayout">
-              {visibleDebit.map((card) => {
+              {pagedDebit.map((card) => {
                 const currency =
                   card.spendingLimits?.currency ||
                   (card.fundingAccountNumber
@@ -420,7 +440,7 @@ export function AllCardsPage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <AnimatePresence mode="popLayout">
-            {visibleCredit.map((card) => {
+            {pagedCredit.map((card) => {
               const currency = card.currency || 'USD';
               const isUpdatingThis =
                 statusMutation.isPending &&
@@ -489,6 +509,34 @@ export function AllCardsPage() {
               );
             })}
           </AnimatePresence>
+        </div>
+      )}
+
+      {!isLoading && !queryError && totalPages > 1 && (
+        <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#111827] px-4 py-3 text-xs text-[#94A3B8]">
+          <span className="tabular-nums">
+            Page {safeCardPage + 1} of {totalPages}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={safeCardPage === 0}
+              onClick={() => setCardPage((p) => Math.max(0, p - 1))}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={safeCardPage + 1 >= totalPages}
+              onClick={() => setCardPage((p) => p + 1)}
+            >
+              Next
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
       )}
 
