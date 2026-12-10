@@ -157,9 +157,11 @@ export function DashboardPage() {
 
       {/* Per-currency Available Balance Totals */}
       {accountsQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-32 w-full rounded-xl" />
-          <Skeleton className="h-32 w-full rounded-xl" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-24 w-full rounded-xl" />
         </div>
       ) : accountsQuery.isError ? (
         <RetryCountdownAlert error={accountsQuery.error} />
@@ -177,31 +179,38 @@ export function DashboardPage() {
         />
       ) : (
         <section aria-label="Available balances by currency">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            className={
+              currencySummaries.length === 1
+                ? 'grid grid-cols-1 gap-3 sm:max-w-sm'
+                : currencySummaries.length === 2
+                  ? 'grid grid-cols-1 gap-3 sm:grid-cols-2'
+                  : currencySummaries.length === 3
+                    ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'
+                    : 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'
+            }
+          >
             {currencySummaries.map((summary) => (
               <Card key={summary.currency}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
+                <CardContent className="p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium uppercase tracking-wider text-[#94A3B8]">
-                      Available balance · {summary.currency}
+                      Available · {summary.currency}
                     </span>
-                    <span className="text-xs text-[#94A3B8]">
+                    <span className="text-xs text-[#94A3B8] shrink-0 tabular-nums">
                       {summary.accountCount}{' '}
                       {summary.accountCount === 1 ? 'account' : 'accounts'}
                     </span>
                   </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-4xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                  <p className="text-2xl xl:text-3xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums whitespace-nowrap">
                     {formatCurrency(summary.availableTotal, summary.currency)}
                   </p>
                   {summary.hasHolds && (
-                    <p className="mt-1.5 text-xs text-[#94A3B8] tabular-nums">
-                      Ledger balance:{' '}
+                    <p className="text-xs text-[#94A3B8] tabular-nums truncate">
+                      Ledger:{' '}
                       <span className="font-medium text-[#F8FAFC]">
                         {formatCurrency(summary.ledgerTotal, summary.currency)}
-                      </span>{' '}
-                      (includes active holds)
+                      </span>
                     </p>
                   )}
                 </CardContent>
