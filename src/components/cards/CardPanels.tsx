@@ -19,6 +19,34 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { VirtualCardVisual } from '@/components/cards/VirtualCardVisual';
 
+export function sortActiveDebitCards(
+  cards: DebitCardRetrieveResponse[],
+): DebitCardRetrieveResponse[] {
+  return cards
+    .filter((c) => c.status === 'ACTIVE')
+    .sort(
+      (a, b) =>
+        (b.spendingLimits?.spentToday ?? 0) -
+        (a.spendingLimits?.spentToday ?? 0),
+    );
+}
+
+export function sortActiveCreditCards(
+  cards: CreditCardRetrieveResponse[],
+): CreditCardRetrieveResponse[] {
+  return cards
+    .filter((c) => c.status === 'ACTIVE')
+    .sort((a, b) => {
+      const owedDiff =
+        Math.max(0, b.balance ?? 0) - Math.max(0, a.balance ?? 0);
+      if (owedDiff !== 0) return owedDiff;
+      return (
+        (b.spendingLimits?.spentToday ?? 0) -
+        (a.spendingLimits?.spentToday ?? 0)
+      );
+    });
+}
+
 const OPEN_STATUS_RANK: Record<string, number> = {
   ACTIVE: 0,
   FROZEN: 1,

@@ -18,8 +18,8 @@ import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import {
   CreditCardPanel,
   DebitCardPanel,
-  sortOpenCreditCards,
-  sortOpenDebitCards,
+  sortActiveCreditCards,
+  sortActiveDebitCards,
 } from '@/components/cards/CardPanels';
 import { SpendingLimitsModal } from '@/components/cards/SpendingLimitsModal';
 import { CardPaymentModal } from '@/components/cards/CardPaymentModal';
@@ -32,7 +32,14 @@ import {
 import { cn } from '@/lib/utils';
 
 type CardTab = 'debit' | 'credit';
-type CardStatusFilter = 'open' | 'closed';
+type CardStatusFilter = 'active' | 'inactive_frozen' | 'blocked' | 'closed';
+
+function parseStatusParam(raw: string | null): CardStatusFilter {
+  if (raw === 'inactive_frozen') return 'inactive_frozen';
+  if (raw === 'blocked') return 'blocked';
+  if (raw === 'closed') return 'closed';
+  return 'active';
+}
 
 export function AllCardsPage() {
   const queryClient = useQueryClient();
@@ -40,8 +47,9 @@ export function AllCardsPage() {
 
   const tab: CardTab =
     searchParams.get('tab') === 'credit' ? 'credit' : 'debit';
-  const statusFilter: CardStatusFilter =
-    searchParams.get('status') === 'closed' ? 'closed' : 'open';
+  const statusFilter: CardStatusFilter = parseStatusParam(
+    searchParams.get('status'),
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -143,51 +151,73 @@ export function AllCardsPage() {
   const allDebit = debitCardsQuery.data?.content ?? [];
   const allCredit = creditCardsQuery.data?.content ?? [];
 
-  const openDebit = useMemo(() => sortOpenDebitCards(allDebit), [allDebit]);
-  const closedDebit = useMemo(
-    () => allDebit.filter((c) => c.status === 'CLOSED'),
+  const debitBuckets = useMemo(
+    () => ({
+      active: sortActiveDebitCards(allDebit),
+      inactive_frozen: allDebit.filter(
+        (c) => c.status === 'FROZEN' || c.status === 'INACTIVE',
+      ),
+      blocked: allDebit.filter((c) => c.status === 'BLOCKED'),
+      closed: allDebit.filter((c) => c.status === 'CLOSED'),
+    }),
     [allDebit],
   );
 
-  const openCredit = useMemo(() => sortOpenCreditCards(allCredit), [allCredit]);
-  const closedCredit = useMemo(
-    () => allCredit.filter((c) => c.status === 'CLOSED'),
+  const creditBuckets = useMemo(
+    () => ({
+      active: sortActiveCreditCards(allCredit),
+      inactive_frozen: allCredit.filter(
+        (c) => c.status === 'FROZEN' || c.status === 'INACTIVE',
+      ),
+      blocked: allCredit.filter((c) => c.status === 'BLOCKED'),
+      closed: allCredit.filter((c) => c.status === 'CLOSED'),
+    }),
     [allCredit],
   );
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const visibleDebit = useMemo(() => {
-    const base = statusFilter === 'closed' ? closedDebit : openDebit;
+    const base = debitBuckets[statusFilter];
     if (!normalizedQuery) return base;
     return base.filter(
       (c) =>
         (c.lastFourDigits ?? '').toLowerCase().includes(normalizedQuery) ||
         (c.fundingAccountNumber ?? '').toLowerCase().includes(normalizedQuery),
     );
-  }, [statusFilter, openDebit, closedDebit, normalizedQuery]);
+  }, [debitBuckets, statusFilter, normalizedQuery]);
 
   const visibleCredit = useMemo(() => {
-    const base = statusFilter === 'closed' ? closedCredit : openCredit;
+    const base = creditBuckets[statusFilter];
     if (!normalizedQuery) return base;
     return base.filter(
       (c) =>
         (c.lastFourDigits ?? '').toLowerCase().includes(normalizedQuery) ||
         (c.creditAccountNumber ?? '').toLowerCase().includes(normalizedQuery),
     );
-  }, [statusFilter, openCredit, closedCredit, normalizedQuery]);
+  }, [creditBuckets, statusFilter, normalizedQuery]);
 
   const setFilterParams = (nextTab: CardTab, nextStatus: CardStatusFilter) => {
     setSearchParams({ tab: nextTab, status: nextStatus }, { replace: true });
   };
 
-  const openCountForTab = tab === 'debit' ? openDebit.length : openCredit.length;
-  const closedCountForTab = tab === 'debit' ? closedDebit.length : closedCredit.length;
+  const activeBuckets = tab === 'debit' ? debitBuckets : creditBuckets;
 
   const isLoading =
     tab === 'debit' ? debitCardsQuery.isLoading : creditCardsQuery.isLoading;
   const queryError =
     tab === 'debit' ? debitCardsQuery.error : creditCardsQuery.error;
+
+  const statusPills: { id: CardStatusFilter; label: string; count: number }[] = [
+    { id: 'active', label: 'Active', count: activeBuckets.active.length },
+    {
+      id: 'inactive_frozen',
+      label: 'Frozen / Inactive',
+      count: activeBuckets.inactive_frozen.length,
+    },
+    { id: 'blocked', label: 'Blocked', count: activeBuckets.blocked.length },
+    { id: 'closed', label: 'Closed', count: activeBuckets.closed.length },
+  ];
 
   return (
     <div className="space-y-6">
@@ -205,14 +235,14 @@ export function AllCardsPage() {
             All cards
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Browse, search, and manage every open, blocked, and closed debit or credit
-            card.
+            Browse, search, and manage every active, frozen, inactive, blocked, and
+            closed card.
           </p>
         </div>
       </div>
 
-      {/* Filters bar: Debit/Credit + Open/Closed + Search */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* Filters bar: Debit/Credit + 4 Status Pills + Search */}
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           {/* Debit / Credit switcher */}
           <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
@@ -242,37 +272,28 @@ export function AllCardsPage() {
             </button>
           </div>
 
-          {/* Open / Closed switcher */}
-          <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
-            <button
-              type="button"
-              onClick={() => setFilterParams(tab, 'open')}
-              className={cn(
-                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
-                statusFilter === 'open'
-                  ? 'bg-[#161F31] text-[#F8FAFC]'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC]',
-              )}
-            >
-              Open ({openCountForTab})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterParams(tab, 'closed')}
-              className={cn(
-                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
-                statusFilter === 'closed'
-                  ? 'bg-[#161F31] text-[#F8FAFC]'
-                  : 'text-[#94A3B8] hover:text-[#F8FAFC]',
-              )}
-            >
-              Closed ({closedCountForTab})
-            </button>
+          {/* 4 Status pills */}
+          <div className="inline-flex flex-wrap rounded-lg border border-white/[0.08] bg-[#111827] p-1">
+            {statusPills.map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setFilterParams(tab, pill.id)}
+                className={cn(
+                  'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
+                  statusFilter === pill.id
+                    ? 'bg-[#161F31] text-[#F8FAFC]'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+                )}
+              >
+                {pill.label} ({pill.count})
+              </button>
+            ))}
           </div>
         </div>
 
         {/* Search by last 4 digits or account number */}
-        <div className="relative w-full lg:w-72">
+        <div className="relative w-full xl:w-72">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
             aria-hidden="true"
@@ -302,16 +323,12 @@ export function AllCardsPage() {
             title={
               normalizedQuery
                 ? 'No debit cards match your search'
-                : statusFilter === 'closed'
-                  ? 'No closed debit cards'
-                  : 'No open debit cards'
+                : `No ${statusPills.find((p) => p.id === statusFilter)?.label.toLowerCase()} debit cards`
             }
             description={
               normalizedQuery
                 ? 'Try a different last 4 digits or account number.'
-                : statusFilter === 'closed'
-                  ? 'Closed debit cards will appear here for reference.'
-                  : 'Return to Cards to issue a new virtual debit card.'
+                : 'Switch status filters or return to Cards to issue a new virtual debit card.'
             }
           />
         ) : (
@@ -389,16 +406,12 @@ export function AllCardsPage() {
           title={
             normalizedQuery
               ? 'No credit cards match your search'
-              : statusFilter === 'closed'
-                ? 'No closed credit cards'
-                : 'No open credit cards'
+              : `No ${statusPills.find((p) => p.id === statusFilter)?.label.toLowerCase()} credit cards`
           }
           description={
             normalizedQuery
               ? 'Try a different last 4 digits or credit account number.'
-              : statusFilter === 'closed'
-                ? 'Closed credit cards remain accessible here so you can inspect historical statements.'
-                : 'Return to Cards to issue a new virtual credit card.'
+              : 'Switch status filters or return to Cards to issue a new virtual credit card.'
           }
         />
       ) : (

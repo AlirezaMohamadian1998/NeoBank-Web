@@ -6,6 +6,8 @@ import {
   ArrowLeftRight,
   ArrowRight,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
   List,
   Percent,
@@ -35,6 +37,13 @@ import {
 } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import {
   Table,
   TableBody,
   TableCell,
@@ -55,11 +64,18 @@ import {
 } from '@/components/accounts/MoneyMovementModal';
 
 type TypeFilter = 'ALL' | 'CURRENT' | 'SAVINGS';
+type CreditAccountFilter = 'ACTIVE' | 'BLOCKED' | 'CLOSED';
+
+const CREDIT_PAGE_SIZE = 4;
 
 export function AccountsPage() {
   const queryClient = useQueryClient();
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
   const [showClosed, setShowClosed] = useState(false);
+  const [ratesSheetOpen, setRatesSheetOpen] = useState(false);
+
+  const [creditFilter, setCreditFilter] = useState<CreditAccountFilter>('ACTIVE');
+  const [creditPage, setCreditPage] = useState(0);
 
   const [openModal, setOpenModal] = useState(false);
   const [closingAccount, setClosingAccount] = useState<AccountResponse | null>(null);
@@ -111,7 +127,7 @@ export function AccountsPage() {
   });
 
   const accounts = accountsQuery.data ?? [];
-  const creditAccounts = creditCardsQuery.data?.content ?? [];
+  const allCreditAccounts = creditCardsQuery.data?.content ?? [];
 
   const filteredAccounts = useMemo(() => {
     return accounts.filter((a) => {
@@ -126,6 +142,29 @@ export function AccountsPage() {
     [accounts],
   );
 
+  // Credit accounts buckets + pagination (4 per page)
+  const creditBuckets = useMemo(
+    () => ({
+      ACTIVE: allCreditAccounts.filter(
+        (c) => c.status !== 'CLOSED' && c.status !== 'BLOCKED',
+      ),
+      BLOCKED: allCreditAccounts.filter((c) => c.status === 'BLOCKED'),
+      CLOSED: allCreditAccounts.filter((c) => c.status === 'CLOSED'),
+    }),
+    [allCreditAccounts],
+  );
+
+  const activeCreditList = creditBuckets[creditFilter];
+  const creditTotalPages = Math.max(
+    1,
+    Math.ceil(activeCreditList.length / CREDIT_PAGE_SIZE),
+  );
+  const safeCreditPage = Math.min(creditPage, creditTotalPages - 1);
+  const pagedCreditAccounts = activeCreditList.slice(
+    safeCreditPage * CREDIT_PAGE_SIZE,
+    (safeCreditPage + 1) * CREDIT_PAGE_SIZE,
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -134,8 +173,7 @@ export function AccountsPage() {
             Accounts
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Manage your deposit accounts, credit accounts, and tiered savings interest
-            schedules.
+            Manage your Current, Savings, and Credit accounts in one place.
           </p>
         </div>
         <Button onClick={() => setOpenModal(true)}>
@@ -144,37 +182,48 @@ export function AccountsPage() {
         </Button>
       </div>
 
+      {/* Top-level tabs: simply Deposit accounts & Credit accounts */}
       <Tabs defaultValue="accounts">
         <TabsList>
           <TabsTrigger value="accounts">Deposit accounts</TabsTrigger>
           <TabsTrigger value="credit">
-            Credit accounts ({creditAccounts.length})
+            Credit accounts ({creditBuckets.ACTIVE.length})
           </TabsTrigger>
-          <TabsTrigger value="rates">Savings interest rates</TabsTrigger>
         </TabsList>
 
         {/* ─── DEPOSIT ACCOUNTS TAB ───────────────────────────────────────── */}
         <TabsContent value="accounts" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
-              {(['ALL', 'CURRENT', 'SAVINGS'] as const).map((filter) => (
-                <button
-                  key={filter}
-                  type="button"
-                  onClick={() => setTypeFilter(filter)}
-                  className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] ${
-                    typeFilter === filter
-                      ? 'bg-[#F8FAFC] text-[#090D16]'
-                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                  }`}
-                >
-                  {filter === 'ALL'
-                    ? 'All'
-                    : filter === 'CURRENT'
-                      ? 'Current'
-                      : 'Savings'}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
+                {(['ALL', 'CURRENT', 'SAVINGS'] as const).map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    onClick={() => setTypeFilter(filter)}
+                    className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] ${
+                      typeFilter === filter
+                        ? 'bg-[#F8FAFC] text-[#090D16]'
+                        : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {filter === 'ALL'
+                      ? 'All'
+                      : filter === 'CURRENT'
+                        ? 'Current'
+                        : 'Savings'}
+                  </button>
+                ))}
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setRatesSheetOpen(true)}
+              >
+                <Percent className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />
+                Interest rates
+              </Button>
             </div>
 
             {closedCount > 0 && (
@@ -189,6 +238,22 @@ export function AccountsPage() {
               </label>
             )}
           </div>
+
+          {typeFilter === 'SAVINGS' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#111827] px-4 py-3 text-xs">
+              <span className="text-[#94A3B8]">
+                Savings accounts accrue daily interest across published tiered rate
+                schedules for USD, EUR, GBP, and TRY.
+              </span>
+              <button
+                type="button"
+                onClick={() => setRatesSheetOpen(true)}
+                className="cursor-pointer font-medium text-[#10B981] hover:underline underline-offset-4 shrink-0"
+              >
+                View rate schedules →
+              </button>
+            </div>
+          )}
 
           {accountsQuery.isLoading ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -427,8 +492,43 @@ export function AccountsPage() {
           )}
         </TabsContent>
 
-        {/* ─── CREDIT ACCOUNTS TAB ────────────────────────────────────────── */}
+        {/* ─── CREDIT ACCOUNTS TAB (Filtered + Paginated 4/page) ──────────── */}
         <TabsContent value="credit" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex flex-wrap rounded-lg border border-white/[0.08] bg-[#111827] p-1">
+              {(
+                [
+                  ['ACTIVE', `Active (${creditBuckets.ACTIVE.length})`],
+                  ['BLOCKED', `Blocked card (${creditBuckets.BLOCKED.length})`],
+                  ['CLOSED', `Closed (${creditBuckets.CLOSED.length})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setCreditFilter(key);
+                    setCreditPage(0);
+                  }}
+                  className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] ${
+                    creditFilter === key
+                      ? 'bg-[#F8FAFC] text-[#090D16]'
+                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {activeCreditList.length > 0 && (
+              <span className="text-xs text-[#94A3B8] tabular-nums">
+                Showing {pagedCreditAccounts.length} of {activeCreditList.length}{' '}
+                {activeCreditList.length === 1 ? 'account' : 'accounts'}
+              </span>
+            )}
+          </div>
+
           {creditCardsQuery.isLoading ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Skeleton className="h-52 w-full rounded-xl" />
@@ -436,170 +536,227 @@ export function AccountsPage() {
             </div>
           ) : creditCardsQuery.isError ? (
             <RetryCountdownAlert error={creditCardsQuery.error} />
-          ) : creditAccounts.length === 0 ? (
+          ) : activeCreditList.length === 0 ? (
             <EmptyState
               icon={<CreditCard className="h-5 w-5" />}
-              title="No credit accounts yet"
-              description="Issue a virtual credit card from the Cards section to open a credit account."
+              title={
+                creditFilter === 'ACTIVE'
+                  ? 'No active credit accounts'
+                  : creditFilter === 'BLOCKED'
+                    ? 'No credit accounts with blocked cards'
+                    : 'No closed credit accounts'
+              }
+              description={
+                creditFilter === 'ACTIVE'
+                  ? 'Issue a virtual credit card from the Cards section to open a credit account.'
+                  : creditFilter === 'BLOCKED'
+                    ? 'Credit accounts whose linked card was blocked appear here so you can still repay, payout, or close them.'
+                    : 'Closed credit accounts appear here so you can inspect historical statements.'
+              }
               action={
-                <Button asChild variant="outline">
-                  <Link to="/cards">Go to Cards</Link>
-                </Button>
+                creditFilter === 'ACTIVE' ? (
+                  <Button asChild variant="outline">
+                    <Link to="/cards">Go to Cards</Link>
+                  </Button>
+                ) : undefined
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {creditAccounts.map((card: CreditCardRetrieveResponse) => {
-                const currency = card.currency || 'USD';
-                const rawBalance = card.balance ?? 0;
-                const amountOwed = Math.max(0, rawBalance);
-                const creditSurplus = rawBalance < 0 ? Math.abs(rawBalance) : 0;
-                const isClosed = card.status === 'CLOSED';
+            <>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {pagedCreditAccounts.map((card: CreditCardRetrieveResponse) => {
+                  const currency = card.currency || 'USD';
+                  const rawBalance = card.balance ?? 0;
+                  const amountOwed = Math.max(0, rawBalance);
+                  const creditSurplus = rawBalance < 0 ? Math.abs(rawBalance) : 0;
+                  const isClosed = card.status === 'CLOSED';
 
-                return (
-                  <Card
-                    key={card.cardReference}
-                    className={`flex flex-col ${isClosed ? 'opacity-80' : ''}`}
-                  >
-                    <CardHeader className="pb-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <CardTitle className="tabular-nums truncate">
-                            Credit account · {card.creditAccountNumber}
-                          </CardTitle>
-                          <CardDescription className="mt-1 text-xs tabular-nums">
-                            {currency} · Linked card •••• {card.lastFourDigits}
-                          </CardDescription>
+                  return (
+                    <Card
+                      key={card.cardReference}
+                      className={`flex flex-col ${isClosed ? 'opacity-80' : ''}`}
+                    >
+                      <CardHeader className="pb-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <CardTitle className="tabular-nums truncate">
+                              Credit account · {card.creditAccountNumber}
+                            </CardTitle>
+                            <CardDescription className="mt-1 text-xs tabular-nums">
+                              {currency} · Linked card •••• {card.lastFourDigits}
+                            </CardDescription>
+                          </div>
+                          <StatusBadge status={card.status} />
                         </div>
-                        <StatusBadge status={card.status} />
-                      </div>
-                    </CardHeader>
+                      </CardHeader>
 
-                    <CardContent className="space-y-3 flex-1">
-                      <div className="grid grid-cols-2 gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-3.5">
-                        <div>
-                          <p className="text-xs text-[#94A3B8]">Amount owed</p>
-                          <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
-                            {formatCurrency(amountOwed, currency)}
-                          </p>
-                          {creditSurplus > 0 && (
-                            <p className="mt-0.5 text-xs font-medium text-[#10B981] tabular-nums">
-                              Credit balance: +{formatCurrency(creditSurplus, currency)}
+                      <CardContent className="space-y-3 flex-1">
+                        <div className="grid grid-cols-2 gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-3.5">
+                          <div>
+                            <p className="text-xs text-[#94A3B8]">Amount owed</p>
+                            <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                              {formatCurrency(amountOwed, currency)}
                             </p>
-                          )}
+                            {creditSurplus > 0 && (
+                              <p className="mt-0.5 text-xs font-medium text-[#10B981] tabular-nums">
+                                Credit balance: +{formatCurrency(creditSurplus, currency)}
+                              </p>
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-xs text-[#94A3B8]">Available credit</p>
+                            <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                              {formatCurrency(card.availableCredit, currency)}
+                            </p>
+                            <p className="mt-0.5 text-xs text-[#94A3B8] tabular-nums">
+                              Limit {formatCurrency(card.creditLimit, currency)}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-xs text-[#94A3B8]">Available credit</p>
-                          <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
-                            {formatCurrency(card.availableCredit, currency)}
-                          </p>
-                          <p className="mt-0.5 text-xs text-[#94A3B8] tabular-nums">
-                            Limit {formatCurrency(card.creditLimit, currency)}
-                          </p>
-                        </div>
-                      </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8] tabular-nums">
-                        <span>
-                          APR:{' '}
-                          <strong className="font-medium text-[#F8FAFC]">
-                            {formatPercent((card.annualInterestRate ?? 0) * 100)}
-                          </strong>
-                        </span>
-                        {!isClosed && card.nextStatementDate && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8] tabular-nums">
                           <span>
-                            Next statement:{' '}
+                            APR:{' '}
                             <strong className="font-medium text-[#F8FAFC]">
-                              {formatDateOnly(card.nextStatementDate)}
+                              {formatPercent((card.annualInterestRate ?? 0) * 100)}
                             </strong>
                           </span>
-                        )}
-                      </div>
-                    </CardContent>
+                          {!isClosed && card.nextStatementDate && (
+                            <span>
+                              Next statement:{' '}
+                              <strong className="font-medium text-[#F8FAFC]">
+                                {formatDateOnly(card.nextStatementDate)}
+                              </strong>
+                            </span>
+                          )}
+                        </div>
+                      </CardContent>
 
-                    <CardFooter className="border-t border-white/[0.08] pt-4">
-                      <Button asChild variant="outline" size="sm" className="w-full">
-                        <Link
-                          to={`/credit-accounts/${encodeURIComponent(card.cardReference!)}`}
-                          state={{ from: '/accounts' }}
-                        >
-                          View credit account, transactions &amp; statements
-                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Link>
-                      </Button>
-                    </CardFooter>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </TabsContent>
+                      <CardFooter className="border-t border-white/[0.08] pt-4">
+                        <Button asChild variant="outline" size="sm" className="w-full">
+                          <Link
+                            to={`/credit-accounts/${encodeURIComponent(card.cardReference!)}`}
+                            state={{ from: '/accounts' }}
+                          >
+                            View credit account, transactions &amp; statements
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
+                        </Button>
+                      </CardFooter>
+                    </Card>
+                  );
+                })}
+              </div>
 
-        {/* ─── SAVINGS INTEREST RATES TAB ─────────────────────────────────── */}
-        <TabsContent value="rates" className="space-y-4">
-          {ratesQuery.isLoading ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Skeleton className="h-56 w-full rounded-xl" />
-              <Skeleton className="h-56 w-full rounded-xl" />
-            </div>
-          ) : ratesQuery.isError ? (
-            <RetryCountdownAlert error={ratesQuery.error} />
-          ) : (ratesQuery.data?.length ?? 0) === 0 ? (
-            <EmptyState
-              icon={<Percent className="h-5 w-5" />}
-              title="No interest rate schedules available"
-              description="Savings interest rates will appear here once published."
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {ratesQuery.data?.map((schedule: SavingsInterestRateResponse) => (
-                <Card key={schedule.currency}>
-                  <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <CardTitle>{schedule.currency} Savings</CardTitle>
-                      <span className="text-xs text-[#94A3B8]">
-                        Effective {formatDateOnly(schedule.effectiveDate)}
-                      </span>
-                    </div>
-                    <CardDescription className="tabular-nums">
-                      Minimum daily balance to earn interest:{' '}
-                      <span className="font-medium text-[#F8FAFC]">
-                        {formatCurrency(schedule.minimumBalance, schedule.currency)}
-                      </span>
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Balance tier</TableHead>
-                          <TableHead className="text-right">Annual rate</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {schedule.tiers?.map((tier, idx) => {
-                          const nextTier = schedule.tiers?.[idx + 1];
-                          const bandLabel = nextTier
-                            ? `${formatCurrency(tier.lowerLimit, schedule.currency)} – ${formatCurrency(nextTier.lowerLimit, schedule.currency)}`
-                            : `${formatCurrency(tier.lowerLimit, schedule.currency)}+`;
-                          return (
-                            <TableRow key={idx}>
-                              <TableCell className="tabular-nums">{bandLabel}</TableCell>
-                              <TableCell className="text-right font-semibold tabular-nums text-[#10B981]">
-                                {formatPercent((tier.annualRate ?? 0) * 100)}
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+              {creditTotalPages > 1 && (
+                <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#111827] px-4 py-3 text-xs text-[#94A3B8]">
+                  <span className="tabular-nums">
+                    Page {safeCreditPage + 1} of {creditTotalPages}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={safeCreditPage === 0}
+                      onClick={() => setCreditPage((p) => Math.max(0, p - 1))}
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={safeCreditPage + 1 >= creditTotalPages}
+                      onClick={() => setCreditPage((p) => p + 1)}
+                    >
+                      Next
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </TabsContent>
       </Tabs>
+
+      {/* Savings Interest Rates Slide-Over Sheet */}
+      <Sheet open={ratesSheetOpen} onOpenChange={setRatesSheetOpen}>
+        <SheetContent className="max-w-xl overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>Savings interest rates</SheetTitle>
+            <SheetDescription>
+              Published annual tiered interest rate schedules by currency.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="p-6 space-y-4">
+            {ratesQuery.isLoading ? (
+              <div className="space-y-3">
+                <Skeleton className="h-44 w-full rounded-xl" />
+                <Skeleton className="h-44 w-full rounded-xl" />
+              </div>
+            ) : ratesQuery.isError ? (
+              <RetryCountdownAlert error={ratesQuery.error} />
+            ) : (ratesQuery.data?.length ?? 0) === 0 ? (
+              <EmptyState
+                icon={<Percent className="h-5 w-5" />}
+                title="No interest rate schedules available"
+                description="Savings interest rates will appear here once published."
+              />
+            ) : (
+              <div className="space-y-4">
+                {ratesQuery.data?.map((schedule: SavingsInterestRateResponse) => (
+                  <Card key={schedule.currency}>
+                    <CardHeader className="pb-3">
+                      <div className="flex items-center justify-between">
+                        <CardTitle>{schedule.currency} Savings</CardTitle>
+                        <span className="text-xs text-[#94A3B8]">
+                          Effective {formatDateOnly(schedule.effectiveDate)}
+                        </span>
+                      </div>
+                      <CardDescription className="tabular-nums text-xs">
+                        Minimum daily balance to earn interest:{' '}
+                        <span className="font-medium text-[#F8FAFC]">
+                          {formatCurrency(schedule.minimumBalance, schedule.currency)}
+                        </span>
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Balance tier</TableHead>
+                            <TableHead className="text-right">Annual rate</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {schedule.tiers?.map((tier, idx) => {
+                            const nextTier = schedule.tiers?.[idx + 1];
+                            const bandLabel = nextTier
+                              ? `${formatCurrency(tier.lowerLimit, schedule.currency)} – ${formatCurrency(nextTier.lowerLimit, schedule.currency)}`
+                              : `${formatCurrency(tier.lowerLimit, schedule.currency)}+`;
+                            return (
+                              <TableRow key={idx}>
+                                <TableCell className="tabular-nums">
+                                  {bandLabel}
+                                </TableCell>
+                                <TableCell className="text-right font-semibold tabular-nums text-[#10B981]">
+                                  {formatPercent((tier.annualRate ?? 0) * 100)}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <OpenAccountModal open={openModal} onOpenChange={setOpenModal} />
 
