@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   Shield,
+  Store,
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
@@ -60,6 +61,25 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             <span>{label}</span>
           </NavLink>
         ))}
+
+        <div className="pt-2">
+          <Separator className="mb-2" />
+          <NavLink
+            to="/merchant"
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]',
+                isActive
+                  ? 'bg-[#F8FAFC] text-[#090D16]'
+                  : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]',
+              )
+            }
+          >
+            <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Merchant</span>
+          </NavLink>
+        </div>
       </nav>
 
       <div className="mt-auto p-3">

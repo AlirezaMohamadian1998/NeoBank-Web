@@ -6,30 +6,21 @@ import {
   ArrowRight,
   CreditCard,
   Plus,
-  RotateCcw,
   ShieldCheck,
-  ShoppingBag,
+  Store,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { accountsApi } from '@/api/accounts';
 import {
   cardsApi,
-  type CardAuthorizationListItem,
   type CreditCardRetrieveResponse,
   type DebitCardRetrieveResponse,
 } from '@/api/cards';
 import { isApiError } from '@/api/client';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
-import {
-  CURRENCIES,
-  formatCurrency,
-  formatShortDate,
-  formatTimestamp,
-  type CurrencyCode,
-} from '@/lib/format';
+import { CURRENCIES, type CurrencyCode } from '@/lib/format';
 import { CURRENCY_LABELS } from '@/lib/enums';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
@@ -48,7 +39,6 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyState } from '@/components/EmptyState';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
@@ -60,18 +50,9 @@ import {
 } from '@/components/cards/CardPanels';
 import { SpendingLimitsModal } from '@/components/cards/SpendingLimitsModal';
 import {
-  CardPaymentModal,
-  type ActiveCardOption,
-} from '@/components/cards/CardPaymentModal';
-import {
   CardIssuedModal,
   type NewlyIssuedCard,
 } from '@/components/cards/CardIssuedModal';
-import { CaptureAuthorizationModal } from '@/components/cards/CaptureAuthorizationModal';
-import {
-  RefundPurchaseModal,
-  ReleaseAuthorizationModal,
-} from '@/components/cards/MerchantActionModals';
 import {
   CloseCreditCardModal,
   CreditCardPayoutModal,
@@ -92,9 +73,6 @@ export function CardsPage() {
   const [issueCreditOpen, setIssueCreditOpen] = useState(false);
   const [creditCurrency, setCreditCurrency] = useState<CurrencyCode>('USD');
   const [activationCard, setActivationCard] = useState<NewlyIssuedCard | null>(null);
-
-  // Purchase simulator modal
-  const [simulatePurchaseOpen, setSimulatePurchaseOpen] = useState(false);
 
   // Card action modals
   const [limitsTarget, setLimitsTarget] = useState<{
@@ -123,20 +101,6 @@ export function CardsPage() {
   const [statementsCard, setStatementsCard] =
     useState<CreditCardRetrieveResponse | null>(null);
 
-  // Pending holds (cardholder DEBIT) filters
-  const [holdsStatus, setHoldsStatus] = useState<string>('ALL');
-  const [holdsAccount, setHoldsAccount] = useState<string>('ALL');
-
-  // Merchant authorizations (incoming CREDIT) filters & action targets
-  const [merchantStatus, setMerchantStatus] = useState<string>('ALL');
-  const [merchantAccountFilter, setMerchantAccountFilter] = useState<string>('ALL');
-  const [captureTarget, setCaptureTarget] =
-    useState<CardAuthorizationListItem | null>(null);
-  const [releaseTarget, setReleaseTarget] =
-    useState<CardAuthorizationListItem | null>(null);
-  const [refundTarget, setRefundTarget] =
-    useState<CardAuthorizationListItem | null>(null);
-
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
     queryFn: accountsApi.list,
@@ -152,43 +116,9 @@ export function CardsPage() {
     queryFn: () => cardsApi.listCreditCards({ page: 0, size: 100 }),
   });
 
-  const pendingHoldsQuery = useQuery({
-    queryKey: ['card-authorizations', 'DEBIT', holdsStatus, holdsAccount],
-    queryFn: () =>
-      cardsApi.listAuthorizations({
-        direction: 'DEBIT',
-        status: holdsStatus === 'ALL' ? undefined : holdsStatus,
-        accountNumber: holdsAccount === 'ALL' ? undefined : holdsAccount,
-        page: 0,
-        size: 50,
-      }),
-  });
-
-  const merchantAuthorizationsQuery = useQuery({
-    queryKey: [
-      'card-authorizations',
-      'CREDIT',
-      merchantStatus,
-      merchantAccountFilter,
-    ],
-    queryFn: () =>
-      cardsApi.listAuthorizations({
-        direction: 'CREDIT',
-        status: merchantStatus === 'ALL' ? undefined : merchantStatus,
-        accountNumber:
-          merchantAccountFilter === 'ALL' ? undefined : merchantAccountFilter,
-        page: 0,
-        size: 50,
-      }),
-  });
-
   const accounts = accountsQuery.data ?? [];
   const activeCurrentAccounts = useMemo(
     () => accounts.filter((a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT'),
-    [accounts],
-  );
-  const activeDepositAccounts = useMemo(
-    () => accounts.filter((a) => a.status === 'ACTIVE'),
     [accounts],
   );
 
@@ -371,51 +301,11 @@ export function CardsPage() {
     return list;
   }, [allDebitCards, allCreditCards, accountByNumber]);
 
-  // Active cards for the Simulate Purchase dropdown
-  const activeCardOptions = useMemo<ActiveCardOption[]>(() => {
-    const options: ActiveCardOption[] = [];
-    for (const c of activeDebitCards) {
-      if (!c.cardReference) continue;
-      const funding = c.fundingAccountNumber
-        ? accountByNumber.get(c.fundingAccountNumber)
-        : undefined;
-      const currency = c.spendingLimits?.currency || funding?.currency || 'USD';
-      options.push({
-        cardReference: c.cardReference,
-        kind: 'debit',
-        lastFourDigits: c.lastFourDigits ?? '••••',
-        currency,
-        availableLabel:
-          funding?.availableBalance !== undefined
-            ? `Available ${formatCurrency(funding.availableBalance, currency)}`
-            : currency,
-      });
-    }
-    for (const c of activeCreditCards) {
-      if (!c.cardReference) continue;
-      const currency = c.currency || 'USD';
-      options.push({
-        cardReference: c.cardReference,
-        kind: 'credit',
-        lastFourDigits: c.lastFourDigits ?? '••••',
-        currency,
-        availableLabel: `Available credit ${formatCurrency(c.availableCredit, currency)}`,
-      });
-    }
-    return options;
-  }, [activeDebitCards, activeCreditCards, accountByNumber]);
-
   const totalCardsCount = allDebitCards.length + allCreditCards.length;
   const totalBlockedClosedCount =
     debitBlockedCount + debitClosedCount + creditBlockedCount + creditClosedCount;
   const totalFrozenInactiveCount =
     debitFrozenInactiveCount + creditFrozenInactiveCount;
-
-  const pendingHolds = pendingHoldsQuery.data?.content ?? [];
-  const merchantAuthorizations = merchantAuthorizationsQuery.data?.content ?? [];
-
-  const preselectedMerchantAccount =
-    merchantAccountFilter !== 'ALL' ? merchantAccountFilter : undefined;
 
   return (
     <div className="space-y-6">
@@ -425,8 +315,8 @@ export function CardsPage() {
             Cards
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Your top active virtual debit and credit cards, spending limits,
-            statements, and authorizations.
+            Your top active virtual debit and credit cards, spending limits, and
+            statements.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -438,14 +328,11 @@ export function CardsPage() {
               </Link>
             </Button>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={activeCardOptions.length === 0}
-            onClick={() => setSimulatePurchaseOpen(true)}
-          >
-            <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-            Simulate purchase
+          <Button asChild variant="outline" size="sm">
+            <Link to="/merchant">
+              <Store className="h-3.5 w-3.5" aria-hidden="true" />
+              Merchant
+            </Link>
           </Button>
           <Button
             variant="outline"
@@ -496,15 +383,13 @@ export function CardsPage() {
 
       <Tabs defaultValue="debit">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList className="flex-wrap h-auto">
+          <TabsList>
             <TabsTrigger value="debit">
               Debit cards ({activeDebitCards.length})
             </TabsTrigger>
             <TabsTrigger value="credit">
               Credit cards ({activeCreditCards.length})
             </TabsTrigger>
-            <TabsTrigger value="holds">Pending holds</TabsTrigger>
-            <TabsTrigger value="merchant">Merchant authorizations</TabsTrigger>
           </TabsList>
 
           {(totalFrozenInactiveCount > 0 || totalBlockedClosedCount > 0) && (
@@ -870,276 +755,6 @@ export function CardsPage() {
             </>
           )}
         </TabsContent>
-
-        {/* ─── PENDING HOLDS TAB (Cardholder DEBIT, read-only) ────────────── */}
-        <TabsContent value="holds" className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Select value={holdsStatus} onValueChange={setHoldsStatus}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All statuses</SelectItem>
-                <SelectItem value="AUTHORIZED">Authorized</SelectItem>
-                <SelectItem value="CAPTURED">Captured</SelectItem>
-                <SelectItem value="RELEASED">Released</SelectItem>
-                <SelectItem value="EXPIRED">Expired</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {accounts.length > 0 && (
-              <Select value={holdsAccount} onValueChange={setHoldsAccount}>
-                <SelectTrigger className="w-[230px]">
-                  <SelectValue placeholder="Filter by account" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All accounts</SelectItem>
-                  {accounts.map((acc) => (
-                    <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
-                      {acc.name ? `${acc.name} · ` : ''}
-                      {acc.accountNumber} ({acc.currency})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
-
-          {pendingHoldsQuery.isLoading ? (
-            <div className="space-y-3">
-              <Skeleton className="h-20 w-full rounded-xl" />
-              <Skeleton className="h-20 w-full rounded-xl" />
-            </div>
-          ) : pendingHoldsQuery.isError ? (
-            <RetryCountdownAlert error={pendingHoldsQuery.error} />
-          ) : pendingHolds.length === 0 ? (
-            <EmptyState
-              icon={<CreditCard className="h-5 w-5" />}
-              title="No pending card holds"
-              description="Outgoing authorizations and holds made with your debit and credit cards will appear here."
-            />
-          ) : (
-            <Card className="overflow-hidden">
-              <div className="divide-y divide-white/[0.08]">
-                {pendingHolds.map((item) => {
-                  const isAuthorized = item.status === 'AUTHORIZED';
-                  const isCaptured = item.status === 'CAPTURED';
-                  const debitItem = item as {
-                    heldAmount?: number;
-                    heldCurrency?: string;
-                  };
-                  const hasHeldConversion =
-                    debitItem.heldAmount !== undefined &&
-                    debitItem.heldCurrency &&
-                    debitItem.heldCurrency !== item.currency;
-
-                  return (
-                    <div
-                      key={item.authorizationReference}
-                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-[#F8FAFC]">
-                            {item.merchantName || 'Card purchase'}
-                          </span>
-                          <StatusBadge status={item.status} />
-                          <span className="text-xs text-[#94A3B8] tabular-nums">
-                            Card •••• {item.cardLastFourDigits}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94A3B8] tabular-nums">
-                          <span>Authorized {formatTimestamp(item.authorizedAt)}</span>
-                          {isAuthorized && item.expiresAt && (
-                            <span className="font-medium text-[#FBBF24]">
-                              Authorization expires {formatShortDate(item.expiresAt)}
-                            </span>
-                          )}
-                          {isCaptured && item.capturedAmount !== undefined && (
-                            <span>
-                              Captured{' '}
-                              {formatCurrency(item.capturedAmount, item.currency)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="text-left sm:text-right tabular-nums shrink-0">
-                        <p className="text-sm font-semibold text-[#F8FAFC]">
-                          −
-                          {formatCurrency(
-                            debitItem.heldAmount ?? item.amount,
-                            debitItem.heldCurrency ?? item.currency,
-                          )}
-                        </p>
-                        {hasHeldConversion && (
-                          <p className="text-xs text-[#94A3B8]">
-                            {formatCurrency(item.amount, item.currency)} requested
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-          )}
-        </TabsContent>
-
-        {/* ─── MERCHANT AUTHORIZATIONS TAB (Incoming CREDIT console) ──────── */}
-        <TabsContent value="merchant" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <Select value={merchantStatus} onValueChange={setMerchantStatus}>
-                <SelectTrigger className="w-[160px]">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All statuses</SelectItem>
-                  <SelectItem value="AUTHORIZED">Authorized</SelectItem>
-                  <SelectItem value="CAPTURED">Captured</SelectItem>
-                  <SelectItem value="RELEASED">Released</SelectItem>
-                  <SelectItem value="EXPIRED">Expired</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {activeDepositAccounts.length > 0 && (
-                <Select
-                  value={merchantAccountFilter}
-                  onValueChange={setMerchantAccountFilter}
-                >
-                  <SelectTrigger className="w-[240px]">
-                    <SelectValue placeholder="Merchant account" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">All accounts</SelectItem>
-                    {activeDepositAccounts.map((acc) => (
-                      <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
-                        {acc.name ? `${acc.name} · ` : ''}
-                        {acc.accountNumber} ({acc.currency})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-
-            <Button
-              size="sm"
-              disabled={activeCardOptions.length === 0}
-              onClick={() => setSimulatePurchaseOpen(true)}
-            >
-              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-              Simulate purchase
-            </Button>
-          </div>
-
-          {merchantAuthorizationsQuery.isLoading ? (
-            <div className="space-y-3">
-              <Skeleton className="h-20 w-full rounded-xl" />
-              <Skeleton className="h-20 w-full rounded-xl" />
-            </div>
-          ) : merchantAuthorizationsQuery.isError ? (
-            <RetryCountdownAlert error={merchantAuthorizationsQuery.error} />
-          ) : merchantAuthorizations.length === 0 ? (
-            <EmptyState
-              icon={<ShoppingBag className="h-5 w-5" />}
-              title="No merchant authorizations"
-              description="Incoming card authorizations sent to your NeoBank deposit accounts will appear here for capture, release, or refund."
-              action={
-                activeCardOptions.length > 0 ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => setSimulatePurchaseOpen(true)}
-                  >
-                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                    Simulate purchase
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <Card className="overflow-hidden">
-              <div className="divide-y divide-white/[0.08]">
-                {merchantAuthorizations.map((item) => {
-                  const isAuthorized = item.status === 'AUTHORIZED';
-                  const isCaptured = item.status === 'CAPTURED';
-
-                  return (
-                    <div
-                      key={item.authorizationReference}
-                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-[#F8FAFC]">
-                            {item.merchantName || 'Merchant sale'}
-                          </span>
-                          <StatusBadge status={item.status} />
-                          <span className="text-xs text-[#94A3B8] tabular-nums">
-                            Card •••• {item.cardLastFourDigits}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94A3B8] tabular-nums">
-                          <span>Authorized {formatTimestamp(item.authorizedAt)}</span>
-                          {isAuthorized && item.expiresAt && (
-                            <span className="font-medium text-[#FBBF24]">
-                              Authorization expires {formatShortDate(item.expiresAt)}
-                            </span>
-                          )}
-                          {isCaptured && item.capturedAmount !== undefined && (
-                            <span>
-                              Captured{' '}
-                              {formatCurrency(item.capturedAmount, item.currency)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-                        <p className="text-sm font-semibold tabular-nums text-[#10B981]">
-                          +{formatCurrency(item.amount, item.currency)}
-                        </p>
-
-                        {isAuthorized && (
-                          <div className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              onClick={() => setCaptureTarget(item)}
-                              disabled={activeDepositAccounts.length === 0}
-                            >
-                              Capture
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={activeDepositAccounts.length === 0}
-                              onClick={() => setReleaseTarget(item)}
-                            >
-                              Release
-                            </Button>
-                          </div>
-                        )}
-
-                        {isCaptured && item.purchaseReference && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={activeDepositAccounts.length === 0}
-                            onClick={() => setRefundTarget(item)}
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                            Refund
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-          )}
-        </TabsContent>
       </Tabs>
 
       {/* Issue Debit Card Modal */}
@@ -1270,13 +885,6 @@ export function CardsPage() {
         }}
       />
 
-      {/* Simulate Purchase Modal */}
-      <CardPaymentModal
-        activeCards={activeCardOptions}
-        open={simulatePurchaseOpen}
-        onOpenChange={setSimulatePurchaseOpen}
-      />
-
       {/* Destructive Block Card Modal */}
       <ConfirmModal
         open={Boolean(blockTarget)}
@@ -1369,37 +977,6 @@ export function CardsPage() {
         open={Boolean(statementsCard)}
         onOpenChange={(open) => {
           if (!open) setStatementsCard(null);
-        }}
-      />
-
-      {/* Merchant Capture, Release & Refund Modals */}
-      <CaptureAuthorizationModal
-        authorization={captureTarget}
-        merchantAccounts={activeDepositAccounts}
-        defaultMerchantAccount={preselectedMerchantAccount}
-        open={Boolean(captureTarget)}
-        onOpenChange={(open) => {
-          if (!open) setCaptureTarget(null);
-        }}
-      />
-
-      <ReleaseAuthorizationModal
-        authorization={releaseTarget}
-        merchantAccounts={activeDepositAccounts}
-        defaultMerchantAccount={preselectedMerchantAccount}
-        open={Boolean(releaseTarget)}
-        onOpenChange={(open) => {
-          if (!open) setReleaseTarget(null);
-        }}
-      />
-
-      <RefundPurchaseModal
-        authorization={refundTarget}
-        merchantAccounts={activeDepositAccounts}
-        defaultMerchantAccount={preselectedMerchantAccount}
-        open={Boolean(refundTarget)}
-        onOpenChange={(open) => {
-          if (!open) setRefundTarget(null);
         }}
       />
     </div>

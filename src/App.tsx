@@ -18,6 +18,7 @@ import { AllCardsPage } from '@/pages/AllCardsPage';
 import { LoansPage } from '@/pages/LoansPage';
 import { LoanDetailPage } from '@/pages/LoanDetailPage';
 import { TransactionsPage } from '@/pages/TransactionsPage';
+import { MerchantPage } from '@/pages/MerchantPage';
 import { SecurityPage } from '@/pages/SecurityPage';
 
 const queryClient = new QueryClient({
@@ -60,6 +61,7 @@ export function App() {
                 <Route path="/loans" element={<LoansPage />} />
                 <Route path="/loans/:loanReference" element={<LoanDetailPage />} />
                 <Route path="/transactions" element={<TransactionsPage />} />
+                <Route path="/merchant" element={<MerchantPage />} />
                 <Route path="/security" element={<SecurityPage />} />
               </Route>
             </Route>

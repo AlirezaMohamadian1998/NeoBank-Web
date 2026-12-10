@@ -5,14 +5,21 @@ import {
   ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
+  CreditCard,
   RotateCcw,
 } from 'lucide-react';
 import { accountsApi } from '@/api/accounts';
+import { cardsApi } from '@/api/cards';
 import {
   transactionsApi,
   type TransactionHistoryItem,
 } from '@/api/transactions';
-import { CURRENCIES } from '@/lib/format';
+import {
+  CURRENCIES,
+  formatCurrency,
+  formatShortDate,
+  formatTimestamp,
+} from '@/lib/format';
 import { TRANSACTION_TYPE_LABELS } from '@/lib/enums';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -25,7 +32,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
+import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyState } from '@/components/EmptyState';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import { TransactionRow } from '@/components/TransactionRow';
@@ -35,15 +44,11 @@ const PAGE_SIZE = 20;
 
 export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'holds' ? 'holds' : 'transactions';
   const initialAccount = searchParams.get('accountNumber')?.trim() || 'ALL';
 
+  // Posted transactions filters
   const [accountNumber, setAccountNumber] = useState(initialAccount);
-
-  useEffect(() => {
-    const paramAccount = searchParams.get('accountNumber')?.trim() || 'ALL';
-    setAccountNumber(paramAccount);
-    setPage(0);
-  }, [searchParams]);
   const [type, setType] = useState('ALL');
   const [direction, setDirection] = useState('ALL');
   const [requestedCurrency, setRequestedCurrency] = useState('ALL');
@@ -52,8 +57,17 @@ export function TransactionsPage() {
   const [appliedMin, setAppliedMin] = useState('');
   const [appliedMax, setAppliedMax] = useState('');
   const [page, setPage] = useState(0);
-
   const [selectedTxRef, setSelectedTxRef] = useState<string | null>(null);
+
+  // Pending holds (cardholder DEBIT authorizations) filters
+  const [holdsStatus, setHoldsStatus] = useState<string>('ALL');
+  const [holdsAccount, setHoldsAccount] = useState<string>('ALL');
+
+  useEffect(() => {
+    const paramAccount = searchParams.get('accountNumber')?.trim() || 'ALL';
+    setAccountNumber(paramAccount);
+    setPage(0);
+  }, [searchParams]);
 
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
@@ -93,6 +107,18 @@ export function TransactionsPage() {
     queryFn: () => transactionsApi.list(filterParams),
   });
 
+  const pendingHoldsQuery = useQuery({
+    queryKey: ['card-authorizations', 'DEBIT', holdsStatus, holdsAccount],
+    queryFn: () =>
+      cardsApi.listAuthorizations({
+        direction: 'DEBIT',
+        status: holdsStatus === 'ALL' ? undefined : holdsStatus,
+        accountNumber: holdsAccount === 'ALL' ? undefined : holdsAccount,
+        page: 0,
+        size: 50,
+      }),
+  });
+
   const hasActiveFilters =
     accountNumber !== 'ALL' ||
     type !== 'ALL' ||
@@ -105,7 +131,9 @@ export function TransactionsPage() {
 
   const resetFilters = () => {
     setAccountNumber('ALL');
-    setSearchParams({}, { replace: true });
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('accountNumber');
+    setSearchParams(nextParams, { replace: true });
     setType('ALL');
     setDirection('ALL');
     setRequestedCurrency('ALL');
@@ -122,10 +150,46 @@ export function TransactionsPage() {
       (a, b) => (rank[a.status ?? ''] ?? 99) - (rank[b.status ?? ''] ?? 99),
     );
   }, [accountsQuery.data]);
+
   const items = txQuery.data?.content ?? [];
   const pageInfo = txQuery.data?.page;
   const totalPages = pageInfo?.totalPages ?? 1;
   const totalElements = pageInfo?.totalElements ?? 0;
+
+  const pendingHolds = pendingHoldsQuery.data?.content ?? [];
+
+  const renderAccountSelectItems = () =>
+    sortedAccounts.map((acc) => {
+      const dotClass =
+        acc.status === 'ACTIVE'
+          ? 'bg-[#10B981]'
+          : acc.status === 'FROZEN'
+            ? 'bg-[#38BDF8]'
+            : 'bg-[#FB7185]';
+      const statusSuffix =
+        acc.status === 'FROZEN'
+          ? ' · Frozen'
+          : acc.status === 'CLOSED'
+            ? ' · Closed'
+            : '';
+      return (
+        <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
+          <span className="inline-flex items-center gap-2">
+            <span
+              className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`}
+              aria-hidden="true"
+            />
+            <span>
+              {acc.name ? `${acc.name} · ` : ''}
+              {acc.accountNumber} ({acc.currency})
+              {statusSuffix && (
+                <span className="text-[#94A3B8]">{statusSuffix}</span>
+              )}
+            </span>
+          </span>
+        </SelectItem>
+      );
+    });
 
   return (
     <div className="space-y-6">
@@ -135,12 +199,12 @@ export function TransactionsPage() {
             Transactions
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Unified history across your deposit accounts, cards, and loans. Click any
-            row to view full details.
+            Posted transaction history across your deposit accounts and pending card
+            authorizations.
           </p>
         </div>
 
-        {hasActiveFilters && (
+        {activeTab === 'transactions' && hasActiveFilters && (
           <Button variant="outline" size="sm" onClick={resetFilters}>
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Clear filters
@@ -148,304 +212,412 @@ export function TransactionsPage() {
         )}
       </div>
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1">
-              <Label htmlFor="tx-filter-account" className="text-xs text-[#94A3B8]">
-                Account
-              </Label>
-              <Select
-                value={accountNumber}
-                onValueChange={(v) => {
-                  setAccountNumber(v);
-                  if (v === 'ALL') {
-                    setSearchParams({}, { replace: true });
-                  } else {
-                    setSearchParams({ accountNumber: v }, { replace: true });
+      <Tabs
+        value={activeTab}
+        onValueChange={(next) => {
+          const nextParams = new URLSearchParams(searchParams);
+          if (next === 'holds') {
+            nextParams.set('tab', 'holds');
+          } else {
+            nextParams.delete('tab');
+          }
+          setSearchParams(nextParams, { replace: true });
+        }}
+      >
+        <TabsList>
+          <TabsTrigger value="transactions">Transactions</TabsTrigger>
+          <TabsTrigger value="holds">Pending holds</TabsTrigger>
+        </TabsList>
+
+        {/* ─── TRANSACTIONS TAB ────────────────────────────────────────────── */}
+        <TabsContent value="transactions" className="space-y-4">
+          <Card>
+            <CardContent className="p-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="tx-filter-account"
+                    className="text-xs text-[#94A3B8]"
+                  >
+                    Account
+                  </Label>
+                  <Select
+                    value={accountNumber}
+                    onValueChange={(v) => {
+                      setAccountNumber(v);
+                      const nextParams = new URLSearchParams(searchParams);
+                      if (v === 'ALL') {
+                        nextParams.delete('accountNumber');
+                      } else {
+                        nextParams.set('accountNumber', v);
+                      }
+                      setSearchParams(nextParams, { replace: true });
+                      setPage(0);
+                    }}
+                  >
+                    <SelectTrigger id="tx-filter-account">
+                      <SelectValue placeholder="All accounts" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All accounts</SelectItem>
+                      {renderAccountSelectItems()}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="tx-filter-type" className="text-xs text-[#94A3B8]">
+                    Type
+                  </Label>
+                  <Select
+                    value={type}
+                    onValueChange={(v) => {
+                      setType(v);
+                      setPage(0);
+                    }}
+                  >
+                    <SelectTrigger id="tx-filter-type">
+                      <SelectValue placeholder="All types" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All types</SelectItem>
+                      {Object.entries(TRANSACTION_TYPE_LABELS).map(
+                        ([key, label]) => (
+                          <SelectItem key={key} value={key}>
+                            {label}
+                          </SelectItem>
+                        ),
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="tx-filter-direction"
+                    className="text-xs text-[#94A3B8]"
+                  >
+                    Direction
+                  </Label>
+                  <Select
+                    value={direction}
+                    onValueChange={(v) => {
+                      setDirection(v);
+                      setPage(0);
+                    }}
+                  >
+                    <SelectTrigger id="tx-filter-direction">
+                      <SelectValue placeholder="All" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All directions</SelectItem>
+                      <SelectItem value="CREDIT">Money in</SelectItem>
+                      <SelectItem value="DEBIT">Money out</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="tx-filter-currency"
+                    className="text-xs text-[#94A3B8]"
+                  >
+                    Requested currency
+                  </Label>
+                  <Select
+                    value={requestedCurrency}
+                    onValueChange={(v) => {
+                      setRequestedCurrency(v);
+                      setPage(0);
+                    }}
+                  >
+                    <SelectTrigger id="tx-filter-currency">
+                      <SelectValue placeholder="All currencies" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All currencies</SelectItem>
+                      {CURRENCIES.map((code) => (
+                        <SelectItem key={code} value={code}>
+                          {code}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="tx-filter-from" className="text-xs text-[#94A3B8]">
+                    From date
+                  </Label>
+                  <Input
+                    id="tx-filter-from"
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => {
+                      setDateFrom(e.target.value);
+                      setPage(0);
+                    }}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="tx-filter-to" className="text-xs text-[#94A3B8]">
+                    To date
+                  </Label>
+                  <Input
+                    id="tx-filter-to"
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => {
+                      setDateTo(e.target.value);
+                      setPage(0);
+                    }}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="tx-filter-min" className="text-xs text-[#94A3B8]">
+                    Min amount
+                  </Label>
+                  <Input
+                    id="tx-filter-min"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    className="tabular-nums"
+                    value={appliedMin}
+                    onChange={(e) => {
+                      setAppliedMin(e.target.value);
+                      setPage(0);
+                    }}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="tx-filter-max" className="text-xs text-[#94A3B8]">
+                    Max amount
+                  </Label>
+                  <Input
+                    id="tx-filter-max"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="Any"
+                    className="tabular-nums"
+                    value={appliedMax}
+                    onChange={(e) => {
+                      setAppliedMax(e.target.value);
+                      setPage(0);
+                    }}
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Posted Results */}
+          <Card className="overflow-hidden">
+            {txQuery.isLoading ? (
+              <div className="divide-y divide-white/[0.08]">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex items-center justify-between p-4">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-9 w-9 rounded-full" />
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-36" />
+                        <Skeleton className="h-3 w-24" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                ))}
+              </div>
+            ) : txQuery.isError ? (
+              <div className="p-4">
+                <RetryCountdownAlert error={txQuery.error} />
+              </div>
+            ) : items.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  className="border-0 py-8"
+                  icon={<ArrowLeftRight className="h-5 w-5" />}
+                  title={
+                    hasActiveFilters
+                      ? 'No transactions match these filters'
+                      : 'No transactions yet'
                   }
-                  setPage(0);
-                }}
-              >
-                <SelectTrigger id="tx-filter-account">
-                  <SelectValue placeholder="All accounts" />
+                  description={
+                    hasActiveFilters
+                      ? 'Try adjusting or clearing your filter criteria to see more activity.'
+                      : 'Deposits, withdrawals, transfers, card purchases, and loan activity will appear here.'
+                  }
+                  action={
+                    hasActiveFilters ? (
+                      <Button variant="outline" onClick={resetFilters}>
+                        Clear filters
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : (
+              <>
+                <div className="divide-y divide-white/[0.08]">
+                  {items.map((item: TransactionHistoryItem) => (
+                    <TransactionRow
+                      key={item.entryReference}
+                      item={item}
+                      onSelect={(selected) => {
+                        if (selected.transactionReference) {
+                          setSelectedTxRef(selected.transactionReference);
+                        }
+                      }}
+                    />
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] px-4 py-3 text-xs text-[#94A3B8]">
+                  <span className="tabular-nums">
+                    Showing {items.length} of {totalElements} transactions · Page{' '}
+                    {page + 1} of {Math.max(1, totalPages)}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page === 0}
+                      onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page + 1 >= totalPages}
+                      onClick={() => setPage((p) => p + 1)}
+                    >
+                      Next
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </Card>
+        </TabsContent>
+
+        {/* ─── PENDING HOLDS TAB (Read-only cardholder DEBIT holds) ───────── */}
+        <TabsContent value="holds" className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Select value={holdsStatus} onValueChange={setHoldsStatus}>
+              <SelectTrigger className="w-[160px]">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All statuses</SelectItem>
+                <SelectItem value="AUTHORIZED">Authorized</SelectItem>
+                <SelectItem value="CAPTURED">Captured</SelectItem>
+                <SelectItem value="RELEASED">Released</SelectItem>
+                <SelectItem value="EXPIRED">Expired</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {sortedAccounts.length > 0 && (
+              <Select value={holdsAccount} onValueChange={setHoldsAccount}>
+                <SelectTrigger className="w-[260px]">
+                  <SelectValue placeholder="Filter by account" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All accounts</SelectItem>
-                  {sortedAccounts.map((acc) => {
-                    const dotClass =
-                      acc.status === 'ACTIVE'
-                        ? 'bg-[#10B981]'
-                        : acc.status === 'FROZEN'
-                          ? 'bg-[#38BDF8]'
-                          : 'bg-[#FB7185]';
-                    const statusSuffix =
-                      acc.status === 'FROZEN'
-                        ? ' · Frozen'
-                        : acc.status === 'CLOSED'
-                          ? ' · Closed'
-                          : '';
-                    return (
-                      <SelectItem
-                        key={acc.accountNumber}
-                        value={acc.accountNumber!}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <span
-                            className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            {acc.name ? `${acc.name} · ` : ''}
-                            {acc.accountNumber} ({acc.currency})
-                            {statusSuffix && (
-                              <span className="text-[#94A3B8]">
-                                {statusSuffix}
-                              </span>
-                            )}
-                          </span>
-                        </span>
-                      </SelectItem>
-                    );
-                  })}
+                  {renderAccountSelectItems()}
                 </SelectContent>
               </Select>
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="tx-filter-type" className="text-xs text-[#94A3B8]">
-                Type
-              </Label>
-              <Select
-                value={type}
-                onValueChange={(v) => {
-                  setType(v);
-                  setPage(0);
-                }}
-              >
-                <SelectTrigger id="tx-filter-type">
-                  <SelectValue placeholder="All types" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All types</SelectItem>
-                  {Object.entries(TRANSACTION_TYPE_LABELS).map(([key, label]) => (
-                    <SelectItem key={key} value={key}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="tx-filter-direction" className="text-xs text-[#94A3B8]">
-                Direction
-              </Label>
-              <Select
-                value={direction}
-                onValueChange={(v) => {
-                  setDirection(v);
-                  setPage(0);
-                }}
-              >
-                <SelectTrigger id="tx-filter-direction">
-                  <SelectValue placeholder="All" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All directions</SelectItem>
-                  <SelectItem value="CREDIT">Money in</SelectItem>
-                  <SelectItem value="DEBIT">Money out</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="tx-filter-currency" className="text-xs text-[#94A3B8]">
-                Requested currency
-              </Label>
-              <Select
-                value={requestedCurrency}
-                onValueChange={(v) => {
-                  setRequestedCurrency(v);
-                  setPage(0);
-                }}
-              >
-                <SelectTrigger id="tx-filter-currency">
-                  <SelectValue placeholder="All currencies" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All currencies</SelectItem>
-                  {CURRENCIES.map((code) => (
-                    <SelectItem key={code} value={code}>
-                      {code}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="tx-filter-from" className="text-xs text-[#94A3B8]">
-                From date
-              </Label>
-              <Input
-                id="tx-filter-from"
-                type="date"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  setPage(0);
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="tx-filter-to" className="text-xs text-[#94A3B8]">
-                To date
-              </Label>
-              <Input
-                id="tx-filter-to"
-                type="date"
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  setPage(0);
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="tx-filter-min" className="text-xs text-[#94A3B8]">
-                Min amount
-              </Label>
-              <Input
-                id="tx-filter-min"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                className="tabular-nums"
-                value={appliedMin}
-                onChange={(e) => {
-                  setAppliedMin(e.target.value);
-                  setPage(0);
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="tx-filter-max" className="text-xs text-[#94A3B8]">
-                Max amount
-              </Label>
-              <Input
-                id="tx-filter-max"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="Any"
-                className="tabular-nums"
-                value={appliedMax}
-                onChange={(e) => {
-                  setAppliedMax(e.target.value);
-                  setPage(0);
-                }}
-              />
-            </div>
+            )}
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Results */}
-      <Card className="overflow-hidden">
-        {txQuery.isLoading ? (
-          <div className="divide-y divide-white/[0.08]">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="flex items-center justify-between p-4">
-                <div className="flex items-center gap-3">
-                  <Skeleton className="h-9 w-9 rounded-full" />
-                  <div className="space-y-1.5">
-                    <Skeleton className="h-4 w-36" />
-                    <Skeleton className="h-3 w-24" />
-                  </div>
-                </div>
-                <Skeleton className="h-4 w-24" />
-              </div>
-            ))}
-          </div>
-        ) : txQuery.isError ? (
-          <div className="p-4">
-            <RetryCountdownAlert error={txQuery.error} />
-          </div>
-        ) : items.length === 0 ? (
-          <div className="p-6">
+          {pendingHoldsQuery.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-20 w-full rounded-xl" />
+              <Skeleton className="h-20 w-full rounded-xl" />
+            </div>
+          ) : pendingHoldsQuery.isError ? (
+            <RetryCountdownAlert error={pendingHoldsQuery.error} />
+          ) : pendingHolds.length === 0 ? (
             <EmptyState
-              className="border-0 py-8"
-              icon={<ArrowLeftRight className="h-5 w-5" />}
-              title={
-                hasActiveFilters
-                  ? 'No transactions match these filters'
-                  : 'No transactions yet'
-              }
-              description={
-                hasActiveFilters
-                  ? 'Try adjusting or clearing your filter criteria to see more activity.'
-                  : 'Deposits, withdrawals, transfers, card purchases, and loan activity will appear here.'
-              }
-              action={
-                hasActiveFilters ? (
-                  <Button variant="outline" onClick={resetFilters}>
-                    Clear filters
-                  </Button>
-                ) : undefined
-              }
+              icon={<CreditCard className="h-5 w-5" />}
+              title="No pending card holds"
+              description="Outgoing authorizations and holds made with your debit and credit cards will appear here."
             />
-          </div>
-        ) : (
-          <>
-            <div className="divide-y divide-white/[0.08]">
-              {items.map((item: TransactionHistoryItem) => (
-                <TransactionRow
-                  key={item.entryReference}
-                  item={item}
-                  onSelect={(selected) => {
-                    if (selected.transactionReference) {
-                      setSelectedTxRef(selected.transactionReference);
-                    }
-                  }}
-                />
-              ))}
-            </div>
+          ) : (
+            <Card className="overflow-hidden">
+              <div className="divide-y divide-white/[0.08]">
+                {pendingHolds.map((item) => {
+                  const isAuthorized = item.status === 'AUTHORIZED';
+                  const isCaptured = item.status === 'CAPTURED';
+                  const debitItem = item as {
+                    heldAmount?: number;
+                    heldCurrency?: string;
+                  };
+                  const hasHeldConversion =
+                    debitItem.heldAmount !== undefined &&
+                    debitItem.heldCurrency &&
+                    debitItem.heldCurrency !== item.currency;
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] px-4 py-3 text-xs text-[#94A3B8]">
-              <span className="tabular-nums">
-                Showing {items.length} of {totalElements} transactions · Page{' '}
-                {page + 1} of {Math.max(1, totalPages)}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page + 1 >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
+                  return (
+                    <div
+                      key={item.authorizationReference}
+                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-[#F8FAFC]">
+                            {item.merchantName || 'Card purchase'}
+                          </span>
+                          <StatusBadge status={item.status} />
+                          <span className="text-xs text-[#94A3B8] tabular-nums">
+                            Card •••• {item.cardLastFourDigits}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94A3B8] tabular-nums">
+                          <span>Authorized {formatTimestamp(item.authorizedAt)}</span>
+                          {isAuthorized && item.expiresAt && (
+                            <span className="font-medium text-[#FBBF24]">
+                              Authorization expires {formatShortDate(item.expiresAt)}
+                            </span>
+                          )}
+                          {isCaptured && item.capturedAmount !== undefined && (
+                            <span>
+                              Captured{' '}
+                              {formatCurrency(item.capturedAmount, item.currency)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="text-left sm:text-right tabular-nums shrink-0">
+                        <p className="text-sm font-semibold text-[#F8FAFC]">
+                          −
+                          {formatCurrency(
+                            debitItem.heldAmount ?? item.amount,
+                            debitItem.heldCurrency ?? item.currency,
+                          )}
+                        </p>
+                        {hasHeldConversion && (
+                          <p className="text-xs text-[#94A3B8]">
+                            {formatCurrency(item.amount, item.currency)} requested
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
-          </>
-        )}
-      </Card>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
 
       <TransactionDetailDrawer
         transactionReference={selectedTxRef}
