@@ -8,6 +8,9 @@ export type PagedDebitCards = Schema<'PagedModelDebitCardRetrieveResponse'>;
 export type CreditCardRetrieveResponse = Schema<'CreditCardRetrieveResponse'>;
 export type CreditCardIssueRequest = Schema<'CreditCardIssueRequest'>;
 export type CreditCardIssueResponse = Schema<'CreditCardIssueResponse'>;
+export type CreditCardTermsResponse = Schema<'CreditCardTermsResponse'>;
+export type CreditCardCurrencyTermsResponse =
+  Schema<'CreditCardCurrencyTermsResponse'>;
 export type PagedCreditCards = Schema<'PagedModelCreditCardRetrieveResponse'>;
 
 export type CardSpendingLimitsUpdateRequest = Schema<'CardSpendingLimitsUpdateRequest'>;
@@ -34,7 +37,7 @@ export type CardRefundResponse = Schema<'CardRefundResponse'>;
 
 export const cardsApi = {
   // Debit cards
-  listDebitCards: (query?: { page?: number; size?: number }) =>
+  listDebitCards: (query?: { page?: number; size?: number; status?: string[] }) =>
     apiRequest<PagedDebitCards>('/api/debit-cards', { method: 'GET', query }),
 
   issueDebitCard: (accountNumber: string, idempotencyKey: string) =>
@@ -59,8 +62,13 @@ export const cardsApi = {
     ),
 
   // Credit cards
-  listCreditCards: (query?: { page?: number; size?: number }) =>
+  listCreditCards: (query?: { page?: number; size?: number; status?: string[] }) =>
     apiRequest<PagedCreditCards>('/api/credit-cards', { method: 'GET', query }),
+
+  getCreditCardTerms: () =>
+    apiRequest<CreditCardTermsResponse>('/api/credit-cards/terms', {
+      method: 'GET',
+    }),
 
   getCreditCard: (cardReference: string) =>
     apiRequest<CreditCardRetrieveResponse>(

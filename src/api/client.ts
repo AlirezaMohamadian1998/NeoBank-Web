@@ -147,7 +147,10 @@ function notifyApiActivity() {
 export interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
-  query?: Record<string, string | number | boolean | undefined | null>;
+  query?: Record<
+    string,
+    string | number | boolean | (string | number | boolean)[] | undefined | null
+  >;
   headers?: Record<string, string>;
   /** Pass a caller-managed 32-char hex key for idempotent endpoints. */
   idempotencyKey?: string;
@@ -164,7 +167,13 @@ function buildUrl(path: string, query?: ApiRequestOptions['query']): string {
   if (!query) return path;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== null && value !== '') {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item !== undefined && item !== null && item !== '') {
+          params.append(key, String(item));
+        }
+      }
+    } else if (value !== undefined && value !== null && value !== '') {
       params.append(key, String(value));
     }
   }

@@ -27,8 +27,37 @@ import {
 import { cn } from '@/lib/utils';
 
 type CardTab = 'debit' | 'credit';
+type CardStatusSubFilter = 'all' | 'active' | 'inactive_frozen' | 'blocked_closed';
 
 const CARDS_PAGE_SIZE = 4;
+
+const STATUS_SUB_FILTERS: {
+  id: CardStatusSubFilter;
+  label: string;
+  statuses?: string[];
+}[] = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active', statuses: ['ACTIVE'] },
+  {
+    id: 'inactive_frozen',
+    label: 'Frozen / Inactive',
+    statuses: ['FROZEN', 'INACTIVE'],
+  },
+  {
+    id: 'blocked_closed',
+    label: 'Blocked / Closed',
+    statuses: ['BLOCKED', 'CLOSED'],
+  },
+];
+
+function parseStatusSubFilter(raw: string | null): CardStatusSubFilter {
+  if (raw === 'active') return 'active';
+  if (raw === 'inactive_frozen') return 'inactive_frozen';
+  if (raw === 'blocked_closed' || raw === 'blocked' || raw === 'closed') {
+    return 'blocked_closed';
+  }
+  return 'all';
+}
 
 export function AllCardsPage() {
   const queryClient = useQueryClient();
@@ -37,13 +66,20 @@ export function AllCardsPage() {
 
   const tab: CardTab =
     searchParams.get('tab') === 'credit' ? 'credit' : 'debit';
+  const statusFilter: CardStatusSubFilter = parseStatusSubFilter(
+    searchParams.get('status'),
+  );
 
   const [page, setPage] = useState(0);
 
-  // Reset page when switching between Debit and Credit tabs
+  // Reset page when switching between Debit/Credit tabs or status sub-filters
   useEffect(() => {
     setPage(0);
-  }, [tab]);
+  }, [tab, statusFilter]);
+
+  const activeStatusArray = STATUS_SUB_FILTERS.find(
+    (f) => f.id === statusFilter,
+  )?.statuses;
 
   // Action modals
   const [limitsTarget, setLimitsTarget] = useState<{
@@ -77,19 +113,26 @@ export function AllCardsPage() {
     queryFn: accountsApi.list,
   });
 
-  const debitPage = tab === 'debit' ? page : 0;
-  const creditPage = tab === 'credit' ? page : 0;
-
   const debitCardsQuery = useQuery({
-    queryKey: ['debit-cards', 'paged', debitPage],
+    queryKey: ['debit-cards', 'paged', statusFilter, page],
     queryFn: () =>
-      cardsApi.listDebitCards({ page: debitPage, size: CARDS_PAGE_SIZE }),
+      cardsApi.listDebitCards({
+        page,
+        size: CARDS_PAGE_SIZE,
+        status: activeStatusArray,
+      }),
+    enabled: tab === 'debit',
   });
 
   const creditCardsQuery = useQuery({
-    queryKey: ['credit-cards', 'paged', creditPage],
+    queryKey: ['credit-cards', 'paged', statusFilter, page],
     queryFn: () =>
-      cardsApi.listCreditCards({ page: creditPage, size: CARDS_PAGE_SIZE }),
+      cardsApi.listCreditCards({
+        page,
+        size: CARDS_PAGE_SIZE,
+        status: activeStatusArray,
+      }),
+    enabled: tab === 'credit',
   });
 
   const statusMutation = useMutation({
@@ -141,8 +184,6 @@ export function AllCardsPage() {
 
   const debitCards = debitCardsQuery.data?.content ?? [];
   const creditCards = creditCardsQuery.data?.content ?? [];
-  const debitTotalElements = debitCardsQuery.data?.page?.totalElements;
-  const creditTotalElements = creditCardsQuery.data?.page?.totalElements;
 
   const activePageInfo =
     tab === 'debit' ? debitCardsQuery.data?.page : creditCardsQuery.data?.page;
@@ -159,13 +200,15 @@ export function AllCardsPage() {
     }
   }, [page, activePageInfo?.totalPages]);
 
-  const switchTab = (nextTab: CardTab) => {
+  const updateParams = (
+    nextTab: CardTab,
+    nextStatus: CardStatusSubFilter,
+  ) => {
     setPage(0);
-    if (nextTab === 'credit') {
-      setSearchParams({ tab: 'credit' }, { replace: true });
-    } else {
-      setSearchParams({}, { replace: true });
-    }
+    const params: Record<string, string> = {};
+    if (nextTab === 'credit') params.tab = 'credit';
+    if (nextStatus !== 'all') params.status = nextStatus;
+    setSearchParams(params, { replace: true });
   };
 
   const isLoading =
@@ -173,6 +216,9 @@ export function AllCardsPage() {
   const queryError =
     tab === 'debit' ? debitCardsQuery.error : creditCardsQuery.error;
   const activeCount = tab === 'debit' ? debitCards.length : creditCards.length;
+  const activeFilterLabel =
+    STATUS_SUB_FILTERS.find((f) => f.id === statusFilter)?.label.toLowerCase() ??
+    'matching';
 
   return (
     <div className="space-y-6">
@@ -196,32 +242,52 @@ export function AllCardsPage() {
         </div>
       </div>
 
-      {/* Debit / Credit switcher */}
-      <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
-        <button
-          type="button"
-          onClick={() => switchTab('debit')}
-          className={cn(
-            'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] tabular-nums',
-            tab === 'debit'
-              ? 'bg-[#F8FAFC] text-[#090D16]'
-              : 'text-[#94A3B8] hover:text-[#F8FAFC]',
-          )}
-        >
-          Debit{debitTotalElements !== undefined ? ` (${debitTotalElements})` : ''}
-        </button>
-        <button
-          type="button"
-          onClick={() => switchTab('credit')}
-          className={cn(
-            'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] tabular-nums',
-            tab === 'credit'
-              ? 'bg-[#F8FAFC] text-[#090D16]'
-              : 'text-[#94A3B8] hover:text-[#F8FAFC]',
-          )}
-        >
-          Credit{creditTotalElements !== undefined ? ` (${creditTotalElements})` : ''}
-        </button>
+      {/* Debit / Credit switcher + Status sub-filter pills */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
+          <button
+            type="button"
+            onClick={() => updateParams('debit', statusFilter)}
+            className={cn(
+              'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
+              tab === 'debit'
+                ? 'bg-[#F8FAFC] text-[#090D16]'
+                : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+            )}
+          >
+            Debit cards
+          </button>
+          <button
+            type="button"
+            onClick={() => updateParams('credit', statusFilter)}
+            className={cn(
+              'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
+              tab === 'credit'
+                ? 'bg-[#F8FAFC] text-[#090D16]'
+                : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+            )}
+          >
+            Credit cards
+          </button>
+        </div>
+
+        <div className="inline-flex flex-wrap rounded-lg border border-white/[0.08] bg-[#111827] p-1">
+          {STATUS_SUB_FILTERS.map((filter) => (
+            <button
+              key={filter.id}
+              type="button"
+              onClick={() => updateParams(tab, filter.id)}
+              className={cn(
+                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
+                statusFilter === filter.id
+                  ? 'bg-[#161F31] text-[#F8FAFC]'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+              )}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Card grid */}
@@ -236,8 +302,16 @@ export function AllCardsPage() {
         debitCards.length === 0 ? (
           <EmptyState
             icon={<CreditCard className="h-5 w-5" />}
-            title="No debit cards yet"
-            description="Return to Cards to issue a new virtual debit card linked to an active Current account."
+            title={
+              statusFilter === 'all'
+                ? 'No debit cards yet'
+                : `No ${activeFilterLabel} debit cards`
+            }
+            description={
+              statusFilter === 'all'
+                ? 'Return to Cards to issue a new virtual debit card linked to an active Current account.'
+                : 'Try switching to another status filter or return to Cards to issue a new virtual debit card.'
+            }
           />
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -319,8 +393,16 @@ export function AllCardsPage() {
       ) : creditCards.length === 0 ? (
         <EmptyState
           icon={<CreditCard className="h-5 w-5" />}
-          title="No credit cards yet"
-          description="Return to Cards to issue a new virtual credit card in USD, EUR, GBP, or TRY."
+          title={
+            statusFilter === 'all'
+              ? 'No credit cards yet'
+              : `No ${activeFilterLabel} credit cards`
+          }
+          description={
+            statusFilter === 'all'
+              ? 'Return to Cards to issue a new virtual credit card in USD, EUR, GBP, or TRY.'
+              : 'Try switching to another status filter or return to Cards to issue a new virtual credit card.'
+          }
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">

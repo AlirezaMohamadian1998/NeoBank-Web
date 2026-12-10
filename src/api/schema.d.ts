@@ -274,7 +274,7 @@ export interface paths {
         };
         /**
          * List the customer's credit cards
-         * @description A page of the customer's credit cards, of every status.
+         * @description A page of the customer's credit cards, of every status or only the given ones.
          */
         get: operations["getCreditCards"];
         put?: never;
@@ -864,6 +864,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/loans/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show the terms of a new Loan
+         * @description The term range, limits, rates and fees a Loan taken now gets.
+         *
+         *     - The fixed annual interest rate is that of the first rate band whose `maxTermMonths` reaches the term.
+         *     - An Installment still unpaid `lateFeeGraceDays` days after its due date is charged the currency's `lateFee`.
+         *     - An Overdue Installment also accrues penalty interest each day on its amount, at the Loan's rate plus
+         *       `penaltyInterestMargin`.
+         */
+        get: operations["getLoanTerms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loans/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview a Loan
+         * @description What a Loan with these values would cost, worked out the way applying for it does, so a Loan taken
+         *     with the same values gets exactly these amounts. Nothing is saved.
+         *
+         *     - The rate is that of the term's band, as in `GET /api/loans/terms`.
+         *     - The term and principal must be within the bank's range for the currency, as when applying.
+         */
+        get: operations["previewLoan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/debit-cards": {
         parameters: {
             query?: never;
@@ -873,7 +922,7 @@ export interface paths {
         };
         /**
          * List the customer's debit cards
-         * @description A page of the customer's debit cards, of every status.
+         * @description A page of the customer's debit cards, of every status or only the given ones.
          */
         get: operations["getDebitCards"];
         put?: never;
@@ -1016,6 +1065,26 @@ export interface paths {
          * @description A page of the transactions in one statement's period, oldest first.
          */
         get: operations["getStatementLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-cards/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show the terms of a new credit card
+         * @description The credit limit, interest rate and fees a card issued now gets in each currency. Each statement's minimum payment is `minimumPaymentPercent` of its closing balance, at least the currency's `minimumPaymentFloor` and at most the closing balance, and is due `paymentDueDays` days after the statement date. Missing it charges the currency's `lateFee`.
+         */
+        get: operations["getCreditCardTerms"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1238,6 +1307,16 @@ export interface components {
              * @example false
              */
             overdue?: boolean;
+            /**
+             * @description What a `DUE_AND_OVERDUE` Repayment would take today: every Installment due today or overdue, with its Late Fee and penalty interest. Penalty interest grows each day, so this can rise tomorrow. Zero when nothing is due.
+             * @example 0
+             */
+            dueAndOverdueAmount?: number;
+            /**
+             * @description What a `DUE_OVERDUE_AND_CURRENT` Repayment would take today: `dueAndOverdueAmount` plus the next Installment not yet due. Zero when paid off.
+             * @example 569.46
+             */
+            dueOverdueAndCurrentAmount?: number;
             /**
              * @description The 14-digit number of the Current Account the Loan was paid into.
              * @example 40281937465012
@@ -3313,6 +3392,11 @@ export interface components {
             penaltyInterest?: number;
             /** @description Where the Installment is. */
             status?: components["schemas"]["LoanInstallmentStatus"];
+            /**
+             * @description The reference of the Loan Repayment that paid the Installment; null until paid, and for Installments settled by a Payoff, which has no Repayment of its own.
+             * @example 9f1c2d3e4b5a69788796a5b4c3d2e1f0
+             */
+            repaymentTransactionReference?: string;
         };
         /**
          * @description Where an Installment is:
@@ -3713,6 +3797,117 @@ export interface components {
             content: components["schemas"]["LoanInstallmentResponse"][];
             page: components["schemas"]["PageMetadata"];
         };
+        /** @description The terms of a new Loan in one currency. */
+        LoanCurrencyTermsResponse: {
+            /** @description The Loan's currency. */
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The least that can be lent.
+             * @example 500
+             */
+            minPrincipal?: number;
+            /**
+             * @description The most that can be lent.
+             * @example 50000
+             */
+            maxPrincipal?: number;
+            /**
+             * @description The Late Fee for an Installment, at most the Installment's amount.
+             * @example 25
+             */
+            lateFee?: number;
+            /** @description The rate for each range of terms, shortest first. */
+            rateBands?: components["schemas"]["LoanRateBandResponse"][];
+        };
+        /** @description The fixed rate for terms up to `maxTermMonths`, longer than the previous band's. */
+        LoanRateBandResponse: {
+            /**
+             * Format: int32
+             * @description The longest term in the band, in months.
+             * @example 12
+             */
+            maxTermMonths?: number;
+            /**
+             * @description The fixed yearly interest rate, as a fraction: 0.0999 is 9.99%.
+             * @example 0.0999
+             */
+            annualInterestRate?: number;
+        };
+        /** @description The terms a new Loan is given on. */
+        LoanTermsResponse: {
+            /**
+             * Format: int32
+             * @description The shortest term, in months.
+             * @example 6
+             */
+            minTermMonths?: number;
+            /**
+             * Format: int32
+             * @description The longest term, in months.
+             * @example 60
+             */
+            maxTermMonths?: number;
+            /**
+             * Format: int32
+             * @description The most active Loans a customer can have at once.
+             * @example 2
+             */
+            maxActiveLoans?: number;
+            /**
+             * Format: int32
+             * @description How many days after its due date an unpaid Installment is charged the Late Fee.
+             * @example 5
+             */
+            lateFeeGraceDays?: number;
+            /**
+             * @description Added to the Loan's rate for penalty interest on Overdue Installments, as a fraction: 0.05 is 5 percentage points.
+             * @example 0.05
+             */
+            penaltyInterestMargin?: number;
+            /** @description The terms for each currency a Loan can be taken in. */
+            currencies?: components["schemas"]["LoanCurrencyTermsResponse"][];
+        };
+        /** @description What a Loan with these values would cost, worked out as applying for it would. */
+        LoanPreviewResponse: {
+            /** @description The Loan's currency. */
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The amount lent.
+             * @example 12000
+             */
+            principal?: number;
+            /**
+             * Format: int32
+             * @description The number of monthly Installments.
+             * @example 24
+             */
+            termMonths?: number;
+            /**
+             * @description The fixed yearly interest rate for the term, as a fraction: 0.1299 is 12.99%.
+             * @example 0.1299
+             */
+            annualInterestRate?: number;
+            /**
+             * @description Each Installment's amount but the last.
+             * @example 570.47
+             */
+            installmentAmount?: number;
+            /**
+             * @description The last Installment's amount: it takes the rounding remainder, so it can differ by a few cents.
+             * @example 570.49
+             */
+            lastInstallmentAmount?: number;
+            /**
+             * @description The interest of all Installments together.
+             * @example 1691.3
+             */
+            totalInterest?: number;
+            /**
+             * @description The principal plus the total interest: what all Installments add up to, without late fees or penalty interest.
+             * @example 13691.3
+             */
+            totalRepayment?: number;
+        };
         PagedModelDebitCardRetrieveResponse: {
             content: components["schemas"]["DebitCardRetrieveResponse"][];
             page: components["schemas"]["PageMetadata"];
@@ -3782,6 +3977,47 @@ export interface components {
         PagedModelCreditStatementResponse: {
             content: components["schemas"]["CreditStatementResponse"][];
             page: components["schemas"]["PageMetadata"];
+        };
+        /** @description The terms of a new credit card in one currency. */
+        CreditCardCurrencyTermsResponse: {
+            /** @description The card's currency. */
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The credit limit a new card gets: the most that can be owed on it.
+             * @example 5000
+             */
+            creditLimit?: number;
+            /**
+             * @description The yearly interest rate, as a fraction: 0.2499 is 24.99%.
+             * @example 0.2499
+             */
+            annualInterestRate?: number;
+            /**
+             * @description The least a minimum payment is, unless the closing balance is lower.
+             * @example 25
+             */
+            minimumPaymentFloor?: number;
+            /**
+             * @description The Late Fee charged when a statement's minimum payment is missed.
+             * @example 25
+             */
+            lateFee?: number;
+        };
+        /** @description The terms a new credit card is issued on. */
+        CreditCardTermsResponse: {
+            /**
+             * @description The share of a statement's closing balance that its minimum payment is, as a fraction: 0.03 is 3%.
+             * @example 0.03
+             */
+            minimumPaymentPercent?: number;
+            /**
+             * Format: int32
+             * @description How many days after its statement date a statement's minimum payment is due.
+             * @example 25
+             */
+            paymentDueDays?: number;
+            /** @description The terms for each currency a card can be issued in. */
+            currencies?: components["schemas"]["CreditCardCurrencyTermsResponse"][];
         };
         /** @description An Authorization, from the side of the customer: `DEBIT` items are made with their cards, `CREDIT` items are to their Deposit Accounts as a merchant. Each item's `direction` tells which. */
         CardAuthorizationListItem: components["schemas"]["CardAuthorizationResponse"] | components["schemas"]["MerchantCardAuthorizationResponse"];
@@ -4945,6 +5181,8 @@ export interface operations {
     getCreditCards: {
         parameters: {
             query?: {
+                /** @description Only cards in these statuses; repeat it for several, as in `?status=FROZEN&status=INACTIVE`. Left out, cards of every status are listed. */
+                status?: components["schemas"]["CardStatus"][];
                 /** @description Zero-based page index (0..N) */
                 page?: number;
                 /** @description The size of the page to be returned */
@@ -7290,9 +7528,108 @@ export interface operations {
             };
         };
     };
+    getLoanTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The terms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanTermsResponse"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    previewLoan: {
+        parameters: {
+            query: {
+                /**
+                 * @description The Loan's currency.
+                 * @example USD
+                 */
+                currency: components["schemas"]["CurrencyCode"];
+                /**
+                 * @description The amount to borrow, with at most 2 decimals.
+                 * @example 12000
+                 */
+                principal: number;
+                /**
+                 * @description The number of monthly Installments.
+                 * @example 24
+                 */
+                termMonths: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanPreviewResponse"];
+                };
+            };
+            /** @description A value is missing or invalid, or the term or principal is outside the bank's range. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     getDebitCards: {
         parameters: {
             query?: {
+                /** @description Only cards in these statuses; repeat it for several, as in `?status=FROZEN&status=INACTIVE`. Left out, cards of every status are listed. */
+                status?: components["schemas"]["CardStatus"][];
                 /** @description Zero-based page index (0..N) */
                 page?: number;
                 /** @description The size of the page to be returned */
@@ -7769,6 +8106,42 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditCardTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The terms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditCardTermsResponse"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An unexpected error occurred. */
             500: {

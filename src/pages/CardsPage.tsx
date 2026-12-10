@@ -18,7 +18,12 @@ import {
 } from '@/api/cards';
 import { isApiError } from '@/api/client';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
-import { CURRENCIES, type CurrencyCode } from '@/lib/format';
+import {
+  CURRENCIES,
+  formatCurrency,
+  formatPercent,
+  type CurrencyCode,
+} from '@/lib/format';
 import { CURRENCY_LABELS } from '@/lib/enums';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -116,6 +121,21 @@ export function CardsPage() {
     queryFn: () => cardsApi.listCreditCards({ page: 0, size: 100 }),
   });
 
+  const creditCardTermsQuery = useQuery({
+    queryKey: ['credit-cards', 'terms'],
+    queryFn: cardsApi.getCreditCardTerms,
+    enabled: issueCreditOpen,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const selectedCreditCurrencyTerms = useMemo(
+    () =>
+      creditCardTermsQuery.data?.currencies?.find(
+        (c) => c.currency === creditCurrency,
+      ),
+    [creditCardTermsQuery.data, creditCurrency],
+  );
+
   const accounts = accountsQuery.data ?? [];
   const activeCurrentAccounts = useMemo(
     () => accounts.filter((a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT'),
@@ -193,6 +213,8 @@ export function CardsPage() {
       if (vars.status === 'ACTIVE') {
         toast.success('Card is now active.');
       } else {
+        const targetStatus =
+          vars.status === 'FROZEN' ? 'inactive_frozen' : 'blocked_closed';
         const message =
           vars.status === 'FROZEN'
             ? 'Card frozen.'
@@ -204,7 +226,9 @@ export function CardsPage() {
             label: 'View in All cards',
             onClick: () =>
               navigate(
-                vars.kind === 'credit' ? '/cards/all?tab=credit' : '/cards/all',
+                vars.kind === 'credit'
+                  ? `/cards/all?tab=credit&status=${targetStatus}`
+                  : `/cards/all?status=${targetStatus}`,
               ),
           },
         });
@@ -374,8 +398,8 @@ export function CardsPage() {
               <Link
                 to={
                   pendingActivationCards[0]?.kind === 'credit'
-                    ? '/cards/all?tab=credit'
-                    : '/cards/all'
+                    ? '/cards/all?tab=credit&status=inactive_frozen'
+                    : '/cards/all?status=inactive_frozen'
                 }
               >
                 View
@@ -400,7 +424,7 @@ export function CardsPage() {
             <div className="flex flex-wrap items-center gap-4 text-xs">
               {totalFrozenInactiveCount > 0 && (
                 <Link
-                  to="/cards/all"
+                  to="/cards/all?status=inactive_frozen"
                   className="font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
                 >
                   Frozen / Inactive ({totalFrozenInactiveCount})
@@ -408,7 +432,7 @@ export function CardsPage() {
               )}
               {totalBlockedClosedCount > 0 && (
                 <Link
-                  to="/cards/all"
+                  to="/cards/all?status=blocked_closed"
                   className="font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
                 >
                   Blocked / Closed ({totalBlockedClosedCount})
@@ -825,6 +849,69 @@ export function CardsPage() {
                 </SelectContent>
               </Select>
             </div>
+
+            {creditCardTermsQuery.isLoading ? (
+              <Skeleton className="h-36 w-full rounded-lg" />
+            ) : creditCardTermsQuery.isError ? (
+              <RetryCountdownAlert error={creditCardTermsQuery.error} />
+            ) : selectedCreditCurrencyTerms ? (
+              <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2 text-xs">
+                <p className="font-semibold uppercase tracking-wider text-[#94A3B8]">
+                  {creditCurrency} credit card terms
+                </p>
+                <div className="space-y-1.5 tabular-nums">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[#94A3B8]">Credit limit</span>
+                    <span className="font-semibold text-[#F8FAFC]">
+                      {formatCurrency(
+                        selectedCreditCurrencyTerms.creditLimit,
+                        creditCurrency,
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[#94A3B8]">Annual interest rate (APR)</span>
+                    <span className="font-medium text-[#F8FAFC]">
+                      {formatPercent(
+                        (selectedCreditCurrencyTerms.annualInterestRate ?? 0) * 100,
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[#94A3B8]">Minimum payment</span>
+                    <span className="font-medium text-[#F8FAFC]">
+                      {formatPercent(
+                        (creditCardTermsQuery.data?.minimumPaymentPercent ?? 0) * 100,
+                      )}{' '}
+                      (min{' '}
+                      {formatCurrency(
+                        selectedCreditCurrencyTerms.minimumPaymentFloor,
+                        creditCurrency,
+                      )}
+                      )
+                    </span>
+                  </div>
+                  {creditCardTermsQuery.data?.paymentDueDays !== undefined && (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[#94A3B8]">Payment due</span>
+                      <span className="font-medium text-[#F8FAFC]">
+                        {creditCardTermsQuery.data.paymentDueDays} days after
+                        statement
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[#94A3B8]">Late fee</span>
+                    <span className="font-medium text-[#F8FAFC]">
+                      {formatCurrency(
+                        selectedCreditCurrencyTerms.lateFee,
+                        creditCurrency,
+                      )}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
           <DialogFooter>
             <Button
