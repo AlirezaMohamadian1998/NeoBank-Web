@@ -99,12 +99,11 @@ export function CloseAccountModal({
       return;
     }
 
-    if (!wasOpen && eligiblePayoutAccounts.length > 0) {
-      const sameCurrency = eligiblePayoutAccounts.find(
-        (a) => a.currency === account?.currency,
-      );
+    if (!wasOpen) {
       setPayoutAccountNumber(
-        sameCurrency?.accountNumber ?? eligiblePayoutAccounts[0]?.accountNumber ?? '',
+        eligiblePayoutAccounts.length === 1
+          ? (eligiblePayoutAccounts[0]?.accountNumber ?? '')
+          : '',
       );
     }
   }, [open, account?.currency, eligiblePayoutAccounts, resetIdempotency]);

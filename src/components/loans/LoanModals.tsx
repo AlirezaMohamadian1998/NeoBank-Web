@@ -541,14 +541,24 @@ export function LoanPayoffModal({
 
   useEffect(() => {
     if (!open || !loan?.loanReference) {
+      setPayoffAccountNumber('');
       setQuote(null);
       setQuoteExpired(false);
       idempotency.reset();
       return;
     }
-    setPayoffAccountNumber(
-      loan.repaymentAccountNumber ?? eligibleAccounts[0]?.accountNumber ?? '',
-    );
+    const repaymentIsEligible =
+      Boolean(loan.repaymentAccountNumber) &&
+      eligibleAccounts.some(
+        (a) => a.accountNumber === loan.repaymentAccountNumber,
+      );
+    if (repaymentIsEligible && loan.repaymentAccountNumber) {
+      setPayoffAccountNumber(loan.repaymentAccountNumber);
+    } else if (eligibleAccounts.length === 1) {
+      setPayoffAccountNumber(eligibleAccounts[0]?.accountNumber ?? '');
+    } else {
+      setPayoffAccountNumber('');
+    }
     quoteMutation.mutate(loan.loanReference);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, loan?.loanReference]);

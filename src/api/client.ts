@@ -181,7 +181,7 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
     errors: problem?.errors ?? {},
     retryAfterSeconds,
     isNetworkError: false,
-    isUncertain: response.status === 503,
+    isUncertain: response.status === 503 && retryAfterSeconds !== undefined,
   });
 }
 
@@ -237,6 +237,12 @@ export async function apiRequest<T = void>(
         isNetworkError: true,
         isUncertain: true,
       });
+    }
+
+    // Auto-refresh stale CSRF token once on 403 for mutating requests (preserving Idempotency-Key)
+    if (response.status === 403 && isMutating && attempt === 0) {
+      await ensureCsrfToken(true);
+      return execute(1);
     }
 
     // Handle 503 with Retry-After: retry at most once quietly with the exact same Idempotency-Key.

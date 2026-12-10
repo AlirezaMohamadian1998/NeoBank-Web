@@ -38,8 +38,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     return onUnauthorized(() => {
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
       queryClient.clear();
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
       navigate('/login', { replace: true });
     });
   }, [queryClient, navigate]);
@@ -54,8 +54,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Clear client state even if session already expired
     } finally {
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
       queryClient.clear();
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
       navigate('/login', { replace: true });
     }
   }, [queryClient, navigate]);
