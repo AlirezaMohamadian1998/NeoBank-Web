@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
+  ArrowRight,
   Ban,
   ExternalLink,
   FileText,
@@ -90,6 +91,7 @@ export function DebitCardPanel({
   const isBlocked = card.status === 'BLOCKED';
   const isClosed = card.status === 'CLOSED';
   const spendingDisabled = isBlocked || isClosed;
+  const hasRow1Actions = isActive || !spendingDisabled || isFrozen;
 
   const dailyLimit = card.spendingLimits?.dailyLimit ?? 0;
   const spentToday = card.spendingLimits?.spentToday ?? 0;
@@ -97,8 +99,8 @@ export function DebitCardPanel({
     dailyLimit > 0 ? Math.min(100, (spentToday / dailyLimit) * 100) : 0;
 
   return (
-    <Card className="overflow-hidden">
-      <CardContent className="p-5 space-y-4">
+    <Card className="overflow-hidden flex flex-col">
+      <CardContent className="p-5 flex-1 flex flex-col gap-4">
         <VirtualCardVisual
           kind="debit"
           lastFourDigits={card.lastFourDigits}
@@ -149,60 +151,81 @@ export function DebitCardPanel({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          {isActive && (
-            <Button size="sm" onClick={onPay}>
-              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-              Pay
-            </Button>
-          )}
+        {/* Two-row action layout */}
+        <div className="mt-auto space-y-3 pt-1">
+          {/* Row 1: Everyday card controls */}
+          {hasRow1Actions && (
+            <div className="flex flex-wrap items-center gap-2">
+              {isActive && (
+                <Button size="sm" onClick={onPay}>
+                  <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                  Pay
+                </Button>
+              )}
 
-          {!spendingDisabled && (
-            <Button size="sm" variant="outline" onClick={onEditLimits}>
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-              Limits
-            </Button>
-          )}
+              {!spendingDisabled && (
+                <Button size="sm" variant="outline" onClick={onEditLimits}>
+                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                  Limits
+                </Button>
+              )}
 
-          {(isActive || isFrozen) && (
-            <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-xs">
-              <Snowflake className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
-              <span className="font-medium text-[#F8FAFC]">
-                {isFrozen ? 'Frozen' : 'Freeze'}
-              </span>
-              <Switch
-                aria-label={`Freeze debit card ending in ${card.lastFourDigits}`}
-                checked={isFrozen}
-                disabled={isUpdatingStatus}
-                onCheckedChange={onToggleFreeze}
-              />
+              {(isActive || isFrozen) && (
+                <div className="inline-flex h-8 items-center gap-2 rounded-md border border-white/10 bg-[#161F31] px-2.5 text-xs">
+                  <Snowflake className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
+                  <span className="font-medium text-[#F8FAFC]">
+                    {isFrozen ? 'Frozen' : 'Freeze'}
+                  </span>
+                  <Switch
+                    aria-label={`Freeze debit card ending in ${card.lastFourDigits}`}
+                    checked={isFrozen}
+                    disabled={isUpdatingStatus}
+                    onCheckedChange={onToggleFreeze}
+                  />
+                </div>
+              )}
             </div>
           )}
 
-          {!isClosed && (
-            <div className="ml-auto flex items-center gap-1">
-              {!isBlocked && (
+          {/* Row 2: Account link (left) + Block & Close lifecycle actions (right) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-3">
+            {card.fundingAccountNumber ? (
+              <Link
+                to={`/transactions?accountNumber=${encodeURIComponent(card.fundingAccountNumber)}`}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
+              >
+                Account transactions
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            ) : (
+              <span />
+            )}
+
+            {!isClosed && (
+              <div className="flex items-center gap-1 shrink-0">
+                {!isBlocked && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2.5 text-xs text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
+                    onClick={onBlock}
+                  >
+                    <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                    Block
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
-                  onClick={onBlock}
+                  className="h-8 px-2.5 text-xs text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
+                  onClick={onClose}
                 >
-                  <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                  Block
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Close
                 </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
-                onClick={onClose}
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Close
-              </Button>
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -236,6 +259,7 @@ export function CreditCardPanel({
   onBlock,
   onClose,
 }: CreditCardPanelProps) {
+  const location = useLocation();
   const currency = card.currency || 'USD';
   const isActive = card.status === 'ACTIVE';
   const isFrozen = card.status === 'FROZEN';
@@ -247,9 +271,13 @@ export function CreditCardPanel({
   const amountOwed = Math.max(0, rawBalance);
   const creditSurplus = rawBalance < 0 ? Math.abs(rawBalance) : 0;
 
+  const creditAccountPath = card.cardReference
+    ? `/credit-accounts/${encodeURIComponent(card.cardReference)}`
+    : null;
+
   return (
-    <Card className="overflow-hidden">
-      <CardContent className="p-5 space-y-4">
+    <Card className="overflow-hidden flex flex-col">
+      <CardContent className="p-5 flex-1 flex flex-col gap-4">
         <VirtualCardVisual
           kind="credit"
           lastFourDigits={card.lastFourDigits}
@@ -261,12 +289,13 @@ export function CreditCardPanel({
           onToggleFreeze={onToggleFreeze}
         />
 
-        {/* Credit account number + quick link to transactions */}
-        {card.creditAccountNumber && (
+        {/* Credit account number linking to dedicated Credit Account view (never /transactions?accountNumber=...) */}
+        {card.creditAccountNumber && creditAccountPath && (
           <div className="flex items-center justify-between gap-2 text-xs text-[#94A3B8]">
             <span>Credit account</span>
             <Link
-              to={`/transactions?accountNumber=${encodeURIComponent(card.creditAccountNumber)}`}
+              to={creditAccountPath}
+              state={{ from: location.pathname + location.search }}
               className="inline-flex items-center gap-1 font-medium text-[#F8FAFC] tabular-nums hover:underline underline-offset-4"
             >
               {card.creditAccountNumber}
@@ -275,7 +304,7 @@ export function CreditCardPanel({
           </div>
         )}
 
-        {/* Amount owed + Available credit (never a deposit-style "balance") */}
+        {/* Amount owed + Available credit */}
         <div className="grid grid-cols-2 gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-3.5">
           <div>
             <p className="text-xs text-[#94A3B8]">Amount owed</p>
@@ -316,79 +345,97 @@ export function CreditCardPanel({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          {/* Card-spending controls: only when not BLOCKED and not CLOSED */}
-          {isActive && (
-            <Button size="sm" onClick={onPay}>
-              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-              Pay
+        {/* Two-row action layout */}
+        <div className="mt-auto space-y-3 pt-1">
+          {/* Row 1: Everyday card & account actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            {isActive && (
+              <Button size="sm" onClick={onPay}>
+                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                Pay
+              </Button>
+            )}
+
+            {!isClosed && amountOwed > 0 && (
+              <Button size="sm" variant="outline" onClick={onRepay}>
+                Repay
+              </Button>
+            )}
+
+            {!isClosed && creditSurplus > 0 && (
+              <Button size="sm" variant="outline" onClick={onPayout}>
+                Payout
+              </Button>
+            )}
+
+            <Button size="sm" variant="outline" onClick={onStatements}>
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              Statements
             </Button>
-          )}
 
-          {/* Underlying credit-account actions: remain available on BLOCKED cards! */}
-          {!isClosed && amountOwed > 0 && (
-            <Button size="sm" variant="outline" onClick={onRepay}>
-              Repay
-            </Button>
-          )}
+            {!spendingDisabled && (
+              <Button size="sm" variant="outline" onClick={onEditLimits}>
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                Limits
+              </Button>
+            )}
 
-          {!isClosed && creditSurplus > 0 && (
-            <Button size="sm" variant="outline" onClick={onPayout}>
-              Payout
-            </Button>
-          )}
+            {(isActive || isFrozen) && (
+              <div className="inline-flex h-8 items-center gap-2 rounded-md border border-white/10 bg-[#161F31] px-2.5 text-xs">
+                <Snowflake className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
+                <span className="font-medium text-[#F8FAFC]">
+                  {isFrozen ? 'Frozen' : 'Freeze'}
+                </span>
+                <Switch
+                  aria-label={`Freeze credit card ending in ${card.lastFourDigits}`}
+                  checked={isFrozen}
+                  disabled={isUpdatingStatus}
+                  onCheckedChange={onToggleFreeze}
+                />
+              </div>
+            )}
+          </div>
 
-          <Button size="sm" variant="outline" onClick={onStatements}>
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            Statements
-          </Button>
+          {/* Row 2: View credit account (left) + Block & Close lifecycle actions (right) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-3">
+            {creditAccountPath ? (
+              <Link
+                to={creditAccountPath}
+                state={{ from: location.pathname + location.search }}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
+              >
+                View credit account
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            ) : (
+              <span />
+            )}
 
-          {!spendingDisabled && (
-            <Button size="sm" variant="outline" onClick={onEditLimits}>
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-              Limits
-            </Button>
-          )}
-
-          {(isActive || isFrozen) && (
-            <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-xs">
-              <Snowflake className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
-              <span className="font-medium text-[#F8FAFC]">
-                {isFrozen ? 'Frozen' : 'Freeze'}
-              </span>
-              <Switch
-                aria-label={`Freeze credit card ending in ${card.lastFourDigits}`}
-                checked={isFrozen}
-                disabled={isUpdatingStatus}
-                onCheckedChange={onToggleFreeze}
-              />
-            </div>
-          )}
-
-          {!isClosed && (
-            <div className="ml-auto flex items-center gap-1">
-              {!isBlocked && (
+            {!isClosed && (
+              <div className="flex items-center gap-1 shrink-0">
+                {!isBlocked && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2.5 text-xs text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
+                    onClick={onBlock}
+                  >
+                    <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                    Block
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
-                  onClick={onBlock}
+                  className="h-8 px-2.5 text-xs text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
+                  onClick={onClose}
                 >
-                  <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                  Block
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Close
                 </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
-                onClick={onClose}
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Close
-              </Button>
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>

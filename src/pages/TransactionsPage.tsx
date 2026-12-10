@@ -168,12 +168,6 @@ export function TransactionsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All accounts</SelectItem>
-                  {accountNumber !== 'ALL' &&
-                    !accounts.some((a) => a.accountNumber === accountNumber) && (
-                      <SelectItem value={accountNumber}>
-                        Credit account · {accountNumber}
-                      </SelectItem>
-                    )}
                   {accounts.map((acc) => (
                     <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
                       {acc.name ? `${acc.name} · ` : ''}

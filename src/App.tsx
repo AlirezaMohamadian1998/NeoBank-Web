@@ -12,6 +12,7 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { AccountsPage } from '@/pages/AccountsPage';
+import { CreditAccountPage } from '@/pages/CreditAccountPage';
 import { CardsPage } from '@/pages/CardsPage';
 import { AllCardsPage } from '@/pages/AllCardsPage';
 import { LoansPage } from '@/pages/LoansPage';
@@ -50,6 +51,10 @@ export function App() {
               <Route element={<AppShell />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/accounts" element={<AccountsPage />} />
+                <Route
+                  path="/credit-accounts/:cardReference"
+                  element={<CreditAccountPage />}
+                />
                 <Route path="/cards" element={<CardsPage />} />
                 <Route path="/cards/all" element={<AllCardsPage />} />
                 <Route path="/loans" element={<LoansPage />} />

@@ -308,7 +308,7 @@ export function CardsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
             Cards
@@ -318,28 +318,29 @@ export function CardsPage() {
             statements, and authorizations.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {totalCardsCount > 0 && (
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" size="sm">
               <Link to="/cards/all">
                 Show all {totalCardsCount} {totalCardsCount === 1 ? 'card' : 'cards'}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </Button>
           )}
           <Button
             variant="outline"
+            size="sm"
             onClick={() => {
               setDebitFundingAccount(activeCurrentAccounts[0]?.accountNumber ?? '');
               setIssueDebitOpen(true);
             }}
             disabled={activeCurrentAccounts.length === 0}
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Issue debit card
           </Button>
-          <Button onClick={() => setIssueCreditOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
+          <Button size="sm" onClick={() => setIssueCreditOpen(true)}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Issue credit card
           </Button>
         </div>

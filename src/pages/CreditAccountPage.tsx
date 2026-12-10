@@ -1,0 +1,533 @@
+import { useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  FileText,
+  Trash2,
+} from 'lucide-react';
+import { accountsApi } from '@/api/accounts';
+import { cardsApi, type CreditStatementResponse } from '@/api/cards';
+import { formatCurrency, formatDateOnly, formatPercent } from '@/lib/format';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+} from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyState } from '@/components/EmptyState';
+import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
+import { TransactionRow } from '@/components/TransactionRow';
+import { TransactionDetailDrawer } from '@/components/transactions/TransactionDetailDrawer';
+import {
+  CloseCreditCardModal,
+  CreditCardPayoutModal,
+  CreditCardRepayModal,
+} from '@/components/cards/CreditCardModals';
+
+const PAGE_SIZE = 20;
+
+export function CreditAccountPage() {
+  const { cardReference } = useParams<{ cardReference: string }>();
+  const location = useLocation();
+  const backTarget =
+    (location.state as { from?: string } | null)?.from || '/cards';
+
+  const [txPage, setTxPage] = useState(0);
+  const [selectedStatement, setSelectedStatement] =
+    useState<CreditStatementResponse | null>(null);
+  const [selectedTxRef, setSelectedTxRef] = useState<string | null>(null);
+
+  const [repayOpen, setRepayOpen] = useState(false);
+  const [payoutOpen, setPayoutOpen] = useState(false);
+  const [closeOpen, setCloseOpen] = useState(false);
+
+  const accountsQuery = useQuery({
+    queryKey: ['accounts'],
+    queryFn: accountsApi.list,
+  });
+
+  const creditCardQuery = useQuery({
+    queryKey: ['credit-cards', cardReference],
+    queryFn: () => cardsApi.getCreditCard(cardReference!),
+    enabled: Boolean(cardReference),
+  });
+
+  const transactionsQuery = useQuery({
+    queryKey: ['credit-cards', cardReference, 'transactions', txPage],
+    queryFn: () =>
+      cardsApi.listCreditCardTransactions(cardReference!, {
+        page: txPage,
+        size: PAGE_SIZE,
+        sort: 'createdAt,desc',
+      }),
+    enabled: Boolean(cardReference),
+  });
+
+  const statementsQuery = useQuery({
+    queryKey: ['credit-cards', cardReference, 'statements'],
+    queryFn: () =>
+      cardsApi.listCreditStatements(cardReference!, { page: 0, size: 24 }),
+    enabled: Boolean(cardReference),
+  });
+
+  const statementLinesQuery = useQuery({
+    queryKey: [
+      'credit-cards',
+      cardReference,
+      'statements',
+      selectedStatement?.statementReference,
+      'lines',
+    ],
+    queryFn: () =>
+      cardsApi.listCreditStatementLines(
+        cardReference!,
+        selectedStatement!.statementReference!,
+        { page: 0, size: 50 },
+      ),
+    enabled:
+      Boolean(cardReference) && Boolean(selectedStatement?.statementReference),
+  });
+
+  const card = creditCardQuery.data;
+  const accounts = accountsQuery.data ?? [];
+  const currency = card?.currency || 'USD';
+  const isClosed = card?.status === 'CLOSED';
+  const rawBalance = card?.balance ?? 0;
+  const amountOwed = Math.max(0, rawBalance);
+  const creditSurplus = rawBalance < 0 ? Math.abs(rawBalance) : 0;
+
+  const txItems = transactionsQuery.data?.content ?? [];
+  const txPageInfo = transactionsQuery.data?.page;
+  const txTotalPages = txPageInfo?.totalPages ?? 1;
+  const txTotalElements = txPageInfo?.totalElements ?? 0;
+
+  const statements = statementsQuery.data?.content ?? [];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link
+          to={backTarget}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back
+        </Link>
+      </div>
+
+      {creditCardQuery.isLoading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Skeleton className="h-28 w-full rounded-xl" />
+            <Skeleton className="h-28 w-full rounded-xl" />
+            <Skeleton className="h-28 w-full rounded-xl" />
+            <Skeleton className="h-28 w-full rounded-xl" />
+          </div>
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </div>
+      ) : creditCardQuery.isError ? (
+        <RetryCountdownAlert error={creditCardQuery.error} />
+      ) : card ? (
+        <>
+          {/* Header + Account-level actions (accessible even on BLOCKED cards) */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                  Credit account · {card.creditAccountNumber}
+                </h1>
+                <StatusBadge status={card.status} />
+              </div>
+              <p className="text-sm text-[#94A3B8] tabular-nums">
+                Linked credit card •••• {card.lastFourDigits} · {currency}
+              </p>
+            </div>
+
+            {!isClosed && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {amountOwed > 0 && (
+                  <Button onClick={() => setRepayOpen(true)}>Repay</Button>
+                )}
+                {creditSurplus > 0 && (
+                  <Button variant="outline" onClick={() => setPayoutOpen(true)}>
+                    Payout credit balance
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  className="text-[#FB7185] border-[#FB7185]/25 hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
+                  onClick={() => setCloseOpen(true)}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Close credit account
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Key credit account figures */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs uppercase tracking-wider">
+                  Amount owed
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                  {formatCurrency(amountOwed, currency)}
+                </p>
+                {creditSurplus > 0 && (
+                  <p className="mt-1 text-xs font-medium text-[#10B981] tabular-nums">
+                    Credit balance: +{formatCurrency(creditSurplus, currency)}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs uppercase tracking-wider">
+                  Available credit
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                  {formatCurrency(card.availableCredit, currency)}
+                </p>
+                <p className="mt-1 text-xs text-[#94A3B8] tabular-nums">
+                  Credit limit: {formatCurrency(card.creditLimit, currency)}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs uppercase tracking-wider">
+                  Annual interest rate
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                  {formatPercent((card.annualInterestRate ?? 0) * 100)}
+                </p>
+                <p className="mt-1 text-xs text-[#94A3B8]">APR</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs uppercase tracking-wider">
+                  Next statement date
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                  {!isClosed && card.nextStatementDate
+                    ? formatDateOnly(card.nextStatementDate)
+                    : '—'}
+                </p>
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  {isClosed ? 'Account closed' : 'Monthly billing cycle'}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Transactions & Statements tabs (no filter clutter) */}
+          <Tabs defaultValue="transactions">
+            <TabsList>
+              <TabsTrigger value="transactions">Transactions</TabsTrigger>
+              <TabsTrigger value="statements">
+                Statements ({statements.length})
+              </TabsTrigger>
+            </TabsList>
+
+            {/* Transactions Tab */}
+            <TabsContent value="transactions">
+              <Card className="overflow-hidden">
+                {transactionsQuery.isLoading ? (
+                  <div className="divide-y divide-white/[0.08]">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <div key={i} className="p-4">
+                        <Skeleton className="h-10 w-full rounded-lg" />
+                      </div>
+                    ))}
+                  </div>
+                ) : transactionsQuery.isError ? (
+                  <div className="p-4">
+                    <RetryCountdownAlert error={transactionsQuery.error} />
+                  </div>
+                ) : txItems.length === 0 ? (
+                  <div className="p-6">
+                    <EmptyState
+                      className="border-0 py-8"
+                      icon={<ArrowLeftRight className="h-5 w-5" />}
+                      title="No credit account transactions yet"
+                      description="Purchases, repayments, refunds, interest, and fees on this credit account will appear here."
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <div className="divide-y divide-white/[0.08]">
+                      {txItems.map((item) => (
+                        <TransactionRow
+                          key={item.entryReference}
+                          item={item}
+                          onSelect={(selected) => {
+                            if (selected.transactionReference) {
+                              setSelectedTxRef(selected.transactionReference);
+                            }
+                          }}
+                        />
+                      ))}
+                    </div>
+
+                    {txTotalPages > 1 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] px-4 py-3 text-xs text-[#94A3B8]">
+                        <span className="tabular-nums">
+                          Showing {txItems.length} of {txTotalElements} · Page{' '}
+                          {txPage + 1} of {txTotalPages}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={txPage === 0}
+                            onClick={() => setTxPage((p) => Math.max(0, p - 1))}
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                            Previous
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={txPage + 1 >= txTotalPages}
+                            onClick={() => setTxPage((p) => p + 1)}
+                          >
+                            Next
+                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </Card>
+            </TabsContent>
+
+            {/* Statements Tab */}
+            <TabsContent value="statements" className="space-y-4">
+              {selectedStatement ? (
+                <div className="space-y-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedStatement(null)}
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    All statements
+                  </Button>
+
+                  <Card>
+                    <CardContent className="p-6 space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-base font-semibold text-[#F8FAFC]">
+                          Statement · {formatDateOnly(selectedStatement.periodStart)} –{' '}
+                          {formatDateOnly(selectedStatement.statementDate)}
+                        </h2>
+                        <span className="text-xs text-[#94A3B8]">
+                          Due {formatDateOnly(selectedStatement.dueDate)}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-4 text-xs tabular-nums sm:grid-cols-3">
+                        <div>
+                          <p className="text-[#94A3B8]">Closing balance</p>
+                          <p className="mt-0.5 text-base font-semibold text-[#F8FAFC]">
+                            {formatCurrency(
+                              selectedStatement.closingBalance,
+                              selectedStatement.currency,
+                            )}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[#94A3B8]">Minimum payment</p>
+                          <p className="mt-0.5 text-base font-semibold text-[#F8FAFC]">
+                            {formatCurrency(
+                              selectedStatement.minimumPayment,
+                              selectedStatement.currency,
+                            )}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[#94A3B8]">Opening balance</p>
+                          <p className="mt-0.5 font-medium text-[#F8FAFC]">
+                            {formatCurrency(
+                              selectedStatement.openingBalance,
+                              selectedStatement.currency,
+                            )}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[#94A3B8]">Average daily balance</p>
+                          <p className="mt-0.5 font-medium text-[#F8FAFC]">
+                            {formatCurrency(
+                              selectedStatement.averageDailyBalance,
+                              selectedStatement.currency,
+                            )}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[#94A3B8]">Interest charged</p>
+                          <p className="mt-0.5 font-medium text-[#F8FAFC]">
+                            {formatCurrency(
+                              selectedStatement.interestCharged,
+                              selectedStatement.currency,
+                            )}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[#94A3B8]">Late fee charged</p>
+                          <p className="mt-0.5 font-medium text-[#F8FAFC]">
+                            {formatCurrency(
+                              selectedStatement.lateFeeCharged,
+                              selectedStatement.currency,
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+                          Statement lines
+                        </h3>
+                        {statementLinesQuery.isLoading ? (
+                          <div className="space-y-2">
+                            <Skeleton className="h-14 w-full rounded-lg" />
+                            <Skeleton className="h-14 w-full rounded-lg" />
+                          </div>
+                        ) : statementLinesQuery.isError ? (
+                          <RetryCountdownAlert error={statementLinesQuery.error} />
+                        ) : (statementLinesQuery.data?.content.length ?? 0) === 0 ? (
+                          <p className="rounded-lg border border-dashed border-white/10 p-4 text-center text-xs text-[#94A3B8]">
+                            No line items on this statement.
+                          </p>
+                        ) : (
+                          <div className="divide-y divide-white/[0.08] rounded-lg border border-white/[0.08] bg-[#090D16]/60">
+                            {statementLinesQuery.data?.content.map((line) => (
+                              <TransactionRow
+                                key={line.entryReference}
+                                item={line}
+                                onSelect={(selected) => {
+                                  if (selected.transactionReference) {
+                                    setSelectedTxRef(selected.transactionReference);
+                                  }
+                                }}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              ) : statementsQuery.isLoading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-20 w-full rounded-xl" />
+                  <Skeleton className="h-20 w-full rounded-xl" />
+                </div>
+              ) : statementsQuery.isError ? (
+                <RetryCountdownAlert error={statementsQuery.error} />
+              ) : statements.length === 0 ? (
+                <EmptyState
+                  icon={<FileText className="h-5 w-5" />}
+                  title="No statements yet"
+                  description="Monthly statements appear here once your first billing cycle closes."
+                />
+              ) : (
+                <div className="space-y-3">
+                  {statements.map((stmt) => (
+                    <button
+                      key={stmt.statementReference}
+                      type="button"
+                      onClick={() => setSelectedStatement(stmt)}
+                      className="w-full cursor-pointer rounded-xl border border-white/[0.08] bg-[#111827] p-4 text-left transition-colors hover:bg-[#161F31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-[#F8FAFC]">
+                            {formatDateOnly(stmt.periodStart)} –{' '}
+                            {formatDateOnly(stmt.statementDate)}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[#94A3B8]">
+                            Due {formatDateOnly(stmt.dueDate)} · Min{' '}
+                            <span className="tabular-nums font-medium text-[#F8FAFC]">
+                              {formatCurrency(stmt.minimumPayment, stmt.currency)}
+                            </span>
+                          </p>
+                        </div>
+                        <div className="text-right tabular-nums">
+                          <p className="text-sm font-semibold text-[#F8FAFC]">
+                            {formatCurrency(stmt.closingBalance, stmt.currency)}
+                          </p>
+                          <p className="text-xs text-[#94A3B8]">Closing balance</p>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+
+          {/* Modals & Drawers */}
+          <CreditCardRepayModal
+            card={card}
+            accounts={accounts}
+            open={repayOpen}
+            onOpenChange={setRepayOpen}
+          />
+
+          <CreditCardPayoutModal
+            card={card}
+            accounts={accounts}
+            open={payoutOpen}
+            onOpenChange={setPayoutOpen}
+          />
+
+          <CloseCreditCardModal
+            card={card}
+            accounts={accounts}
+            open={closeOpen}
+            onOpenChange={setCloseOpen}
+          />
+
+          <TransactionDetailDrawer
+            transactionReference={selectedTxRef}
+            open={Boolean(selectedTxRef)}
+            onOpenChange={(open) => {
+              if (!open) setSelectedTxRef(null);
+            }}
+            onSelectReference={(ref) => setSelectedTxRef(ref)}
+          />
+        </>
+      ) : (
+        <div className="flex items-center gap-2 text-sm text-[#94A3B8]">
+          <CreditCard className="h-4 w-4" />
+          Credit account not found.
+        </div>
+      )}
+    </div>
+  );
+}

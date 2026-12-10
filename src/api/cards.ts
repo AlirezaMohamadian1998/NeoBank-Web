@@ -62,6 +62,21 @@ export const cardsApi = {
   listCreditCards: (query?: { page?: number; size?: number }) =>
     apiRequest<PagedCreditCards>('/api/credit-cards', { method: 'GET', query }),
 
+  getCreditCard: (cardReference: string) =>
+    apiRequest<CreditCardRetrieveResponse>(
+      `/api/credit-cards/${encodeURIComponent(cardReference)}`,
+      { method: 'GET' },
+    ),
+
+  listCreditCardTransactions: (
+    cardReference: string,
+    query?: { page?: number; size?: number; sort?: string },
+  ) =>
+    apiRequest<PagedTransactions>(
+      `/api/credit-cards/${encodeURIComponent(cardReference)}/transactions`,
+      { method: 'GET', query },
+    ),
+
   issueCreditCard: (body: CreditCardIssueRequest, idempotencyKey: string) =>
     apiRequest<CreditCardIssueResponse>('/api/credit-cards', {
       method: 'POST',

@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
+  ArrowRight,
   ArrowUpRight,
+  CreditCard,
+  List,
   Percent,
   Plus,
   Snowflake,
@@ -16,6 +20,7 @@ import {
   type AccountResponse,
   type SavingsInterestRateResponse,
 } from '@/api/accounts';
+import { cardsApi, type CreditCardRetrieveResponse } from '@/api/cards';
 import { isApiError } from '@/api/client';
 import { formatCurrency, formatDateOnly, formatPercent } from '@/lib/format';
 import { getAccountTypeLabel } from '@/lib/enums';
@@ -43,6 +48,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import { OpenAccountModal } from '@/components/accounts/OpenAccountModal';
 import { CloseAccountModal } from '@/components/accounts/CloseAccountModal';
+import { AccountTransactionsSheet } from '@/components/accounts/AccountTransactionsSheet';
 import {
   MoneyMovementModal,
   type MoneyMovementKind,
@@ -57,6 +63,8 @@ export function AccountsPage() {
 
   const [openModal, setOpenModal] = useState(false);
   const [closingAccount, setClosingAccount] = useState<AccountResponse | null>(null);
+  const [transactionsAccount, setTransactionsAccount] =
+    useState<AccountResponse | null>(null);
   const [movementModal, setMovementModal] = useState<{
     open: boolean;
     kind: MoneyMovementKind;
@@ -66,6 +74,11 @@ export function AccountsPage() {
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
     queryFn: accountsApi.list,
+  });
+
+  const creditCardsQuery = useQuery({
+    queryKey: ['credit-cards'],
+    queryFn: () => cardsApi.listCreditCards({ page: 0, size: 100 }),
   });
 
   const ratesQuery = useQuery({
@@ -98,6 +111,7 @@ export function AccountsPage() {
   });
 
   const accounts = accountsQuery.data ?? [];
+  const creditAccounts = creditCardsQuery.data?.content ?? [];
 
   const filteredAccounts = useMemo(() => {
     return accounts.filter((a) => {
@@ -120,8 +134,8 @@ export function AccountsPage() {
             Accounts
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Manage your Current and Savings deposit accounts and review tiered savings
-            interest schedules.
+            Manage your deposit accounts, credit accounts, and tiered savings interest
+            schedules.
           </p>
         </div>
         <Button onClick={() => setOpenModal(true)}>
@@ -133,10 +147,13 @@ export function AccountsPage() {
       <Tabs defaultValue="accounts">
         <TabsList>
           <TabsTrigger value="accounts">Deposit accounts</TabsTrigger>
+          <TabsTrigger value="credit">
+            Credit accounts ({creditAccounts.length})
+          </TabsTrigger>
           <TabsTrigger value="rates">Savings interest rates</TabsTrigger>
         </TabsList>
 
-        {/* Deposit Accounts Tab */}
+        {/* ─── DEPOSIT ACCOUNTS TAB ───────────────────────────────────────── */}
         <TabsContent value="accounts" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
@@ -212,7 +229,7 @@ export function AccountsPage() {
                 return (
                   <Card
                     key={account.accountNumber}
-                    className={isClosed ? 'opacity-75' : undefined}
+                    className={`flex flex-col ${isClosed ? 'opacity-75' : ''}`}
                   >
                     <CardHeader className="pb-3">
                       <div className="flex items-start justify-between gap-2">
@@ -221,16 +238,26 @@ export function AccountsPage() {
                             {account.name ||
                               `${getAccountTypeLabel(account.accountType)} account`}
                           </CardTitle>
-                          <CardDescription className="mt-1 text-xs tabular-nums">
-                            {getAccountTypeLabel(account.accountType)} ·{' '}
-                            {account.currency} · {account.accountNumber}
+                          <CardDescription className="mt-1 text-xs tabular-nums flex flex-wrap items-center gap-1">
+                            <span>
+                              {getAccountTypeLabel(account.accountType)} ·{' '}
+                              {account.currency} ·
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setTransactionsAccount(account)}
+                              className="cursor-pointer font-medium text-[#CBD5E1] hover:text-[#F8FAFC] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] rounded-xs"
+                              title="View transactions for this account"
+                            >
+                              {account.accountNumber}
+                            </button>
                           </CardDescription>
                         </div>
                         <StatusBadge status={account.status} />
                       </div>
                     </CardHeader>
 
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 flex-1">
                       <div>
                         <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                           {formatCurrency(account.availableBalance, account.currency)}
@@ -296,86 +323,103 @@ export function AccountsPage() {
                       )}
                     </CardContent>
 
-                    {!isClosed && (
-                      <CardFooter className="flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-4">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!isActive}
-                          onClick={() =>
-                            setMovementModal({
-                              open: true,
-                              kind: 'deposit',
-                              accountNumber: account.accountNumber,
-                            })
-                          }
-                        >
-                          <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                          Deposit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!isActive}
-                          onClick={() =>
-                            setMovementModal({
-                              open: true,
-                              kind: 'withdrawal',
-                              accountNumber: account.accountNumber,
-                            })
-                          }
-                        >
-                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          Withdraw
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!isActive}
-                          onClick={() =>
-                            setMovementModal({
-                              open: true,
-                              kind: 'transfer',
-                              accountNumber: account.accountNumber,
-                            })
-                          }
-                        >
-                          <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          Transfer
-                        </Button>
-
-                        <div className="ml-auto flex items-center gap-2">
+                    <CardFooter className="flex flex-col items-stretch gap-3 border-t border-white/[0.08] pt-4">
+                      {!isClosed && (
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             size="sm"
-                            variant="ghost"
-                            disabled={isFreezingThis}
+                            variant="outline"
+                            disabled={!isActive}
                             onClick={() =>
-                              account.accountNumber &&
-                              freezeMutation.mutate({
+                              setMovementModal({
+                                open: true,
+                                kind: 'deposit',
                                 accountNumber: account.accountNumber,
-                                freeze: !isFrozen,
                               })
                             }
                           >
-                            <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
-                            {isFreezingThis
-                              ? 'Updating...'
-                              : isFrozen
-                                ? 'Unfreeze'
-                                : 'Freeze'}
+                            <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                            Deposit
                           </Button>
                           <Button
                             size="sm"
-                            variant="ghost"
-                            className="text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
-                            onClick={() => setClosingAccount(account)}
+                            variant="outline"
+                            disabled={!isActive}
+                            onClick={() =>
+                              setMovementModal({
+                                open: true,
+                                kind: 'withdrawal',
+                                accountNumber: account.accountNumber,
+                              })
+                            }
                           >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Close
+                            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            Withdraw
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={!isActive}
+                            onClick={() =>
+                              setMovementModal({
+                                open: true,
+                                kind: 'transfer',
+                                accountNumber: account.accountNumber,
+                              })
+                            }
+                          >
+                            <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            Transfer
                           </Button>
                         </div>
-                      </CardFooter>
-                    )}
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 px-2 text-xs text-[#94A3B8] hover:text-[#F8FAFC]"
+                          onClick={() => setTransactionsAccount(account)}
+                        >
+                          <List className="h-3.5 w-3.5" aria-hidden="true" />
+                          Transactions
+                        </Button>
+
+                        {!isClosed && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 px-2.5 text-xs"
+                              disabled={isFreezingThis}
+                              onClick={() =>
+                                account.accountNumber &&
+                                freezeMutation.mutate({
+                                  accountNumber: account.accountNumber,
+                                  freeze: !isFrozen,
+                                })
+                              }
+                            >
+                              <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
+                              {isFreezingThis
+                                ? 'Updating...'
+                                : isFrozen
+                                  ? 'Unfreeze'
+                                  : 'Freeze'}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 px-2.5 text-xs text-[#FB7185] hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
+                              onClick={() => setClosingAccount(account)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Close
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </CardFooter>
                   </Card>
                 );
               })}
@@ -383,7 +427,115 @@ export function AccountsPage() {
           )}
         </TabsContent>
 
-        {/* Savings Interest Rates Tab */}
+        {/* ─── CREDIT ACCOUNTS TAB ────────────────────────────────────────── */}
+        <TabsContent value="credit" className="space-y-4">
+          {creditCardsQuery.isLoading ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Skeleton className="h-52 w-full rounded-xl" />
+              <Skeleton className="h-52 w-full rounded-xl" />
+            </div>
+          ) : creditCardsQuery.isError ? (
+            <RetryCountdownAlert error={creditCardsQuery.error} />
+          ) : creditAccounts.length === 0 ? (
+            <EmptyState
+              icon={<CreditCard className="h-5 w-5" />}
+              title="No credit accounts yet"
+              description="Issue a virtual credit card from the Cards section to open a credit account."
+              action={
+                <Button asChild variant="outline">
+                  <Link to="/cards">Go to Cards</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {creditAccounts.map((card: CreditCardRetrieveResponse) => {
+                const currency = card.currency || 'USD';
+                const rawBalance = card.balance ?? 0;
+                const amountOwed = Math.max(0, rawBalance);
+                const creditSurplus = rawBalance < 0 ? Math.abs(rawBalance) : 0;
+                const isClosed = card.status === 'CLOSED';
+
+                return (
+                  <Card
+                    key={card.cardReference}
+                    className={`flex flex-col ${isClosed ? 'opacity-80' : ''}`}
+                  >
+                    <CardHeader className="pb-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <CardTitle className="tabular-nums truncate">
+                            Credit account · {card.creditAccountNumber}
+                          </CardTitle>
+                          <CardDescription className="mt-1 text-xs tabular-nums">
+                            {currency} · Linked card •••• {card.lastFourDigits}
+                          </CardDescription>
+                        </div>
+                        <StatusBadge status={card.status} />
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="space-y-3 flex-1">
+                      <div className="grid grid-cols-2 gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-3.5">
+                        <div>
+                          <p className="text-xs text-[#94A3B8]">Amount owed</p>
+                          <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                            {formatCurrency(amountOwed, currency)}
+                          </p>
+                          {creditSurplus > 0 && (
+                            <p className="mt-0.5 text-xs font-medium text-[#10B981] tabular-nums">
+                              Credit balance: +{formatCurrency(creditSurplus, currency)}
+                            </p>
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-xs text-[#94A3B8]">Available credit</p>
+                          <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                            {formatCurrency(card.availableCredit, currency)}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[#94A3B8] tabular-nums">
+                            Limit {formatCurrency(card.creditLimit, currency)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8] tabular-nums">
+                        <span>
+                          APR:{' '}
+                          <strong className="font-medium text-[#F8FAFC]">
+                            {formatPercent((card.annualInterestRate ?? 0) * 100)}
+                          </strong>
+                        </span>
+                        {!isClosed && card.nextStatementDate && (
+                          <span>
+                            Next statement:{' '}
+                            <strong className="font-medium text-[#F8FAFC]">
+                              {formatDateOnly(card.nextStatementDate)}
+                            </strong>
+                          </span>
+                        )}
+                      </div>
+                    </CardContent>
+
+                    <CardFooter className="border-t border-white/[0.08] pt-4">
+                      <Button asChild variant="outline" size="sm" className="w-full">
+                        <Link
+                          to={`/credit-accounts/${encodeURIComponent(card.cardReference!)}`}
+                          state={{ from: '/accounts' }}
+                        >
+                          View credit account, transactions &amp; statements
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ─── SAVINGS INTEREST RATES TAB ─────────────────────────────────── */}
         <TabsContent value="rates" className="space-y-4">
           {ratesQuery.isLoading ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -466,6 +618,14 @@ export function AccountsPage() {
         defaultAccountNumber={movementModal.accountNumber}
         open={movementModal.open}
         onOpenChange={(open) => setMovementModal((prev) => ({ ...prev, open }))}
+      />
+
+      <AccountTransactionsSheet
+        account={transactionsAccount}
+        open={Boolean(transactionsAccount)}
+        onOpenChange={(open) => {
+          if (!open) setTransactionsAccount(null);
+        }}
       />
     </div>
   );
