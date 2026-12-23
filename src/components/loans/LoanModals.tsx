@@ -239,7 +239,12 @@ export function ApplyLoanModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={mutation.isPending}
+      locked={locked}
+    >
       <DialogContent>
         {submittedApp ? (
           <>
@@ -640,7 +645,12 @@ export function LoanRepaymentModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={mutation.isPending}
+      locked={locked}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Make a loan repayment</DialogTitle>
@@ -969,7 +979,12 @@ export function LoanPayoffModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={payoffMutation.isPending}
+      locked={locked}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Pay off loan in full</DialogTitle>

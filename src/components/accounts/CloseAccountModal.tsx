@@ -174,6 +174,7 @@ export function CloseAccountModal({
     <IdempotentDialog
       open={open}
       onOpenChange={onOpenChange}
+      pending={closeMutation.isPending}
       locked={idempotency.hasUncertainFailure}
     >
       <DialogContent>

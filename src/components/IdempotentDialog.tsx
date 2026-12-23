@@ -4,6 +4,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogDismissDisabledContext,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -13,6 +14,8 @@ import { Button } from '@/components/ui/button';
 interface IdempotentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** True while the idempotent submission request is in flight. */
+  pending: boolean;
   /** True when an idempotent submission failed with an uncertain outcome. */
   locked: boolean;
   children: React.ReactNode;
@@ -20,27 +23,34 @@ interface IdempotentDialogProps {
 
 /**
  * Wraps a Radix Dialog for forms that use an Idempotency-Key.
- * When `locked` is true (after an uncertain failure such as a network drop or
- * 5xx response), intercepts Cancel (via DialogClose), Escape, X, and clicking
- * outside to confirm before discarding the locked Idempotency-Key.
- * When `!locked`, closes immediately with no confirmation.
+ * - While `pending` is true, blocks all user-initiated dismissal (Cancel,
+ *   Escape, X button, outside click) and disables the X close button so the
+ *   in-flight Idempotency-Key cannot be discarded.
+ * - When `locked` is true (after an uncertain failure such as a network drop or
+ *   5xx response), intercepts Cancel (via DialogClose), Escape, X, and clicking
+ *   outside to confirm before discarding the locked Idempotency-Key.
+ * - When neither `pending` nor `locked`, closes immediately with no confirmation.
  */
 export function IdempotentDialog({
   open,
   onOpenChange,
+  pending,
   locked,
   children,
 }: IdempotentDialogProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
-    if (!open || !locked) {
+    if (!open || !locked || pending) {
       setConfirmOpen(false);
     }
-  }, [open, locked]);
+  }, [open, locked, pending]);
 
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
+      if (!nextOpen && pending) {
+        return;
+      }
       if (!nextOpen && locked) {
         setConfirmOpen(true);
         return;
@@ -48,7 +58,7 @@ export function IdempotentDialog({
       setConfirmOpen(false);
       onOpenChange(nextOpen);
     },
-    [locked, onOpenChange],
+    [pending, locked, onOpenChange],
   );
 
   const handleCloseAnyway = useCallback(() => {
@@ -58,9 +68,11 @@ export function IdempotentDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        {children}
-      </Dialog>
+      <DialogDismissDisabledContext.Provider value={pending}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
+          {children}
+        </Dialog>
+      </DialogDismissDisabledContext.Provider>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent

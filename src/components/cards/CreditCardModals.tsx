@@ -186,7 +186,12 @@ export function CreditCardRepayModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={mutation.isPending}
+      locked={locked}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -464,7 +469,12 @@ export function CreditCardPayoutModal({
   const creditBalance = Math.abs(Math.min(0, account?.balance ?? 0));
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={mutation.isPending}
+      locked={locked}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -721,7 +731,12 @@ export function ChangeCreditLimitModal({
   };
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={isPending}
+      locked={locked}
+    >
       <DialogContent>
         {result?.kind === 'lowered' ? (
           <>
@@ -983,7 +998,12 @@ export function ReplaceCreditCardModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={mutation.isPending}
+      locked={locked}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -1159,7 +1179,12 @@ export function CloseCreditCardModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={closeMutation.isPending}
+      locked={locked}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>

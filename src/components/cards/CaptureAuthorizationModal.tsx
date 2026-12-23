@@ -105,7 +105,12 @@ export function CaptureAuthorizationModal({
   };
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={mutation.isPending}
+      locked={locked}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Capture authorization</DialogTitle>

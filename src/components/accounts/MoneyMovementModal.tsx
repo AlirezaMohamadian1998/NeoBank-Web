@@ -324,7 +324,12 @@ export function MoneyMovementModal({
   };
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={submitMutation.isPending}
+      locked={locked}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{copy.title}</DialogTitle>

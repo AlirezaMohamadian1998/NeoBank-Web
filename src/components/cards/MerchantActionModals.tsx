@@ -185,7 +185,12 @@ export function RefundPurchaseModal({
   };
 
   return (
-    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
+    <IdempotentDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      pending={mutation.isPending}
+      locked={locked}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Refund captured purchase</DialogTitle>

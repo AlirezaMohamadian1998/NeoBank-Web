@@ -834,6 +834,7 @@ export function CardsPage() {
       {/* Issue Debit Card Modal */}
       <IdempotentDialog
         open={issueDebitOpen}
+        pending={issueDebitMutation.isPending}
         locked={debitIssueIdem.hasUncertainFailure}
         onOpenChange={(open) => {
           setIssueDebitOpen(open);
@@ -909,6 +910,7 @@ export function CardsPage() {
       {/* Apply for Credit Card Modal (creates PENDING Application) */}
       <IdempotentDialog
         open={applyCreditOpen}
+        pending={applyCreditMutation.isPending}
         locked={creditApplyIdem.hasUncertainFailure}
         onOpenChange={(open) => {
           setApplyCreditOpen(open);
