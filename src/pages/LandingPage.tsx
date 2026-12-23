@@ -10,11 +10,13 @@ import {
 } from 'framer-motion';
 import {
   ArrowRight,
-  Clock,
-  KeyRound,
-  Lock,
+  CheckCircle2,
+  Code2,
+  ExternalLink,
   Menu,
   ShieldCheck,
+  Terminal,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
@@ -22,16 +24,42 @@ import { NeoBankLogo } from '@/components/NeoBankLogo';
 import { Button } from '@/components/ui/button';
 import { HeroCardStage } from '@/components/landing/HeroCardStage';
 import { EngineeringProof } from '@/components/landing/EngineeringProof';
-import { SpotlightBento, SpotlightCard } from '@/components/landing/SpotlightBento';
+import { ArchitectureShowcase } from '@/components/landing/ArchitectureShowcase';
+import {
+  SpotlightBento,
+  SpotlightCard,
+} from '@/components/landing/SpotlightBento';
 import { InteractivePlayground } from '@/components/landing/InteractivePlayground';
 
+const BACKEND_REPO_URL = 'https://github.com/AlirezaMohamadian1998/NeoBank';
+const FRONTEND_REPO_URL =
+  'https://github.com/AlirezaMohamadian1998/NeoBank-Web';
+
 const HEADLINE_LINES = [
-  'Digital banking built on',
-  'ledger-grade precision.',
+  'Core banking engineered',
+  'for ledger-grade correctness.',
+];
+
+const CUSTOMER_JOURNEY_STEPS = [
+  'Create an account via verified email onboarding and manage active sessions',
+  'Open USD, EUR, GBP, and TRY Current & Savings accounts with tiered interest',
+  'Execute cross-currency deposits and transfers with 5-minute Redis FX rate locks',
+  'Simulate 2-step card authorizations, captures, releases, and refunds in Merchant mode',
+  'Apply for personal loans (with live amortization preview), credit cards, and limit increases',
+  'Inspect deep-linked Inbox notifications and your immutable Security Audit Log',
+];
+
+const ADMIN_JOURNEY_STEPS = [
+  'Review pending loan, credit card, and credit limit increase applications oldest first',
+  'Underwrite decisions with live Credit History and 12-month per-currency Cash Flow charts',
+  'Search customers and inspect read-only accounts, cards, statements, and loan schedules',
+  'Audit every double-entry ledger posting, bank Money Summary, and append-only Internal Account',
+  'Filter the global immutable Audit Log across customer and administrator actors',
+  'Monitor Actuator health, Outbox lag, Kafka Dead Letters (with retry), and 11 ShedLock jobs',
 ];
 
 export function LandingPage() {
-  const { isAuthenticated, signOut } = useAuth();
+  const { isCustomer, isAdmin, signOut } = useAuth();
   const prefersReducedMotion = useReducedMotion();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -57,6 +85,12 @@ export function LandingPage() {
   });
   const gridParallaxY = useTransform(scrollY, [0, 700], [0, 70]);
 
+  const portalCta = isAdmin
+    ? { to: '/admin/applications', label: 'Go to Admin Console' }
+    : isCustomer
+      ? { to: '/dashboard', label: 'Go to Dashboard' }
+      : null;
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-screen bg-[#090D16] text-[#F8FAFC] overflow-x-clip">
@@ -76,7 +110,7 @@ export function LandingPage() {
         />
 
         {/* Sticky Glassmorphic Navbar */}
-        <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090D16]/80 backdrop-blur-xl">
+        <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090D16]/85 backdrop-blur-xl">
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
             <Link
               to="/"
@@ -85,30 +119,55 @@ export function LandingPage() {
               <NeoBankLogo />
             </Link>
 
-            <nav className="hidden md:flex items-center gap-7 text-sm text-[#94A3B8]">
-              <a href="#features" className="transition-colors hover:text-[#F8FAFC]">
-                Features
+            <nav className="hidden lg:flex items-center gap-6 text-sm text-[#94A3B8]">
+              <a
+                href="#architecture"
+                className="transition-colors hover:text-[#F8FAFC]"
+              >
+                Architecture
+              </a>
+              <a
+                href="#features"
+                className="transition-colors hover:text-[#F8FAFC]"
+              >
+                Domain
               </a>
               <a
                 href="#multi-currency"
                 className="transition-colors hover:text-[#F8FAFC]"
               >
-                Multi-Currency
+                Playground
               </a>
-              <a href="#security" className="transition-colors hover:text-[#F8FAFC]">
-                Security
+              <a
+                href="#explore"
+                className="transition-colors hover:text-[#F8FAFC]"
+              >
+                How to Explore
+              </a>
+              <a
+                href={BACKEND_REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 transition-colors hover:text-[#F8FAFC]"
+              >
+                GitHub
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
             </nav>
 
-            <div className="hidden md:flex items-center gap-2.5">
-              {isAuthenticated ? (
+            <div className="hidden md:flex items-center gap-2">
+              {portalCta ? (
                 <>
-                  <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void signOut()}
+                  >
                     Sign out
                   </Button>
                   <Button asChild size="sm">
-                    <Link to="/dashboard">
-                      Go to Dashboard
+                    <Link to={portalCta.to}>
+                      {portalCta.label}
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   </Button>
@@ -116,7 +175,10 @@ export function LandingPage() {
               ) : (
                 <>
                   <Button asChild variant="ghost" size="sm">
-                    <Link to="/login">Sign in</Link>
+                    <Link to="/admin/login">Admin Console</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link to="/login">Customer Sign in</Link>
                   </Button>
                   <Button asChild size="sm">
                     <Link to="/signup">Open an account</Link>
@@ -151,32 +213,55 @@ export function LandingPage() {
             <div className="border-t border-white/[0.08] bg-[#0C1220] px-4 py-4 space-y-3 md:hidden">
               <div className="flex flex-col space-y-2 text-sm text-[#94A3B8]">
                 <a
+                  href="#architecture"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="py-1.5 hover:text-[#F8FAFC]"
+                >
+                  Architecture
+                </a>
+                <a
                   href="#features"
                   onClick={() => setMobileNavOpen(false)}
                   className="py-1.5 hover:text-[#F8FAFC]"
                 >
-                  Features
+                  Domain
                 </a>
                 <a
                   href="#multi-currency"
                   onClick={() => setMobileNavOpen(false)}
                   className="py-1.5 hover:text-[#F8FAFC]"
                 >
-                  Multi-Currency
+                  Playground
                 </a>
                 <a
-                  href="#security"
+                  href="#explore"
                   onClick={() => setMobileNavOpen(false)}
                   className="py-1.5 hover:text-[#F8FAFC]"
                 >
-                  Security
+                  How to Explore
+                </a>
+                <a
+                  href={BACKEND_REPO_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="py-1.5 hover:text-[#F8FAFC]"
+                >
+                  Backend on GitHub ↗
+                </a>
+                <a
+                  href={FRONTEND_REPO_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="py-1.5 hover:text-[#F8FAFC]"
+                >
+                  Frontend on GitHub ↗
                 </a>
               </div>
               <div className="flex flex-col gap-2 pt-2 border-t border-white/[0.08]">
-                {isAuthenticated ? (
+                {portalCta ? (
                   <>
                     <Button asChild className="w-full">
-                      <Link to="/dashboard">Go to Dashboard</Link>
+                      <Link to={portalCta.to}>{portalCta.label}</Link>
                     </Button>
                     <Button
                       variant="outline"
@@ -189,10 +274,13 @@ export function LandingPage() {
                 ) : (
                   <>
                     <Button asChild className="w-full">
-                      <Link to="/signup">Open an account</Link>
+                      <Link to="/signup">Customer Portal — Sign up</Link>
                     </Button>
                     <Button asChild variant="outline" className="w-full">
-                      <Link to="/login">Sign in</Link>
+                      <Link to="/login">Customer Sign in</Link>
+                    </Button>
+                    <Button asChild variant="ghost" className="w-full">
+                      <Link to="/admin/login">Admin Console</Link>
                     </Button>
                   </>
                 )}
@@ -201,22 +289,26 @@ export function LandingPage() {
           )}
         </header>
 
-        {/* Atmospheric Hero with 3D Interactive Card Stage */}
-        <section className="mx-auto max-w-6xl px-4 sm:px-6 pt-14 pb-16 sm:pt-20 sm:pb-24">
+        {/* Atmospheric Portfolio Hero with 3D Interactive Card Stage */}
+        <section className="mx-auto max-w-6xl px-4 sm:px-6 pt-12 pb-16 sm:pt-18 sm:pb-24">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
-            {/* Hero copy with staggered masked typography reveal */}
             <div className="lg:col-span-6 space-y-6">
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#111827]/90 px-3.5 py-1.5 text-xs font-medium text-[#94A3B8] backdrop-blur-md"
+                className="flex flex-wrap items-center gap-2"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-                <span>Double-entry core · USD · EUR · GBP · TRY</span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#111827]/90 px-3.5 py-1.5 text-xs font-medium text-[#CBD5E1] backdrop-blur-md">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                  <span>Full-Stack Portfolio Project · Alireza Mohamadian</span>
+                </span>
+                <span className="inline-flex items-center rounded-full border border-[#FBBF24]/25 bg-[rgba(251,191,36,0.10)] px-2.5 py-1 text-[11px] font-medium text-[#FBBF24]">
+                  Simulated money · No real banking network
+                </span>
               </motion.div>
 
-              <h1 className="text-4xl font-semibold tracking-tight text-[#F8FAFC] sm:text-5xl lg:text-[3.45rem] lg:leading-[1.08]">
+              <h1 className="text-4xl font-semibold tracking-tight text-[#F8FAFC] sm:text-5xl lg:text-[3.25rem] lg:leading-[1.08]">
                 {HEADLINE_LINES.map((line, i) => (
                   <span key={line} className="block overflow-hidden pb-1">
                     <motion.span
@@ -238,71 +330,69 @@ export function LandingPage() {
               <motion.p
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                transition={{
+                  duration: 0.55,
+                  delay: 0.28,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 className="max-w-xl text-base leading-relaxed text-[#94A3B8] sm:text-lg"
               >
-                Hold multi-currency Current and Savings accounts, lock live FX rates
-                before you convert, control virtual debit and credit cards in real time,
-                and track fixed-schedule loans — backed by idempotent APIs.
+                A systems-engineering digital bank built from scratch on a
+                double-entry ledger — focused on moving money safely when
+                requests run in parallel, retry after timeouts, or fail halfway.
               </motion.p>
 
-              {/* Magnetic/glow hover micro-interaction CTA buttons */}
+              {/* Tech stack strip */}
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.45, delay: 0.32 }}
+                className="font-mono text-xs text-[#CBD5E1]/90"
+              >
+                Java 21 · Spring Boot 4 · PostgreSQL · Redis · Apache Kafka ·
+                React 19 · TypeScript
+              </motion.p>
+
+              {/* Entry point CTAs: Customer Portal + Admin Console + GitHub */}
               <motion.div
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                transition={{
+                  duration: 0.5,
+                  delay: 0.36,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 className="flex flex-wrap items-center gap-3 pt-1"
               >
-                {isAuthenticated ? (
-                  <motion.div
-                    whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.015 }}
-                    whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-                    transition={{ type: 'spring', stiffness: 400, damping: 24 }}
+                {portalCta ? (
+                  <Button
+                    asChild
+                    size="lg"
+                    className="hover:shadow-[0_0_28px_rgba(248,250,252,0.22)] transition-shadow"
                   >
+                    <Link to={portalCta.to}>
+                      {portalCta.label}
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                ) : (
+                  <>
                     <Button
                       asChild
                       size="lg"
                       className="hover:shadow-[0_0_28px_rgba(248,250,252,0.22)] transition-shadow"
                     >
-                      <Link to="/dashboard">
-                        Go to Dashboard
+                      <Link to="/signup">
+                        Customer Portal
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </Link>
                     </Button>
-                  </motion.div>
-                ) : (
-                  <>
-                    <motion.div
-                      whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.015 }}
-                      whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-                      transition={{ type: 'spring', stiffness: 400, damping: 24 }}
-                    >
-                      <Button
-                        asChild
-                        size="lg"
-                        className="hover:shadow-[0_0_28px_rgba(248,250,252,0.22)] transition-shadow"
-                      >
-                        <Link to="/signup">
-                          Open an account
-                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </Link>
-                      </Button>
-                    </motion.div>
-
-                    <motion.div
-                      whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.015 }}
-                      whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-                      transition={{ type: 'spring', stiffness: 400, damping: 24 }}
-                    >
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="lg"
-                        className="hover:shadow-[0_0_22px_rgba(255,255,255,0.08)] transition-shadow"
-                      >
-                        <Link to="/login">Sign in</Link>
-                      </Button>
-                    </motion.div>
+                    <Button asChild variant="outline" size="lg">
+                      <Link to="/admin/login">
+                        <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                        Admin Console
+                      </Link>
+                    </Button>
                   </>
                 )}
               </motion.div>
@@ -311,23 +401,31 @@ export function LandingPage() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.5, delay: 0.45 }}
-                className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-[#94A3B8]"
+                className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-[#94A3B8]"
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck
-                    className="h-3.5 w-3.5 text-[#10B981]"
+                <a
+                  href={BACKEND_REPO_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 font-medium text-[#CBD5E1] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
+                >
+                  <Code2 className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />
+                  Backend repo (Spring Boot)
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+                <a
+                  href={FRONTEND_REPO_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 font-medium text-[#CBD5E1] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
+                >
+                  <Terminal
+                    className="h-3.5 w-3.5 text-[#38BDF8]"
                     aria-hidden="true"
                   />
-                  HttpOnly sessions &amp; CSRF
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />
-                  32-char Idempotency-Key retries
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />
-                  Live FX rate locks
-                </span>
+                  Frontend repo (React + TS)
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
               </motion.div>
             </div>
 
@@ -338,10 +436,13 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Scroll-triggered Engineering Proof Metrics + Infinite Marquee */}
+        {/* Verified Engineering Metrics + Capability Marquee */}
         <EngineeringProof />
 
-        {/* Cursor-Spotlight Bento Grid */}
+        {/* Under the Hood / Architecture Section */}
+        <ArchitectureShowcase />
+
+        {/* Domain Coverage Bento Grid */}
         <SpotlightBento />
 
         {/* Interactive "Try It Live" Product Playground */}
@@ -350,51 +451,119 @@ export function LandingPage() {
           onRefreshCountdown={() => setLockSeconds(299)}
         />
 
-        {/* Security & Closing CTA */}
+        {/* How to Explore Section + Closing CTA */}
         <section
-          id="security"
+          id="explore"
           className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24 space-y-12"
         >
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45 }}
+            className="max-w-2xl space-y-2"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+              How to Explore
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-[#F8FAFC] sm:text-4xl">
+              Two separate portals, one shared ledger.
+            </h2>
+            <p className="text-sm leading-relaxed text-[#94A3B8] sm:text-base">
+              Customer and Administrator sessions are strictly isolated on the
+              backend. Try both workflows end to end.
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Customer Portal Walkthrough */}
             <SpotlightCard delay={0}>
-              <div className="space-y-2">
-                <ShieldCheck className="h-5 w-5 text-[#10B981]" aria-hidden="true" />
-                <h3 className="text-base font-semibold text-[#F8FAFC]">
-                  HttpOnly Sessions &amp; CSRF
-                </h3>
-                <p className="text-sm leading-relaxed text-[#94A3B8]">
-                  Browser sessions run on HttpOnly cookies with automatic XSRF-TOKEN
-                  exchange before every mutating request and one-click session
-                  revocation.
-                </p>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#161F31] text-[#10B981] ring-1 ring-white/[0.08]">
+                      <UserCheck className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-[#F8FAFC]">
+                      Customer Portal
+                    </h3>
+                  </div>
+                  <span className="font-mono text-[11px] text-[#94A3B8]">
+                    /dashboard
+                  </span>
+                </div>
+
+                <ul className="space-y-2.5 text-sm text-[#94A3B8]">
+                  {CUSTOMER_JOURNEY_STEPS.map((step) => (
+                    <li key={step} className="flex items-start gap-2.5">
+                      <CheckCircle2
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]"
+                        aria-hidden="true"
+                      />
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                {isCustomer ? (
+                  <Button asChild size="sm">
+                    <Link to="/dashboard">
+                      Open Dashboard
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                ) : (
+                  <>
+                    <Button asChild size="sm">
+                      <Link to="/signup">Create account</Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                      <Link to="/login">Customer sign in</Link>
+                    </Button>
+                  </>
+                )}
               </div>
             </SpotlightCard>
 
-            <SpotlightCard delay={0.06}>
-              <div className="space-y-2">
-                <KeyRound className="h-5 w-5 text-[#38BDF8]" aria-hidden="true" />
-                <h3 className="text-base font-semibold text-[#F8FAFC]">
-                  Idempotent Money Movement
-                </h3>
-                <p className="text-sm leading-relaxed text-[#94A3B8]">
-                  Every payment generates a 32-character hex Idempotency-Key locked
-                  across network timeouts and 503 retries so double-charges never
-                  happen.
-                </p>
-              </div>
-            </SpotlightCard>
+            {/* Admin Console Walkthrough */}
+            <SpotlightCard delay={0.08}>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#161F31] text-[#38BDF8] ring-1 ring-white/[0.08]">
+                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-[#F8FAFC]">
+                      Admin Console
+                    </h3>
+                  </div>
+                  <span className="font-mono text-[11px] text-[#94A3B8]">
+                    /admin
+                  </span>
+                </div>
 
-            <SpotlightCard delay={0.12}>
-              <div className="space-y-2">
-                <Lock className="h-5 w-5 text-[#FBBF24]" aria-hidden="true" />
-                <h3 className="text-base font-semibold text-[#F8FAFC]">
-                  Per-IP Rate Limiting
-                </h3>
-                <p className="text-sm leading-relaxed text-[#94A3B8]">
-                  Authentication, signup, and password reset endpoints enforce
-                  server-side rate limits with structured RFC 9457 ProblemDetail
-                  feedback.
-                </p>
+                <ul className="space-y-2.5 text-sm text-[#94A3B8]">
+                  {ADMIN_JOURNEY_STEPS.map((step) => (
+                    <li key={step} className="flex items-start gap-2.5">
+                      <CheckCircle2
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[#38BDF8]"
+                        aria-hidden="true"
+                      />
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <Button asChild variant="outline" size="sm">
+                  <Link to={isAdmin ? '/admin/applications' : '/admin/login'}>
+                    {isAdmin ? 'Open Admin Console' : 'Admin sign in'}
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
               </div>
             </SpotlightCard>
           </div>
@@ -408,30 +577,26 @@ export function LandingPage() {
             className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#111827] via-[#161F31] to-[#0D2224] p-8 sm:p-12 text-center space-y-5"
           >
             <h2 className="text-2xl font-semibold tracking-tight text-[#F8FAFC] sm:text-3xl">
-              Ready to explore NeoBank?
+              Inspect the code or try the live system.
             </h2>
             <p className="mx-auto max-w-xl text-sm leading-relaxed text-[#94A3B8] sm:text-base">
-              Create your profile in seconds with verified email onboarding, or sign in
-              to manage your accounts, cards, loans, and live FX transfers.
+              Browse the 15 Architecture Decision Records and full integration
+              test suite on GitHub, or launch the Customer and Admin portals
+              above.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              {isAuthenticated ? (
-                <Button asChild size="lg">
-                  <Link to="/dashboard">
-                    Go to Dashboard
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-              ) : (
-                <>
-                  <Button asChild size="lg">
-                    <Link to="/signup">Create your account</Link>
-                  </Button>
-                  <Button asChild variant="outline" size="lg">
-                    <Link to="/login">Sign in</Link>
-                  </Button>
-                </>
-              )}
+              <Button asChild size="lg">
+                <a href={BACKEND_REPO_URL} target="_blank" rel="noreferrer">
+                  View Backend on GitHub
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </Button>
+              <Button asChild variant="outline" size="lg">
+                <a href={FRONTEND_REPO_URL} target="_blank" rel="noreferrer">
+                  View Frontend on GitHub
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </Button>
             </div>
           </motion.div>
         </section>
@@ -439,22 +604,36 @@ export function LandingPage() {
         {/* Clean Footer */}
         <footer className="border-t border-white/[0.08] bg-[#090D16]">
           <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <NeoBankLogo />
               <span className="text-xs text-[#94A3B8]">
-                Full-stack Spring Boot &amp; React digital banking platform
+                Portfolio banking platform by Alireza Mohamadian · Simulated
+                money only
               </span>
             </div>
-            <div className="flex items-center gap-5 text-xs text-[#94A3B8]">
+            <div className="flex flex-wrap items-center gap-5 text-xs text-[#94A3B8]">
               <Link to="/login" className="hover:text-[#F8FAFC]">
-                Sign in
+                Customer Sign in
               </Link>
-              <Link to="/signup" className="hover:text-[#F8FAFC]">
-                Open an account
+              <Link to="/admin/login" className="hover:text-[#F8FAFC]">
+                Admin Console
               </Link>
-              <Link to="/forgot-password" className="hover:text-[#F8FAFC]">
-                Reset password
-              </Link>
+              <a
+                href={BACKEND_REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-[#F8FAFC]"
+              >
+                Backend GitHub
+              </a>
+              <a
+                href={FRONTEND_REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-[#F8FAFC]"
+              >
+                Frontend GitHub
+              </a>
             </div>
           </div>
         </footer>

@@ -11,11 +11,19 @@ interface MetricDef {
 
 const METRICS: MetricDef[] = [
   {
-    target: 1341,
-    suffix: '+',
-    label: 'Automated tests',
-    sublabel: 'Unit, integration & accounting suites',
-    accent: 'emerald',
+    target: 106,
+    label: 'OpenAPI endpoints',
+    sublabel: 'Customer, Merchant, Admin & Actuator APIs',
+  },
+  {
+    target: 15,
+    label: 'Architecture ADRs',
+    sublabel: 'Documented ledger, locking & outbox trade-offs',
+  },
+  {
+    target: 11,
+    label: 'Scheduled jobs',
+    sublabel: 'ShedLock-coordinated with startup catch-up',
   },
   {
     target: 4,
@@ -23,29 +31,27 @@ const METRICS: MetricDef[] = [
     sublabel: 'USD, EUR, GBP & TRY with live FX locks',
   },
   {
-    target: 29,
-    label: 'Flyway migrations',
-    sublabel: 'Versioned relational ledger schema',
-  },
-  {
     target: 0,
     label: 'Unbalanced postings',
-    sublabel: 'Strict double-entry invariants enforced',
+    sublabel: 'Strict double-entry invariants + nightly check',
     accent: 'emerald',
   },
 ];
 
 const CAPABILITIES = [
   'Double-Entry Ledger',
-  'Idempotent Payments',
-  'Redis Rate Limiting',
-  'Pessimistic Locking',
-  'OpenAPI 3 Contract',
-  'Verified Email Auth',
-  'HttpOnly Sessions + CSRF',
+  'Transactional Outbox + Kafka',
+  'Dead-Letter Retry',
+  'Append-Only Internal Accounts',
+  'Nightly Reconciliation',
+  'Optimistic + Pessimistic Locks',
+  'Idempotency Keys',
+  'Redis Sessions + Bearer JWT',
   'Two-Step Card Holds',
-  'Tiered Savings Interest',
-  'Fixed-Schedule Loans',
+  'Credit Grace-Period Engine',
+  'Admin Underwriting & Cash Flow',
+  'Immutable Audit Log',
+  'In-App Inbox',
 ];
 
 function CountUpMetric({ metric }: { metric: MetricDef }) {
@@ -61,7 +67,7 @@ function CountUpMetric({ metric }: { metric: MetricDef }) {
       return;
     }
     const controls = animate(0, metric.target, {
-      duration: 1.1,
+      duration: 1.0,
       ease: [0.22, 1, 0.36, 1],
       onUpdate: (latest) => setValue(Math.round(latest)),
     });
@@ -88,8 +94,8 @@ export function EngineeringProof() {
   return (
     <section className="border-y border-white/[0.08] bg-[#0C1220]/75">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 space-y-10">
-        {/* Scroll-triggered count-up metrics */}
-        <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+        {/* Verified engineering metrics */}
+        <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
           {METRICS.map((metric) => (
             <CountUpMetric key={metric.label} metric={metric} />
           ))}
@@ -98,7 +104,7 @@ export function EngineeringProof() {
         {/* Sleek infinite capability marquee with edge gradient fade */}
         <div
           className="relative overflow-hidden border-t border-white/[0.06] pt-8"
-          aria-label="Core platform capabilities"
+          aria-label="Core platform engineering capabilities"
         >
           <div
             className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#0C1220] to-transparent"

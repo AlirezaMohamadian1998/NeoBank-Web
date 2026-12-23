@@ -53,10 +53,10 @@ export function SpotlightBento() {
         className="max-w-2xl space-y-2"
       >
         <p className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-          Core Banking Platform
+          Banking Domain Coverage
         </p>
         <h2 className="text-3xl font-semibold tracking-tight text-[#F8FAFC] sm:text-4xl">
-          Everything a modern bank needs, engineered cleanly.
+          Full retail banking workflows, built end to end.
         </h2>
       </motion.div>
 
@@ -71,9 +71,10 @@ export function SpotlightBento() {
               Multi-Currency Current &amp; Savings Accounts
             </h3>
             <p className="text-sm leading-relaxed text-[#94A3B8]">
-              Open dedicated accounts in USD, EUR, GBP, and TRY. Available and Ledger
-              balances stay transparent whenever card holds exist, while Savings
-              accounts accrue daily interest across published tiered rate schedules.
+              Open dedicated accounts in USD, EUR, GBP, and TRY. Available and
+              Ledger balances stay transparent whenever card holds exist, while
+              Savings accounts accrue daily interest across versioned tiered
+              rate schedules.
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.08] bg-[#161F31]/90 p-3 text-xs tabular-nums">
@@ -99,12 +100,13 @@ export function SpotlightBento() {
               <CreditCard className="h-5 w-5" aria-hidden="true" />
             </div>
             <h3 className="text-lg font-semibold text-[#F8FAFC]">
-              Virtual Debit &amp; Credit Cards
+              Debit Cards, Credit Accounts &amp; Merchant Console
             </h3>
             <p className="text-sm leading-relaxed text-[#94A3B8]">
-              Issue cards on demand, activate with one click, distinguish reversible
-              Freeze from permanent Block, enforce per-transaction and daily UTC
-              spending caps, and drill into monthly credit statements.
+              Issue debit cards instantly or apply for credit cards with Admin
+              underwriting. Control Freeze vs. Block, spending caps, card
+              replacements, monthly statements, and two-step authorization
+              capture/release/refund flows.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
@@ -115,7 +117,7 @@ export function SpotlightBento() {
               2-Step Auth &amp; Capture
             </span>
             <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[#CBD5E1] ring-1 ring-white/10">
-              Monthly Statements
+              Grace-Period Statements
             </span>
           </div>
         </SpotlightCard>
@@ -127,18 +129,19 @@ export function SpotlightBento() {
               <Landmark className="h-5 w-5" aria-hidden="true" />
             </div>
             <h3 className="text-lg font-semibold text-[#F8FAFC]">
-              Fixed-Schedule Loans &amp; Early Payoff
+              Applications, Fixed-Schedule Loans &amp; Early Payoff
             </h3>
             <p className="text-sm leading-relaxed text-[#94A3B8]">
-              Apply directly into a Current account, inspect every scheduled
-              installment&apos;s principal and interest split, make scoped manual
-              repayments, or settle early with a live payoff quote.
+              Preview exact backend amortization before submitting a loan
+              application, track pending credit requests, inspect installment
+              schedules with late-day tracking, make scoped repayments, or
+              settle early with a Redis payoff quote.
             </p>
           </div>
           <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#161F31]/90 px-3.5 py-2.5 text-xs tabular-nums">
-            <span className="text-[#94A3B8]">Early payoff quote</span>
+            <span className="text-[#94A3B8]">Underwriting workflow</span>
             <span className="font-semibold text-[#F8FAFC]">
-              Zero future interest charged
+              Credit History + 12m Cash Flow
             </span>
           </div>
         </SpotlightCard>
@@ -150,13 +153,13 @@ export function SpotlightBento() {
               <RefreshCw className="h-5 w-5" aria-hidden="true" />
             </div>
             <h3 className="text-lg font-semibold text-[#F8FAFC]">
-              Real-Time FX Rate Locks
+              Real-Time FX Rate Locks, Inbox &amp; Audit Trail
             </h3>
             <p className="text-sm leading-relaxed text-[#94A3B8]">
-              Cross-currency deposits, withdrawals, transfers, credit card repayments,
-              and account closing payouts automatically lock a live FX quote with an
-              expiresAt-driven countdown so you always see the exact conversion before
-              confirming.
+              Cross-currency transfers, repayments, and closing payouts lock
+              live FX rates with an expiresAt countdown. Every event feeds an
+              event-driven In-App Inbox with deep links and an immutable
+              security Audit Log for customers and Admins.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#161F31]/90 px-3.5 py-2.5 text-xs tabular-nums">
