@@ -11,13 +11,14 @@ import { isApiError } from '@/api/client';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import { CURRENCIES, formatCurrency, type CurrencyCode } from '@/lib/format';
 import {
-  Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { IdempotentDialog } from '@/components/IdempotentDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -323,7 +324,7 @@ export function MoneyMovementModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{copy.title}</DialogTitle>
@@ -607,14 +608,15 @@ export function MoneyMovementModal({
           </div>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={submitMutation.isPending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submitMutation.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button
               type="submit"
               disabled={
@@ -638,6 +640,6 @@ export function MoneyMovementModal({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }

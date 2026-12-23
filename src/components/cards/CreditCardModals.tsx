@@ -23,13 +23,14 @@ import { isApiError } from '@/api/client';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import { formatCurrency, formatDateOnly } from '@/lib/format';
 import {
-  Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { IdempotentDialog } from '@/components/IdempotentDialog';
 import {
   Sheet,
   SheetContent,
@@ -185,7 +186,7 @@ export function CreditCardRepayModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -311,14 +312,15 @@ export function CreditCardRepayModal({
           )}
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={mutation.isPending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={mutation.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button
               type="submit"
               disabled={
@@ -339,7 +341,7 @@ export function CreditCardRepayModal({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }
 
@@ -462,7 +464,7 @@ export function CreditCardPayoutModal({
   const creditBalance = Math.abs(Math.min(0, account?.balance ?? 0));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -572,14 +574,15 @@ export function CreditCardPayoutModal({
           )}
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={mutation.isPending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={mutation.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button
               type="submit"
               disabled={
@@ -599,7 +602,7 @@ export function CreditCardPayoutModal({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }
 
@@ -718,7 +721,7 @@ export function ChangeCreditLimitModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         {result?.kind === 'lowered' ? (
           <>
@@ -888,14 +891,15 @@ export function ChangeCreditLimitModal({
               )}
 
               <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => onOpenChange(false)}
-                  disabled={isPending}
-                >
-                  Cancel
-                </Button>
+                <DialogClose asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isPending}
+                  >
+                    Cancel
+                  </Button>
+                </DialogClose>
                 <Button
                   type="submit"
                   disabled={
@@ -919,7 +923,7 @@ export function ChangeCreditLimitModal({
           </>
         )}
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }
 
@@ -979,7 +983,7 @@ export function ReplaceCreditCardModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -1000,14 +1004,15 @@ export function ReplaceCreditCardModal({
         </div>
 
         <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={mutation.isPending}
-          >
-            Cancel
-          </Button>
+          <DialogClose asChild>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+            >
+              Cancel
+            </Button>
+          </DialogClose>
           <Button
             type="button"
             onClick={() => mutation.mutate()}
@@ -1021,7 +1026,7 @@ export function ReplaceCreditCardModal({
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }
 
@@ -1154,7 +1159,7 @@ export function CloseCreditCardModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -1346,14 +1351,15 @@ export function CloseCreditCardModal({
           )}
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={closeMutation.isPending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={closeMutation.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button
               type="submit"
               variant="destructive"
@@ -1376,7 +1382,7 @@ export function CloseCreditCardModal({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }
 

@@ -9,12 +9,14 @@ import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import { formatCurrency } from '@/lib/format';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { IdempotentDialog } from '@/components/IdempotentDialog';
 import { Button } from '@/components/ui/button';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 
@@ -183,7 +185,7 @@ export function RefundPurchaseModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Refund captured purchase</DialogTitle>
@@ -217,14 +219,15 @@ export function RefundPurchaseModal({
           )}
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={mutation.isPending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={mutation.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button
               type="submit"
               disabled={mutation.isPending || !merchantAccountNumber}
@@ -238,6 +241,6 @@ export function RefundPurchaseModal({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }

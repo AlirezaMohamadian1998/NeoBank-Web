@@ -35,13 +35,14 @@ import { CURRENCY_LABELS } from '@/lib/enums';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { IdempotentDialog } from '@/components/IdempotentDialog';
 import {
   Select,
   SelectContent,
@@ -831,8 +832,9 @@ export function CardsPage() {
       </Tabs>
 
       {/* Issue Debit Card Modal */}
-      <Dialog
+      <IdempotentDialog
         open={issueDebitOpen}
+        locked={debitIssueIdem.hasUncertainFailure}
         onOpenChange={(open) => {
           setIssueDebitOpen(open);
           if (!open) {
@@ -881,13 +883,15 @@ export function CardsPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIssueDebitOpen(false)}
-              disabled={issueDebitMutation.isPending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={issueDebitMutation.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button
               disabled={issueDebitMutation.isPending || !debitFundingAccount}
               onClick={() => issueDebitMutation.mutate()}
@@ -900,11 +904,12 @@ export function CardsPage() {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </IdempotentDialog>
 
       {/* Apply for Credit Card Modal (creates PENDING Application) */}
-      <Dialog
+      <IdempotentDialog
         open={applyCreditOpen}
+        locked={creditApplyIdem.hasUncertainFailure}
         onOpenChange={(open) => {
           setApplyCreditOpen(open);
           if (!open) {
@@ -1089,13 +1094,15 @@ export function CardsPage() {
                 ) : null}
               </div>
               <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={() => setApplyCreditOpen(false)}
-                  disabled={applyCreditMutation.isPending}
-                >
-                  Cancel
-                </Button>
+                <DialogClose asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={applyCreditMutation.isPending}
+                  >
+                    Cancel
+                  </Button>
+                </DialogClose>
                 <Button
                   disabled={applyCreditMutation.isPending}
                   onClick={() => applyCreditMutation.mutate()}
@@ -1110,7 +1117,7 @@ export function CardsPage() {
             </>
           )}
         </DialogContent>
-      </Dialog>
+      </IdempotentDialog>
 
       {/* Post-Issuance Activation Modal */}
       <CardIssuedModal

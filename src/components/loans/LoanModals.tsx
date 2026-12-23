@@ -19,12 +19,14 @@ import {
 } from '@/lib/enums';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { IdempotentDialog } from '@/components/IdempotentDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -237,7 +239,7 @@ export function ApplyLoanModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         {submittedApp ? (
           <>
@@ -527,14 +529,15 @@ export function ApplyLoanModal({
           )}
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={mutation.isPending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={mutation.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button
               type="submit"
               disabled={
@@ -555,7 +558,7 @@ export function ApplyLoanModal({
           </>
         )}
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }
 
@@ -637,7 +640,7 @@ export function LoanRepaymentModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Make a loan repayment</DialogTitle>
@@ -716,14 +719,15 @@ export function LoanRepaymentModal({
           </div>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={mutation.isPending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={mutation.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button
               type="submit"
               disabled={
@@ -741,7 +745,7 @@ export function LoanRepaymentModal({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }
 
@@ -965,7 +969,7 @@ export function LoanPayoffModal({
   const locked = idempotency.hasUncertainFailure;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Pay off loan in full</DialogTitle>
@@ -1106,14 +1110,15 @@ export function LoanPayoffModal({
           </div>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={payoffMutation.isPending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={payoffMutation.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             {/* High-stakes non-destructive ink button (#0F172A), never rose */}
             <Button
               type="submit"
@@ -1134,6 +1139,6 @@ export function LoanPayoffModal({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }

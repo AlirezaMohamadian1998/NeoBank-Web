@@ -6,13 +6,14 @@ import { isApiError } from '@/api/client';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import { CURRENCIES, type CurrencyCode } from '@/lib/format';
 import {
-  Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { IdempotentDialog } from '@/components/IdempotentDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -134,7 +135,7 @@ export function CardPaymentModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <IdempotentDialog open={open} onOpenChange={onOpenChange} locked={locked}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Simulate a card purchase</DialogTitle>
@@ -266,14 +267,15 @@ export function CardPaymentModal({
           </div>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={mutation.isPending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={mutation.isPending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button
               type="submit"
               disabled={mutation.isPending || !cardReference}
@@ -287,6 +289,6 @@ export function CardPaymentModal({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </IdempotentDialog>
   );
 }
