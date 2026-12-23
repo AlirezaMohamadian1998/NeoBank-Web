@@ -17,6 +17,11 @@ import {
 import { inboxApi } from '@/api/inbox';
 import { useAuth } from '@/auth/AuthContext';
 import { NeoBankLogo } from '@/components/NeoBankLogo';
+import {
+  formatUnreadBadgeCount,
+  getNotificationsAriaLabel,
+  NotificationsPopover,
+} from '@/components/inbox/NotificationsPopover';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -34,21 +39,22 @@ const NAV_ITEMS = [
   { to: '/loans', label: 'Loans', icon: Landmark, end: false },
   { to: '/applications', label: 'Applications', icon: ClipboardList, end: false },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight, end: false },
-  { to: '/inbox', label: 'Inbox', icon: Bell, end: false },
 ] as const;
 
 function SidebarContent({
   unreadCount,
+  showDesktopBell = false,
   onNavigate,
 }: {
-  unreadCount: number;
+  unreadCount?: number;
+  showDesktopBell?: boolean;
   onNavigate?: () => void;
 }) {
   const { customer, signOut } = useAuth();
 
   return (
     <div className="flex h-full flex-col bg-[#0C1220]">
-      <div className="flex h-16 items-center px-5">
+      <div className="flex h-16 items-center justify-between gap-2 px-5">
         <Link
           to="/dashboard"
           onClick={onNavigate}
@@ -56,6 +62,9 @@ function SidebarContent({
         >
           <NeoBankLogo />
         </Link>
+        {showDesktopBell && (
+          <NotificationsPopover unreadCount={unreadCount ?? 0} />
+        )}
       </div>
 
       <nav className="flex-1 space-y-1 px-3 py-3" aria-label="Main navigation">
@@ -67,33 +76,15 @@ function SidebarContent({
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]',
+                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]',
                 isActive
                   ? 'bg-[#F8FAFC] text-[#090D16]'
                   : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]',
               )
             }
           >
-            {({ isActive }) => (
-              <>
-                <span className="flex items-center gap-3 min-w-0">
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{label}</span>
-                </span>
-                {to === '/inbox' && unreadCount > 0 && (
-                  <span
-                    className={cn(
-                      'inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums',
-                      isActive
-                        ? 'bg-[#090D16] text-[#F8FAFC]'
-                        : 'bg-[#38BDF8]/20 text-[#38BDF8]',
-                    )}
-                  >
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
-              </>
-            )}
+            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{label}</span>
           </NavLink>
         ))}
 
@@ -179,7 +170,7 @@ export function AppShell() {
     <div className="min-h-screen bg-[#090D16] text-[#F8FAFC]">
       {/* Fixed desktop left sidebar (240px) */}
       <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-[240px] md:flex-col md:border-r md:border-white/[0.08]">
-        <SidebarContent unreadCount={unreadCount} />
+        <SidebarContent unreadCount={unreadCount} showDesktopBell />
       </aside>
 
       {/* Mobile top bar */}
@@ -193,17 +184,16 @@ export function AppShell() {
         <div className="flex items-center gap-1">
           <Link
             to="/inbox"
-            aria-label={
-              unreadCount > 0
-                ? `Inbox (${unreadCount} unread)`
-                : 'Inbox'
-            }
+            aria-label={getNotificationsAriaLabel(unreadCount)}
             className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]"
           >
             <Bell className="h-5 w-5" aria-hidden="true" />
             {unreadCount > 0 && (
-              <span className="absolute right-0.5 top-0.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#38BDF8] px-1 text-xs leading-tight font-bold text-[#090D16] tabular-nums">
-                {unreadCount > 9 ? '9+' : unreadCount}
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#38BDF8] px-1 py-0.5 text-xs leading-none font-bold text-[#090D16] tabular-nums"
+              >
+                {formatUnreadBadgeCount(unreadCount)}
               </span>
             )}
           </Link>
@@ -224,10 +214,7 @@ export function AppShell() {
           <SheetHeader className="sr-only">
             <SheetTitle>Navigation</SheetTitle>
           </SheetHeader>
-          <SidebarContent
-            unreadCount={unreadCount}
-            onNavigate={() => setMobileMenuOpen(false)}
-          />
+          <SidebarContent onNavigate={() => setMobileMenuOpen(false)} />
         </SheetContent>
       </Sheet>
 
