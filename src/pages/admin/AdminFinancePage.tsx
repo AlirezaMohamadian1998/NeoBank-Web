@@ -186,7 +186,7 @@ export function AdminFinancePage() {
   const entriesTotalPages = entriesPageInfo?.totalPages ?? 1;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
           Finance
@@ -201,7 +201,7 @@ export function AdminFinancePage() {
         value={activeTab}
         onValueChange={(next) => setActiveTab(next as FinanceTab)}
       >
-        <TabsList>
+        <TabsList className="flex w-fit max-w-full overflow-x-auto">
           <TabsTrigger value="summary">Money Summary</TabsTrigger>
           <TabsTrigger value="internal">Internal Accounts</TabsTrigger>
           <TabsTrigger value="transactions">All Transactions</TabsTrigger>
@@ -209,7 +209,7 @@ export function AdminFinancePage() {
 
         {/* ─── MONEY SUMMARY TAB ──────────────────────────────────────────── */}
         <TabsContent value="summary" className="space-y-4">
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
             <div className="space-y-1">
               <Label htmlFor="summary-from" className="text-xs text-[#94A3B8]">
                 From (UTC)
@@ -219,7 +219,7 @@ export function AdminFinancePage() {
                 type="date"
                 value={summaryFrom}
                 onChange={(e) => setSummaryFrom(e.target.value)}
-                className="w-[170px]"
+                className="w-full sm:w-[170px]"
               />
             </div>
             <div className="space-y-1">
@@ -231,7 +231,7 @@ export function AdminFinancePage() {
                 type="date"
                 value={summaryTo}
                 onChange={(e) => setSummaryTo(e.target.value)}
-                className="w-[170px]"
+                className="w-full sm:w-[170px]"
               />
             </div>
           </div>

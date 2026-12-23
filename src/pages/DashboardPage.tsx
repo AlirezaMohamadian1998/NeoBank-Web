@@ -86,7 +86,10 @@ export function DashboardPage() {
           const rankA = a.status === 'ACTIVE' ? 0 : 1;
           const rankB = b.status === 'ACTIVE' ? 0 : 1;
           if (rankA !== rankB) return rankA - rankB;
-          return (b.availableBalance ?? 0) - (a.availableBalance ?? 0);
+          const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
+          const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
+          return (Number.isFinite(timeB) ? timeB : 0) -
+            (Number.isFinite(timeA) ? timeA : 0);
         })
         .slice(0, 3),
     [openAccounts],

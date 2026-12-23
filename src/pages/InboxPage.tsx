@@ -331,6 +331,10 @@ export function InboxPage() {
         onOpenChange={(open) => {
           if (!open) setSelectedAuthRef(null);
         }}
+        onSelectTransaction={(txRef) => {
+          setSelectedAuthRef(null);
+          setSelectedTxRef(txRef);
+        }}
       />
 
       <StatementDetailDrawer

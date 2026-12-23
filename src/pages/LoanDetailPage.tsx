@@ -120,8 +120,8 @@ export function LoanDetailPage() {
                   overdue={loan.overdue}
                 />
               </div>
-              <p className="mt-1 text-sm text-[#94A3B8] tabular-nums">
-                Reference {loan.loanReference} · {loan.termMonths} monthly installments ·{' '}
+              <p className="mt-1 text-sm text-[#94A3B8] tabular-nums break-words">
+                Reference <span className="break-all">{loan.loanReference}</span> · {loan.termMonths} monthly installments ·{' '}
                 {formatPercent((loan.annualInterestRate ?? 0) * 100)} fixed APR
               </p>
             </div>
@@ -243,101 +243,196 @@ export function LoanDetailPage() {
                 </div>
               ) : (
                 <>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>#</TableHead>
-                        <TableHead>Due date</TableHead>
-                        <TableHead className="text-right">Principal</TableHead>
-                        <TableHead className="text-right">Interest</TableHead>
-                        <TableHead className="text-right">Total</TableHead>
-                        <TableHead className="text-right">Fees / Penalty</TableHead>
-                        <TableHead className="text-right">Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {installments.map((inst: LoanInstallmentResponse) => {
-                        const fees =
-                          (inst.lateFee ?? 0) + (inst.penaltyInterest ?? 0);
-                        const txRef = inst.repaymentTransactionReference ?? null;
-                        const isClickable = Boolean(txRef);
-                        return (
-                          <TableRow
-                            key={inst.installmentNumber}
-                            onClick={
-                              isClickable
-                                ? () => setSelectedTxRef(txRef)
-                                : undefined
-                            }
-                            className={
-                              isClickable
-                                ? 'cursor-pointer transition-colors hover:bg-white/[0.04]'
-                                : undefined
-                            }
-                          >
-                            <TableCell className="tabular-nums font-medium">
-                              {inst.installmentNumber}
-                            </TableCell>
-                            <TableCell className="tabular-nums whitespace-nowrap">
-                              <div>{formatDateOnly(inst.dueDate)}</div>
+                  {/* Mobile compact stacked rows */}
+                  <div className="divide-y divide-white/[0.08] border-t border-white/[0.08] md:hidden">
+                    {installments.map((inst: LoanInstallmentResponse) => {
+                      const fees =
+                        (inst.lateFee ?? 0) + (inst.penaltyInterest ?? 0);
+                      const txRef = inst.repaymentTransactionReference ?? null;
+                      const isClickable = Boolean(txRef);
+                      return (
+                        <div
+                          key={inst.installmentNumber}
+                          onClick={
+                            isClickable
+                              ? () => setSelectedTxRef(txRef)
+                              : undefined
+                          }
+                          className={`p-4 space-y-2 tabular-nums ${
+                            isClickable
+                              ? 'cursor-pointer transition-colors hover:bg-white/[0.04]'
+                              : ''
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-[#F8FAFC]">
+                                #{inst.installmentNumber} ·{' '}
+                                {formatDateOnly(inst.dueDate)}
+                              </p>
                               {inst.paidOn && (
-                                <div className="text-[11px] text-[#94A3B8]">
+                                <p className="text-xs text-[#94A3B8]">
                                   Paid {formatDateOnly(inst.paidOn)}
                                   {(inst.daysLate ?? 0) > 0 && (
-                                    <span className="ml-1.5 font-medium text-[#FB7185]">
+                                    <span className="ml-1 font-medium text-[#FB7185]">
                                       ({inst.daysLate}d late)
                                     </span>
                                   )}
-                                </div>
+                                </p>
                               )}
                               {!inst.paidOn && (inst.daysLate ?? 0) > 0 && (
-                                <div className="text-[11px] font-medium text-[#FB7185]">
+                                <p className="text-xs font-medium text-[#FB7185]">
                                   {inst.daysLate}d late
-                                </div>
+                                </p>
                               )}
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums">
-                              {formatCurrency(inst.principalAmount, loan.currency)}
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums">
-                              {formatCurrency(inst.interestAmount, loan.currency)}
-                            </TableCell>
-                            <TableCell className="text-right font-semibold tabular-nums">
-                              {formatCurrency(inst.amount, loan.currency)}
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums">
-                              {fees > 0 ? (
-                                <span className="font-medium text-[#FB7185]">
-                                  {formatCurrency(fees, loan.currency)}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="text-sm font-semibold text-[#F8FAFC]">
+                                {formatCurrency(inst.amount, loan.currency)}
+                              </span>
+                              {isClickable && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedTxRef(txRef);
+                                  }}
+                                  className="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-[#94A3B8] hover:bg-white/10 hover:text-[#F8FAFC]"
+                                  aria-label={`View repayment receipt for installment ${inst.installmentNumber}`}
+                                >
+                                  <Receipt
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                            <span>
+                              Principal{' '}
+                              {formatCurrency(
+                                inst.principalAmount,
+                                loan.currency,
+                              )}{' '}
+                              · Interest{' '}
+                              {formatCurrency(
+                                inst.interestAmount,
+                                loan.currency,
+                              )}
+                              {fees > 0 && (
+                                <span className="text-[#FB7185]">
+                                  {' '}
+                                  · Fees {formatCurrency(fees, loan.currency)}
                                 </span>
-                              ) : (
-                                <span className="text-[#94A3B8]">—</span>
                               )}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="inline-flex items-center justify-end gap-2">
-                                <InstallmentStatusIndicator status={inst.status} />
-                                {isClickable && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedTxRef(txRef);
-                                    }}
-                                    className="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-[#94A3B8] transition-colors hover:bg-white/10 hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]"
-                                    aria-label={`View repayment receipt for installment ${inst.installmentNumber}`}
-                                    title="View repayment receipt"
-                                  >
-                                    <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
-                                  </button>
+                            </span>
+                            <InstallmentStatusIndicator status={inst.status} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop full table */}
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>#</TableHead>
+                          <TableHead>Due date</TableHead>
+                          <TableHead className="text-right">Principal</TableHead>
+                          <TableHead className="text-right">Interest</TableHead>
+                          <TableHead className="text-right">Total</TableHead>
+                          <TableHead className="text-right">Fees / Penalty</TableHead>
+                          <TableHead className="text-right">Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {installments.map((inst: LoanInstallmentResponse) => {
+                          const fees =
+                            (inst.lateFee ?? 0) + (inst.penaltyInterest ?? 0);
+                          const txRef = inst.repaymentTransactionReference ?? null;
+                          const isClickable = Boolean(txRef);
+                          return (
+                            <TableRow
+                              key={inst.installmentNumber}
+                              onClick={
+                                isClickable
+                                  ? () => setSelectedTxRef(txRef)
+                                  : undefined
+                              }
+                              className={
+                                isClickable
+                                  ? 'cursor-pointer transition-colors hover:bg-white/[0.04]'
+                                  : undefined
+                              }
+                            >
+                              <TableCell className="tabular-nums font-medium">
+                                {inst.installmentNumber}
+                              </TableCell>
+                              <TableCell className="tabular-nums whitespace-nowrap">
+                                <div>{formatDateOnly(inst.dueDate)}</div>
+                                {inst.paidOn && (
+                                  <div className="text-xs text-[#94A3B8]">
+                                    Paid {formatDateOnly(inst.paidOn)}
+                                    {(inst.daysLate ?? 0) > 0 && (
+                                      <span className="ml-1.5 font-medium text-[#FB7185]">
+                                        ({inst.daysLate}d late)
+                                      </span>
+                                    )}
+                                  </div>
                                 )}
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
+                                {!inst.paidOn && (inst.daysLate ?? 0) > 0 && (
+                                  <div className="text-xs font-medium text-[#FB7185]">
+                                    {inst.daysLate}d late
+                                  </div>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {formatCurrency(inst.principalAmount, loan.currency)}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {formatCurrency(inst.interestAmount, loan.currency)}
+                              </TableCell>
+                              <TableCell className="text-right font-semibold tabular-nums">
+                                {formatCurrency(inst.amount, loan.currency)}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {fees > 0 ? (
+                                  <span className="font-medium text-[#FB7185]">
+                                    {formatCurrency(fees, loan.currency)}
+                                  </span>
+                                ) : (
+                                  <span className="text-[#94A3B8]">—</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="inline-flex items-center justify-end gap-2">
+                                  <InstallmentStatusIndicator status={inst.status} />
+                                  {isClickable && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSelectedTxRef(txRef);
+                                      }}
+                                      className="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-[#94A3B8] transition-colors hover:bg-white/10 hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]"
+                                      aria-label={`View repayment receipt for installment ${inst.installmentNumber}`}
+                                      title="View repayment receipt"
+                                    >
+                                      <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </button>
+                                  )}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
 
                   {totalPages > 1 && (
                     <div className="flex items-center justify-between border-t border-white/[0.08] px-4 py-3 text-xs text-[#94A3B8]">

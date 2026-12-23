@@ -410,7 +410,7 @@ export function AdminCustomerDetailPage() {
   const customer = customerQuery.data;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div>
         <Link
           to="/admin/customers"
@@ -431,9 +431,9 @@ export function AdminCustomerDetailPage() {
             <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
               {customer.fullName || 'Customer'}
             </h1>
-            <p className="text-xs text-[#94A3B8] tabular-nums">
+            <p className="text-xs text-[#94A3B8] tabular-nums break-words">
               {customer.email} · Ref{' '}
-              <span className="font-mono text-[#CBD5E1]">
+              <span className="font-mono text-[#CBD5E1] break-all">
                 {customer.customerReference}
               </span>{' '}
               · Joined {formatTimestamp(customer.createdAt)}
@@ -444,7 +444,7 @@ export function AdminCustomerDetailPage() {
             value={activeTab}
             onValueChange={(next) => setActiveTab(next as InspectorTab)}
           >
-            <TabsList className="flex-wrap">
+            <TabsList className="flex w-fit max-w-full overflow-x-auto">
               <TabsTrigger value="accounts">Accounts</TabsTrigger>
               <TabsTrigger value="cards">Cards</TabsTrigger>
               <TabsTrigger value="loans">Loans</TabsTrigger>

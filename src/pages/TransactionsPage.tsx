@@ -3,10 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CreditCard,
   RotateCcw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { accountsApi } from '@/api/accounts';
 import { cardsApi } from '@/api/cards';
@@ -48,7 +51,11 @@ const PAGE_SIZE = 20;
 
 export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'holds' ? 'holds' : 'transactions';
+  const tabParam = searchParams.get('tab');
+  const activeTab =
+    tabParam === 'holds' || tabParam === 'authorizations'
+      ? 'holds'
+      : 'transactions';
   const initialAccount = searchParams.get('accountNumber')?.trim() || 'ALL';
 
   // Posted transactions filters
@@ -60,10 +67,11 @@ export function TransactionsPage() {
   const [dateTo, setDateTo] = useState('');
   const [appliedMin, setAppliedMin] = useState('');
   const [appliedMax, setAppliedMax] = useState('');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [selectedTxRef, setSelectedTxRef] = useState<string | null>(null);
 
-  // Pending holds (cardholder DEBIT authorizations) filters
+  // Card authorizations (cardholder DEBIT authorizations) filters
   const [holdsStatus, setHoldsStatus] = useState<string>('ALL');
   const [holdsAccount, setHoldsAccount] = useState<string>('ALL');
 
@@ -133,15 +141,17 @@ export function TransactionsPage() {
     queryFn: () => cardsApi.listCreditCards({ page: 0, size: 100 }),
   });
 
-  const hasActiveFilters =
-    accountNumber !== 'ALL' ||
-    type !== 'ALL' ||
-    direction !== 'ALL' ||
-    requestedCurrency !== 'ALL' ||
-    dateFrom !== '' ||
-    dateTo !== '' ||
-    appliedMin !== '' ||
-    appliedMax !== '';
+  const activeFilterCount = [
+    accountNumber !== 'ALL',
+    type !== 'ALL',
+    direction !== 'ALL',
+    requestedCurrency !== 'ALL',
+    dateFrom !== '',
+    dateTo !== '',
+    appliedMin !== '',
+    appliedMax !== '',
+  ].filter(Boolean).length;
+  const hasActiveFilters = activeFilterCount > 0;
 
   const resetFilters = () => {
     setAccountNumber('ALL');
@@ -238,13 +248,18 @@ export function TransactionsPage() {
             Transactions
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Posted transaction history across your deposit accounts and pending card
+            Posted transaction history across your deposit accounts and card
             authorizations.
           </p>
         </div>
 
         {activeTab === 'transactions' && hasActiveFilters && (
-          <Button variant="outline" size="sm" onClick={resetFilters}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={resetFilters}
+            className="hidden md:inline-flex"
+          >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Clear filters
           </Button>
@@ -265,12 +280,47 @@ export function TransactionsPage() {
       >
         <TabsList>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
-          <TabsTrigger value="holds">Pending holds</TabsTrigger>
+          <TabsTrigger value="holds">Card authorizations</TabsTrigger>
         </TabsList>
 
         {/* ─── TRANSACTIONS TAB ────────────────────────────────────────────── */}
         <TabsContent value="transactions" className="space-y-4">
-          <Card>
+          {/* Mobile filter toggle */}
+          <div className="flex items-center justify-between gap-2 md:hidden">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-expanded={mobileFiltersOpen}
+              aria-controls="transactions-filter-panel"
+              onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className="ml-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#F8FAFC] px-1.5 text-xs font-semibold text-[#090D16] tabular-nums">
+                  {activeFilterCount}
+                </span>
+              )}
+              {mobileFiltersOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </Button>
+
+            {hasActiveFilters && (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Clear
+              </Button>
+            )}
+          </div>
+
+          <Card
+            id="transactions-filter-panel"
+            className={mobileFiltersOpen ? 'block' : 'hidden md:block'}
+          >
             <CardContent className="p-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-1">
@@ -552,7 +602,7 @@ export function TransactionsPage() {
           </Card>
         </TabsContent>
 
-        {/* ─── PENDING HOLDS TAB (Read-only cardholder DEBIT holds) ───────── */}
+        {/* ─── CARD AUTHORIZATIONS TAB (Read-only cardholder DEBIT auths) ─── */}
         <TabsContent value="holds" className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <Select value={holdsStatus} onValueChange={setHoldsStatus}>
@@ -591,8 +641,8 @@ export function TransactionsPage() {
           ) : pendingHolds.length === 0 ? (
             <EmptyState
               icon={<CreditCard className="h-5 w-5" />}
-              title="No pending card holds"
-              description="Outgoing authorizations and holds made with your debit and credit cards will appear here."
+              title="No card authorizations"
+              description="Outgoing authorizations, captures, and released holds made with your debit and credit cards will appear here."
             />
           ) : (
             <Card className="overflow-hidden">

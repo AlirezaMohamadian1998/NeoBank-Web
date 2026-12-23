@@ -143,7 +143,7 @@ export function AdminShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#090D16] text-[#F8FAFC]">
+    <div className="min-h-screen bg-[#090D16] text-[#F8FAFC] overflow-x-clip">
       <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-[240px] md:flex-col md:border-r md:border-white/[0.08]">
         <AdminSidebarContent />
       </aside>
@@ -179,8 +179,8 @@ export function AdminShell() {
         </SheetContent>
       </Sheet>
 
-      <div className="md:pl-[240px]">
-        <main className="mx-auto max-w-6xl p-4 sm:p-6">
+      <div className="min-w-0 md:pl-[240px]">
+        <main className="mx-auto max-w-6xl min-w-0 p-4 sm:p-6">
           <Outlet />
         </main>
       </div>
