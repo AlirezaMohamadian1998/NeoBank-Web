@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -50,6 +50,10 @@ import { ConfirmModal } from '@/components/ConfirmModal';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 
 const RUNS_PAGE_SIZE = 15;
+
+const JobRunHistoryChart = lazy(
+  () => import('@/components/admin/JobRunHistoryChart'),
+);
 
 function healthBadgeVariant(
   status?: string,
@@ -550,6 +554,12 @@ export function AdminOperationsPage() {
               </p>
             ) : (
               <>
+                <Suspense
+                  fallback={<Skeleton className="h-44 w-full rounded-xl" />}
+                >
+                  <JobRunHistoryChart runs={jobRuns} />
+                </Suspense>
+
                 <div className="space-y-3">
                   {jobRuns.map((run, idx) => (
                     <div
