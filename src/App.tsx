@@ -15,6 +15,8 @@ import { AdminApplicationsPage } from '@/pages/admin/AdminApplicationsPage';
 import { AdminApplicationDetailPage } from '@/pages/admin/AdminApplicationDetailPage';
 import { AdminCustomersPage } from '@/pages/admin/AdminCustomersPage';
 import { AdminCustomerDetailPage } from '@/pages/admin/AdminCustomerDetailPage';
+import { AdminFinancePage } from '@/pages/admin/AdminFinancePage';
+import { AdminAuditLogPage } from '@/pages/admin/AdminAuditLogPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { SignupPage } from '@/pages/auth/SignupPage';
@@ -104,22 +106,8 @@ export function App() {
                   path="customers/:customerReference"
                   element={<AdminCustomerDetailPage />}
                 />
-                <Route
-                  path="finance"
-                  element={
-                    <div className="text-sm text-[#94A3B8]">
-                      Bank finance loading...
-                    </div>
-                  }
-                />
-                <Route
-                  path="audit-log"
-                  element={
-                    <div className="text-sm text-[#94A3B8]">
-                      Audit log loading...
-                    </div>
-                  }
-                />
+                <Route path="finance" element={<AdminFinancePage />} />
+                <Route path="audit-log" element={<AdminAuditLogPage />} />
                 <Route
                   path="operations"
                   element={
