@@ -113,7 +113,7 @@ export default function CashFlowBarChart({
             tickLine={false}
           />
           <Tooltip
-            cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }}
+            cursor={{ fill: 'rgba(255, 255, 255, 0.04)', stroke: 'none' }}
             content={<CashFlowTooltip currency={currency} />}
           />
           <Bar
