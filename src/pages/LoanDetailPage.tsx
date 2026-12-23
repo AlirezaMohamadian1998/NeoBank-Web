@@ -141,55 +141,55 @@ export function LoanDetailPage() {
           </div>
 
           {/* Key metrics */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="pb-2">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="p-3.5 pb-1.5 sm:p-6 sm:pb-2">
                 <CardDescription className="text-xs uppercase tracking-wider">
                   Outstanding principal
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+              <CardContent className="p-3.5 pt-0 sm:p-6 sm:pt-0">
+                <p className="text-lg sm:text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums break-words">
                   {formatCurrency(loan.outstandingPrincipal, loan.currency)}
                 </p>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="pb-2">
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="p-3.5 pb-1.5 sm:p-6 sm:pb-2">
                 <CardDescription className="text-xs uppercase tracking-wider">
                   Regular installment
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+              <CardContent className="p-3.5 pt-0 sm:p-6 sm:pt-0">
+                <p className="text-lg sm:text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums break-words">
                   {formatCurrency(loan.installmentAmount, loan.currency)}
                 </p>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="pb-2">
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="p-3.5 pb-1.5 sm:p-6 sm:pb-2">
                 <CardDescription className="text-xs uppercase tracking-wider">
                   Next due date
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+              <CardContent className="p-3.5 pt-0 sm:p-6 sm:pt-0">
+                <p className="text-lg sm:text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                   {loan.nextDueDate ? formatDateOnly(loan.nextDueDate) : '—'}
                 </p>
                 {loan.nextInstallmentAmount !== undefined &&
                   loan.nextInstallmentAmount !== null && (
-                    <p className="mt-0.5 text-xs text-[#94A3B8] tabular-nums">
+                    <p className="mt-0.5 text-xs text-[#94A3B8] tabular-nums break-words">
                       {formatCurrency(loan.nextInstallmentAmount, loan.currency)} due
                     </p>
                   )}
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="p-3.5 pb-1.5 sm:p-6 sm:pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <CardDescription className="text-xs uppercase tracking-wider">
                     Repayment account
                   </CardDescription>
@@ -205,11 +205,11 @@ export function LoanDetailPage() {
                   )}
                 </div>
               </CardHeader>
-              <CardContent>
-                <p className="text-sm font-semibold text-[#F8FAFC] tabular-nums">
+              <CardContent className="p-3.5 pt-0 sm:p-6 sm:pt-0">
+                <p className="text-sm font-semibold text-[#F8FAFC] tabular-nums break-all">
                   {loan.repaymentAccountNumber}
                 </p>
-                <p className="mt-1 text-xs text-[#94A3B8] tabular-nums">
+                <p className="mt-1 text-xs text-[#94A3B8] tabular-nums break-all">
                   Disbursed to {loan.disbursementAccountNumber}
                 </p>
               </CardContent>

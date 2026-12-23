@@ -130,7 +130,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Header + Quick Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
             Welcome back, {firstName}
@@ -140,28 +140,31 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-nowrap sm:items-center sm:gap-2 shrink-0">
           <Button
+            className="px-2.5 sm:px-4 whitespace-nowrap"
             onClick={() => setMovementModal({ open: true, kind: 'transfer' })}
             disabled={!hasActiveAccounts}
           >
-            <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             Transfer
           </Button>
           <Button
             variant="outline"
+            className="px-2.5 sm:px-4 whitespace-nowrap"
             onClick={() => setMovementModal({ open: true, kind: 'deposit' })}
             disabled={!hasActiveAccounts}
           >
-            <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
+            <ArrowDownLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             Deposit
           </Button>
           <Button
             variant="outline"
+            className="px-2.5 sm:px-4 whitespace-nowrap"
             onClick={() => setMovementModal({ open: true, kind: 'withdrawal' })}
             disabled={!hasActiveAccounts}
           >
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             Withdraw
           </Button>
         </div>
@@ -207,7 +210,7 @@ export function DashboardPage() {
             }
           >
             {currencySummaries.map((summary) => (
-              <Card key={summary.currency}>
+              <Card key={summary.currency} className="min-w-0 overflow-hidden">
                 <CardContent className="p-4 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium uppercase tracking-wider text-[#94A3B8]">
@@ -218,7 +221,7 @@ export function DashboardPage() {
                       {summary.accountCount === 1 ? 'account' : 'accounts'}
                     </span>
                   </div>
-                  <p className="text-2xl xl:text-3xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums whitespace-nowrap">
+                  <p className="text-xl xl:text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums break-words">
                     {formatCurrency(summary.availableTotal, summary.currency)}
                   </p>
                   {summary.hasHolds && (
@@ -239,12 +242,15 @@ export function DashboardPage() {
       {/* Accounts overview */}
       {openAccounts.length > 0 && (
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[#F8FAFC]">Your accounts</h2>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 className="text-base font-semibold text-[#F8FAFC] whitespace-nowrap">
+              Your accounts
+            </h2>
             <div className="flex items-center gap-3">
               <Button
                 variant="outline"
                 size="sm"
+                className="whitespace-nowrap"
                 onClick={() => setOpenAccountModal(true)}
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -252,23 +258,26 @@ export function DashboardPage() {
               </Button>
               <Link
                 to="/accounts"
-                className="inline-flex items-center gap-1 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
+                className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
               >
                 {openAccounts.length > 3
-                  ? `View all ${openAccounts.length} accounts`
+                  ? `View all ${openAccounts.length}`
                   : 'View all'}
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {topAccounts.map((account: AccountResponse) => {
               const hasHolds =
                 Math.abs((account.balance ?? 0) - (account.availableBalance ?? 0)) >
                 0.0001;
               return (
-                <Card key={account.accountNumber} className="flex flex-col justify-between">
+                <Card
+                  key={account.accountNumber}
+                  className="flex min-w-0 flex-col justify-between overflow-hidden"
+                >
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -285,12 +294,12 @@ export function DashboardPage() {
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                    <p className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums break-words">
                       {formatCurrency(account.availableBalance, account.currency)}
                     </p>
                     <p className="mt-0.5 text-xs text-[#94A3B8]">Available balance</p>
                     {hasHolds && (
-                      <p className="mt-1 text-xs text-[#94A3B8] tabular-nums">
+                      <p className="mt-1 text-xs text-[#94A3B8] tabular-nums break-words">
                         Ledger balance:{' '}
                         {formatCurrency(account.balance, account.currency)}
                       </p>

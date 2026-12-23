@@ -878,9 +878,9 @@ export function AdminCustomerDetailPage() {
                             isExpanded ? null : (loan.loanReference ?? null),
                           )
                         }
-                        className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 p-5 text-left hover:bg-white/[0.02]"
+                        className="flex w-full cursor-pointer items-start justify-between gap-3 p-4 sm:p-5 text-left hover:bg-white/[0.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8FAFC]"
                       >
-                        <div className="space-y-1 tabular-nums">
+                        <div className="min-w-0 flex-1 space-y-1 tabular-nums">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-base font-semibold text-[#F8FAFC]">
                               {formatCurrency(loan.principal, loan.currency)} ·{' '}
@@ -904,9 +904,15 @@ export function AdminCustomerDetailPage() {
                           </p>
                         </div>
                         {isExpanded ? (
-                          <ChevronUp className="h-4 w-4 text-[#94A3B8]" />
+                          <ChevronUp
+                            className="mt-1 h-4 w-4 shrink-0 text-[#94A3B8]"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <ChevronDown className="h-4 w-4 text-[#94A3B8]" />
+                          <ChevronDown
+                            className="mt-1 h-4 w-4 shrink-0 text-[#94A3B8]"
+                            aria-hidden="true"
+                          />
                         )}
                       </button>
 

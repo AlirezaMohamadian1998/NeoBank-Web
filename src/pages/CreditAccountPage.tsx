@@ -164,7 +164,7 @@ export function CreditAccountPage() {
       {creditAccountQuery.isLoading ? (
         <div className="space-y-4">
           <Skeleton className="h-24 w-full rounded-xl" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <Skeleton className="h-28 w-full rounded-xl" />
             <Skeleton className="h-28 w-full rounded-xl" />
             <Skeleton className="h-28 w-full rounded-xl" />
@@ -181,10 +181,10 @@ export function CreditAccountPage() {
       ) : creditAccount ? (
         <>
           {/* Header + Account-level actions */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-1">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums break-words">
                   Credit account · {creditAccount.accountNumber}
                 </h1>
                 {isClosed && <StatusBadge status="CLOSED" />}
@@ -201,7 +201,7 @@ export function CreditAccountPage() {
             </div>
 
             {!isClosed && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
                 {amountOwed > 0 && (
                   <Button onClick={() => setRepayOpen(true)}>Repay</Button>
                 )}
@@ -230,63 +230,63 @@ export function CreditAccountPage() {
           </div>
 
           {/* Key credit account figures */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="pb-2">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="p-3.5 pb-1.5 sm:p-6 sm:pb-2">
                 <CardDescription className="text-xs uppercase tracking-wider">
                   Amount owed
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+              <CardContent className="p-3.5 pt-0 sm:p-6 sm:pt-0">
+                <p className="text-lg sm:text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums break-words">
                   {formatCurrency(amountOwed, currency)}
                 </p>
                 {creditSurplus > 0 && (
-                  <p className="mt-1 text-xs font-medium text-[#10B981] tabular-nums">
+                  <p className="mt-1 text-xs font-medium text-[#10B981] tabular-nums break-words">
                     Credit balance: +{formatCurrency(creditSurplus, currency)}
                   </p>
                 )}
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="pb-2">
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="p-3.5 pb-1.5 sm:p-6 sm:pb-2">
                 <CardDescription className="text-xs uppercase tracking-wider">
                   Available credit
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+              <CardContent className="p-3.5 pt-0 sm:p-6 sm:pt-0">
+                <p className="text-lg sm:text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums break-words">
                   {formatCurrency(creditAccount.availableCredit, currency)}
                 </p>
-                <p className="mt-1 text-xs text-[#94A3B8] tabular-nums">
+                <p className="mt-1 text-xs text-[#94A3B8] tabular-nums break-words">
                   Credit limit: {formatCurrency(creditAccount.creditLimit, currency)}
                 </p>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="pb-2">
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="p-3.5 pb-1.5 sm:p-6 sm:pb-2">
                 <CardDescription className="text-xs uppercase tracking-wider">
                   Annual interest rate
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+              <CardContent className="p-3.5 pt-0 sm:p-6 sm:pt-0">
+                <p className="text-lg sm:text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                   {formatPercent((creditAccount.annualInterestRate ?? 0) * 100)}
                 </p>
                 <p className="mt-1 text-xs text-[#94A3B8]">APR</p>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="pb-2">
+            <Card className="min-w-0 overflow-hidden">
+              <CardHeader className="p-3.5 pb-1.5 sm:p-6 sm:pb-2">
                 <CardDescription className="text-xs uppercase tracking-wider">
                   Next statement date
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
+              <CardContent className="p-3.5 pt-0 sm:p-6 sm:pt-0">
+                <p className="text-lg sm:text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
                   {!isClosed && creditAccount.nextStatementDate
                     ? formatDateOnly(creditAccount.nextStatementDate)
                     : '—'}
