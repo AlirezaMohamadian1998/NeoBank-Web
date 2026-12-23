@@ -4,7 +4,7 @@ Dark-mode React + TypeScript web frontend for the **NeoBank** core-banking API, 
 
 ## Overview
 
-NeoBank Web is a single-page application driven by NeoBank's OpenAPI 3 specification (`openapi.json` — 106 endpoints). It serves three cohesive experiences from one codebase:
+NeoBank Web is a single-page application driven by NeoBank's OpenAPI 3 specification (`openapi.json` — 111 endpoints). It serves three cohesive experiences from one codebase:
 
 1. **Portfolio & Architecture Showcase (`/`)** — Interactive overview of the system's architecture, live product playground, and guided entry points into both portals.
 2. **Customer Portal (`/dashboard`, `/accounts`, `/cards`, `/applications`, `/loans`, `/transactions`, `/inbox`, `/merchant`, `/security`)** — Full retail banking lifecycle with multi-currency deposit accounts, separate credit accounts and cards, underwriting-backed applications, fixed-schedule loans, in-app notifications, a merchant checkout simulator, and a personal audit trail.
@@ -14,7 +14,7 @@ NeoBank Web is a single-page application driven by NeoBank's OpenAPI 3 specifica
 
 ### Public Portfolio & Landing Page (`/`)
 - Portfolio framing by Alireza Mohamadian with an explicit simulated-money notice and direct links to the **Customer Portal**, **Admin Console**, and both GitHub repositories ([NeoBank](https://github.com/AlirezaMohamadian1998/NeoBank) and [NeoBank-Web](https://github.com/AlirezaMohamadian1998/NeoBank-Web)).
-- 3D cursor-tilted debit/credit card stage (`HeroCardStage`), no-login interactive playground (`InteractivePlayground`: live card freeze & spending limit controls, multi-currency FX preview with ticking lock timer, animated double-entry ledger flow), system topology & engineering spotlight (`ArchitectureShowcase`), cursor-spotlight feature grid (`SpotlightBento`), verified engineering metrics (`EngineeringProof`: 106 OpenAPI endpoints, 15 ADRs, 11 ShedLock scheduled jobs, 4 native currencies, 0 unbalanced postings), and a Customer vs. Admin exploration guide. Respects `prefers-reduced-motion`.
+- 3D cursor-tilted debit/credit card stage (`HeroCardStage`), no-login interactive playground (`InteractivePlayground`: live card freeze & spending limit controls, multi-currency FX preview with ticking lock timer, animated double-entry ledger flow), system topology & engineering spotlight (`ArchitectureShowcase`), cursor-spotlight feature grid (`SpotlightBento`), verified engineering metrics (`EngineeringProof`: 111 OpenAPI endpoints, 15 ADRs, 11 ShedLock scheduled jobs, 4 native currencies, 0 unbalanced postings), and a Customer vs. Admin exploration guide. Respects `prefers-reduced-motion`.
 
 ### Authentication, Role Separation & Security
 - **Customer onboarding & auth:** Email-first signup (`/signup` → verification email → `/signup/complete?token=...` with backend-aligned `fullName` validation), login (`/login`), and password reset (`/forgot-password` → `/reset-password?token=...`).

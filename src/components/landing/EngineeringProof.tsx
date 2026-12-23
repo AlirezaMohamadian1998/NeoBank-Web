@@ -11,7 +11,7 @@ interface MetricDef {
 
 const METRICS: MetricDef[] = [
   {
-    target: 106,
+    target: 111,
     label: 'OpenAPI endpoints',
     sublabel: 'Customer, Merchant, Admin & Actuator APIs',
   },

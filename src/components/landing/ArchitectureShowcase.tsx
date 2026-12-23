@@ -51,7 +51,7 @@ export function ArchitectureShowcase() {
             System Topology
           </span>
           <span className="text-xs text-[#94A3B8] tabular-nums">
-            Load-tested at ~700 parallel deposits/sec on one laptop (p95 &lt; 95 ms, 0 failures)
+            Load-tested at ~600 deposits/sec (95% within 111 ms, 0 failures)
           </span>
         </div>
 

@@ -77,18 +77,21 @@ export function SpotlightBento() {
               rate schedules.
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.08] bg-[#161F31]/90 p-3 text-xs tabular-nums">
-            <div>
-              <p className="text-[#94A3B8]">Tier 1 ($250+)</p>
-              <p className="mt-0.5 font-semibold text-[#10B981]">2.25% APR</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 rounded-xl border border-white/[0.08] bg-[#161F31]/90 p-3 text-xs tabular-nums">
+            <div className="space-y-1">
+              <p className="font-medium text-[#CBD5E1]">USD · EUR · GBP</p>
+              <p className="text-[#94A3B8]">
+                <span className="font-semibold text-[#10B981]">0.50%</span> base ·{' '}
+                <span className="font-semibold text-[#10B981]">1.50%</span> from 10,000
+              </p>
             </div>
-            <div>
-              <p className="text-[#94A3B8]">Tier 2 ($10k+)</p>
-              <p className="mt-0.5 font-semibold text-[#10B981]">3.50% APR</p>
-            </div>
-            <div>
-              <p className="text-[#94A3B8]">Tier 3 ($50k+)</p>
-              <p className="mt-0.5 font-semibold text-[#10B981]">4.25% APR</p>
+            <div className="space-y-1">
+              <p className="font-medium text-[#CBD5E1]">TRY</p>
+              <p className="text-[#94A3B8]">
+                <span className="font-semibold text-[#10B981]">35%</span> ·{' '}
+                <span className="font-semibold text-[#10B981]">40%</span> from 50,000 ·{' '}
+                <span className="font-semibold text-[#10B981]">45%</span> from 250,000
+              </p>
             </div>
           </div>
         </SpotlightCard>
