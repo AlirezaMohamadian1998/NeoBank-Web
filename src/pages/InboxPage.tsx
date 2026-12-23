@@ -1,21 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
-  AlertTriangle,
-  ArrowLeftRight,
   Bell,
-  Calendar,
   Check,
   CheckCheck,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
-  FileText,
 } from 'lucide-react';
-import { toast } from 'sonner';
-import { inboxApi, type NotificationResponse } from '@/api/inbox';
-import { isApiError } from '@/api/client';
+import { inboxApi } from '@/api/inbox';
 import { formatDateOnly, formatTimestamp } from '@/lib/format';
 import { getNotificationKindLabel } from '@/lib/enums';
 import { Button } from '@/components/ui/button';
@@ -23,46 +15,25 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
-import { TransactionDetailDrawer } from '@/components/transactions/TransactionDetailDrawer';
-import { AuthorizationDetailDrawer } from '@/components/cards/AuthorizationDetailDrawer';
-import { StatementDetailDrawer } from '@/components/cards/StatementDetailDrawer';
+import {
+  getNotificationKindIcon,
+  NotificationDetailDrawers,
+  NotificationUnreadDot,
+  useNotificationActions,
+} from '@/components/inbox/notificationShared';
 
 const PAGE_SIZE = 15;
 
-function getKindIcon(kind?: string) {
-  switch (kind) {
-    case 'TRANSACTION':
-      return <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />;
-    case 'CARD_AUTHORIZATION':
-    case 'CARD_AUTHORIZATION_REVERSED':
-      return <CreditCard className="h-4 w-4" aria-hidden="true" />;
-    case 'STATEMENT_ISSUED':
-    case 'STATEMENT_DUE_SOON':
-    case 'STATEMENT_DUE_TODAY':
-      return <FileText className="h-4 w-4" aria-hidden="true" />;
-    case 'INSTALLMENT_DUE_SOON':
-      return <Calendar className="h-4 w-4" aria-hidden="true" />;
-    case 'COLLECTION_FAILED':
-      return (
-        <AlertTriangle className="h-4 w-4 text-[#FB7185]" aria-hidden="true" />
-      );
-    default:
-      return <Bell className="h-4 w-4" aria-hidden="true" />;
-  }
-}
-
 export function InboxPage() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [page, setPage] = useState(0);
 
-  const [selectedTxRef, setSelectedTxRef] = useState<string | null>(null);
-  const [selectedAuthRef, setSelectedAuthRef] = useState<string | null>(null);
-  const [selectedStatementRef, setSelectedStatementRef] = useState<
-    string | null
-  >(null);
+  const {
+    markReadMutation,
+    markAllReadMutation,
+    openNotification,
+    drawerProps,
+  } = useNotificationActions();
 
   const unreadCountQuery = useQuery({
     queryKey: ['inbox', 'unread-count'],
@@ -77,27 +48,6 @@ export function InboxPage() {
         page,
         size: PAGE_SIZE,
       }),
-  });
-
-  const markReadMutation = useMutation({
-    mutationFn: (ref: string) => inboxApi.markRead(ref),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['inbox'] });
-    },
-    onError: (err) => {
-      if (isApiError(err)) toast.error(err.detail);
-    },
-  });
-
-  const markAllReadMutation = useMutation({
-    mutationFn: inboxApi.markAllRead,
-    onSuccess: () => {
-      toast.success('All notifications marked as read.');
-      queryClient.invalidateQueries({ queryKey: ['inbox'] });
-    },
-    onError: (err) => {
-      if (isApiError(err)) toast.error(err.detail);
-    },
   });
 
   const items = notificationsQuery.data?.content ?? [];
@@ -115,35 +65,6 @@ export function InboxPage() {
       setPage(pageInfo.totalPages - 1);
     }
   }, [page, pageInfo?.totalPages]);
-
-  const handleOpenNotification = (item: NotificationResponse) => {
-    if (!item.readAt && item.notificationReference) {
-      markReadMutation.mutate(item.notificationReference);
-    }
-    const target = item.targetReference;
-    if (!target) return;
-
-    switch (item.kind) {
-      case 'TRANSACTION':
-        setSelectedTxRef(target);
-        break;
-      case 'CARD_AUTHORIZATION':
-      case 'CARD_AUTHORIZATION_REVERSED':
-        setSelectedAuthRef(target);
-        break;
-      case 'STATEMENT_ISSUED':
-      case 'STATEMENT_DUE_SOON':
-      case 'STATEMENT_DUE_TODAY':
-        setSelectedStatementRef(target);
-        break;
-      case 'INSTALLMENT_DUE_SOON':
-      case 'COLLECTION_FAILED':
-        navigate(`/loans/${encodeURIComponent(target)}`);
-        break;
-      default:
-        break;
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -246,17 +167,12 @@ export function InboxPage() {
                 >
                   <button
                     type="button"
-                    onClick={() => handleOpenNotification(item)}
+                    onClick={() => openNotification(item)}
                     className="flex flex-1 min-w-0 cursor-pointer items-start gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111827]"
                   >
                     <div className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#161F31] text-[#CBD5E1]">
-                      {getKindIcon(item.kind)}
-                      {isUnread && (
-                        <span
-                          className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#38BDF8] ring-2 ring-[#111827]"
-                          aria-label="Unread"
-                        />
-                      )}
+                      {getNotificationKindIcon(item.kind)}
+                      {isUnread && <NotificationUnreadDot />}
                     </div>
 
                     <div className="min-w-0 space-y-1">
@@ -346,38 +262,7 @@ export function InboxPage() {
       </section>
 
       {/* Deep-link drawers */}
-      <TransactionDetailDrawer
-        transactionReference={selectedTxRef}
-        open={Boolean(selectedTxRef)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedTxRef(null);
-        }}
-        onSelectReference={(ref) => setSelectedTxRef(ref)}
-      />
-
-      <AuthorizationDetailDrawer
-        authorizationReference={selectedAuthRef}
-        open={Boolean(selectedAuthRef)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedAuthRef(null);
-        }}
-        onSelectTransaction={(txRef) => {
-          setSelectedAuthRef(null);
-          setSelectedTxRef(txRef);
-        }}
-      />
-
-      <StatementDetailDrawer
-        statementReference={selectedStatementRef}
-        open={Boolean(selectedStatementRef)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedStatementRef(null);
-        }}
-        onSelectTransaction={(txRef) => {
-          setSelectedStatementRef(null);
-          setSelectedTxRef(txRef);
-        }}
-      />
+      <NotificationDetailDrawers {...drawerProps} />
     </div>
   );
 }
