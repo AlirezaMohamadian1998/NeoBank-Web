@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck } from 'lucide-react';
 import { inboxApi, type NotificationResponse } from '@/api/inbox';
 import { formatDateOnly, formatTimestamp } from '@/lib/format';
@@ -40,15 +40,46 @@ export function NotificationsPopover({
   unreadCount,
 }: NotificationsPopoverProps) {
   const [open, setOpen] = useState(false);
+  const bellButtonRef = useRef<HTMLButtonElement | null>(null);
+  const wasDrawerOpenRef = useRef(false);
   const location = useLocation();
+  const queryClient = useQueryClient();
 
   const { markAllReadMutation, openNotification, drawerProps } =
     useNotificationActions();
+
+  const hasOpenDrawer = Boolean(
+    drawerProps.selectedTxRef ||
+      drawerProps.selectedAuthRef ||
+      drawerProps.selectedStatementRef,
+  );
+
+  // Return keyboard focus to the desktop bell when a drawer opened from the panel closes
+  useEffect(() => {
+    const wasOpen = wasDrawerOpenRef.current;
+    wasDrawerOpenRef.current = hasOpenDrawer;
+    if (wasOpen && !hasOpenDrawer) {
+      const frame = window.requestAnimationFrame(() => {
+        bellButtonRef.current?.focus();
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+  }, [hasOpenDrawer]);
 
   // Close the popover on any route or query-param change
   useEffect(() => {
     setOpen(false);
   }, [location.pathname, location.search]);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen) {
+      void queryClient.invalidateQueries({
+        queryKey: ['inbox', 'unread-count'],
+        refetchType: 'active',
+      });
+    }
+  };
 
   const panelQuery = useQuery({
     queryKey: ['inbox', 'panel'],
@@ -68,9 +99,10 @@ export function NotificationsPopover({
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <button
+            ref={bellButtonRef}
             type="button"
             aria-label={getNotificationsAriaLabel(unreadCount)}
             className="relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#94A3B8] transition-colors hover:bg-white/[0.06] hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]"
