@@ -11,6 +11,8 @@ import {
 import { AppShell } from '@/components/AppShell';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { AdminLoginPage } from '@/pages/admin/AdminLoginPage';
+import { AdminApplicationsPage } from '@/pages/admin/AdminApplicationsPage';
+import { AdminApplicationDetailPage } from '@/pages/admin/AdminApplicationDetailPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { SignupPage } from '@/pages/auth/SignupPage';
@@ -89,11 +91,11 @@ export function App() {
                 />
                 <Route
                   path="applications"
-                  element={
-                    <div className="text-sm text-[#94A3B8]">
-                      Applications queue loading...
-                    </div>
-                  }
+                  element={<AdminApplicationsPage />}
+                />
+                <Route
+                  path="applications/:applicationReference"
+                  element={<AdminApplicationDetailPage />}
                 />
                 <Route
                   path="customers"
