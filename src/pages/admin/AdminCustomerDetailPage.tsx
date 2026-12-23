@@ -18,6 +18,7 @@ import type { CreditStatementResponse } from '@/api/creditAccounts';
 import {
   buildPastInstant,
   CURRENCIES,
+  formatCardExpiry,
   formatCurrency,
   formatDateOnly,
   formatPercent,
@@ -782,7 +783,8 @@ export function AdminCustomerDetailPage() {
                           {debitCardsQuery.data?.content.map((c) => (
                             <TableRow key={c.cardReference}>
                               <TableCell className="tabular-nums font-medium">
-                                •••• {c.lastFourDigits} ({c.expirationYearMonth})
+                                •••• {c.lastFourDigits} (
+                                {formatCardExpiry(c.expirationYearMonth)})
                               </TableCell>
                               <TableCell className="tabular-nums text-xs text-[#94A3B8]">
                                 {c.fundingAccountNumber}
@@ -832,7 +834,8 @@ export function AdminCustomerDetailPage() {
                           {creditCardsQuery.data?.content.map((c) => (
                             <TableRow key={c.cardReference}>
                               <TableCell className="tabular-nums font-medium">
-                                •••• {c.lastFourDigits} ({c.expirationYearMonth})
+                                •••• {c.lastFourDigits} (
+                                {formatCardExpiry(c.expirationYearMonth)})
                               </TableCell>
                               <TableCell className="tabular-nums text-xs text-[#94A3B8]">
                                 {c.creditAccountNumber}

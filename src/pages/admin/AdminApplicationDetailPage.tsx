@@ -482,7 +482,7 @@ export function AdminApplicationDetailPage() {
                         placeholder="e.g. Recent missed credit card statements and high current utilization."
                         value={declineReason}
                         onChange={(e) => setDeclineReason(e.target.value)}
-                        className="flex w-full rounded-lg border border-white/10 bg-[#090D16] px-3 py-2 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex w-full rounded-lg border border-white/10 bg-[#090D16] px-3 py-2 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-50"
                         aria-invalid={Boolean(declineFieldErrors.reason)}
                         required
                       />

@@ -52,6 +52,17 @@ const UTC_MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
+const UTC_SHORT_MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+const UTC_SHORT_MONTH_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  timeZone: 'UTC',
+});
+
 function parseYearMonth(monthStr?: string): { year: number; month: number } | null {
   if (!monthStr) return null;
   const match = /^(\d{4})-(\d{2})$/.exec(monthStr.trim());
@@ -70,6 +81,23 @@ function formatYearMonthUtc(monthStr?: string): string | null {
   return UTC_MONTH_YEAR_FORMATTER.format(
     new Date(Date.UTC(parsed.year, parsed.month - 1, 1)),
   );
+}
+
+function formatShortMonthYearUtc(monthStr?: string): string {
+  const parsed = parseYearMonth(monthStr);
+  if (!parsed) return monthStr ?? '';
+  return UTC_SHORT_MONTH_YEAR_FORMATTER.format(
+    new Date(Date.UTC(parsed.year, parsed.month - 1, 1)),
+  );
+}
+
+function formatCompactMonthYearUtc(monthStr?: string): string {
+  const parsed = parseYearMonth(monthStr);
+  if (!parsed) return monthStr ?? '';
+  const monthName = UTC_SHORT_MONTH_FORMATTER.format(
+    new Date(Date.UTC(parsed.year, parsed.month - 1, 1)),
+  );
+  return `${monthName} '${String(parsed.year).slice(-2)}`;
 }
 
 function getUtcMonthBounds(
@@ -781,11 +809,16 @@ export function CashFlowPanel({
   const safeIdx = Math.min(selectedAccountIdx, Math.max(0, accounts.length - 1));
   const selectedAccount = accounts[safeIdx];
   const rawMonths = selectedAccount?.months ?? [];
-  const chartData = rawMonths.map((m) => ({
-    month: m.month ?? '',
-    moneyIn: m.moneyIn ?? 0,
-    moneyOut: m.moneyOut ?? 0,
-  }));
+  const chartData = rawMonths.map((m) => {
+    const month = m.month ?? '';
+    return {
+      month,
+      label: formatShortMonthYearUtc(month),
+      shortLabel: formatCompactMonthYearUtc(month),
+      moneyIn: m.moneyIn ?? 0,
+      moneyOut: m.moneyOut ?? 0,
+    };
+  });
   const openedMonthLabel =
     rawMonths.length > 0 && rawMonths.length < 13
       ? formatYearMonthUtc(rawMonths[0]?.month)
@@ -909,35 +942,43 @@ export function CashFlowPanel({
                         );
                         return (
                           <TableRow key={row.month}>
-                            <TableCell className="tabular-nums font-medium">
+                            <TableCell className="tabular-nums font-medium whitespace-nowrap">
                               {drillHref ? (
                                 <Link
                                   to={drillHref}
                                   className="inline-flex items-center gap-1 text-[#F8FAFC] hover:text-[#38BDF8] underline-offset-4 hover:underline"
                                 >
-                                  <span>{row.month}</span>
+                                  <span>{row.label}</span>
                                   <ArrowUpRight
                                     className="h-3 w-3 text-[#94A3B8]"
                                     aria-hidden="true"
                                   />
                                 </Link>
                               ) : (
-                                row.month
+                                row.label
                               )}
                             </TableCell>
-                            <TableCell className="text-right tabular-nums text-[#10B981]">
-                              +
-                              {formatCurrency(
-                                row.moneyIn,
-                                selectedAccount.currency,
-                              )}
+                            <TableCell
+                              className={`text-right tabular-nums ${
+                                row.moneyIn > 0
+                                  ? 'text-[#10B981]'
+                                  : 'text-[#94A3B8]'
+                              }`}
+                            >
+                              {row.moneyIn > 0
+                                ? `+${formatCurrency(row.moneyIn, selectedAccount.currency)}`
+                                : formatCurrency(0, selectedAccount.currency)}
                             </TableCell>
-                            <TableCell className="text-right tabular-nums text-[#CBD5E1]">
-                              −
-                              {formatCurrency(
-                                row.moneyOut,
-                                selectedAccount.currency,
-                              )}
+                            <TableCell
+                              className={`text-right tabular-nums ${
+                                row.moneyOut > 0
+                                  ? 'text-[#CBD5E1]'
+                                  : 'text-[#94A3B8]'
+                              }`}
+                            >
+                              {row.moneyOut > 0
+                                ? `−${formatCurrency(row.moneyOut, selectedAccount.currency)}`
+                                : formatCurrency(0, selectedAccount.currency)}
                             </TableCell>
                             <TableCell
                               className={`text-right tabular-nums font-medium ${
@@ -948,8 +989,11 @@ export function CashFlowPanel({
                                     : 'text-[#94A3B8]'
                               }`}
                             >
-                              {net > 0 ? '+' : ''}
-                              {formatCurrency(net, selectedAccount.currency)}
+                              {net > 0
+                                ? `+${formatCurrency(net, selectedAccount.currency)}`
+                                : net < 0
+                                  ? `−${formatCurrency(Math.abs(net), selectedAccount.currency)}`
+                                  : formatCurrency(0, selectedAccount.currency)}
                             </TableCell>
                           </TableRow>
                         );

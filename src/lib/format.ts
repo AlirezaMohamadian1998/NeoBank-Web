@@ -12,6 +12,7 @@ export function formatCurrency(
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,
+    currencyDisplay: 'narrowSymbol',
     ...options,
   }).format(safeValue);
 }

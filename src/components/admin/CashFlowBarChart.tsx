@@ -11,6 +11,8 @@ import { formatCurrency } from '@/lib/format';
 
 export interface CashFlowChartPoint {
   month: string;
+  label: string;
+  shortLabel: string;
   moneyIn: number;
   moneyOut: number;
 }
@@ -39,6 +41,8 @@ export default function CashFlowBarChart({
   currency,
   onSelectMonth,
 }: CashFlowBarChartProps) {
+  const useCompactAxis = data.length > 6;
+
   return (
     <div className="h-52 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -54,7 +58,7 @@ export default function CashFlowBarChart({
             vertical={false}
           />
           <XAxis
-            dataKey="month"
+            dataKey={useCompactAxis ? 'shortLabel' : 'label'}
             tick={{ fill: '#94A3B8', fontSize: 12 }}
             axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
             tickLine={false}
@@ -72,6 +76,12 @@ export default function CashFlowBarChart({
               borderRadius: '8px',
               fontSize: '12px',
               color: '#F8FAFC',
+            }}
+            labelFormatter={(_, payload) => {
+              const first = payload?.[0]?.payload as
+                | CashFlowChartPoint
+                | undefined;
+              return first?.label ?? '';
             }}
             formatter={(value, name) => [
               formatCurrency(Number(value ?? 0), currency),

@@ -23,6 +23,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -108,57 +109,97 @@ export function AdminAuditLogPage() {
               setAppliedAdminEmail(adminEmailInput.trim());
               setPage(0);
             }}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6"
+            className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-6"
           >
-            <Input
-              aria-label="Filter by customer reference"
-              placeholder="Customer ref"
-              value={customerRefInput}
-              onChange={(e) => setCustomerRefInput(e.target.value)}
-            />
-            <Input
-              aria-label="Filter by admin email"
-              placeholder="Admin email"
-              value={adminEmailInput}
-              onChange={(e) => setAdminEmailInput(e.target.value)}
-            />
-            <Select
-              value={eventType}
-              onValueChange={(v) => {
-                setEventType(v);
-                setPage(0);
-              }}
-            >
-              <SelectTrigger aria-label="Filter by audit event type">
-                <SelectValue placeholder="All event types" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All event types</SelectItem>
-                {Object.entries(AUDIT_EVENT_TYPE_LABELS).map(([k, label]) => (
-                  <SelectItem key={k} value={k}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Input
-              type="date"
-              aria-label="From date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setPage(0);
-              }}
-            />
-            <Input
-              type="date"
-              aria-label="To date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
-                setPage(0);
-              }}
-            />
+            <div className="space-y-1">
+              <Label
+                htmlFor="audit-filter-customer"
+                className="text-xs text-[#94A3B8]"
+              >
+                Customer reference
+              </Label>
+              <Input
+                id="audit-filter-customer"
+                placeholder="Customer ref"
+                value={customerRefInput}
+                onChange={(e) => setCustomerRefInput(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label
+                htmlFor="audit-filter-admin"
+                className="text-xs text-[#94A3B8]"
+              >
+                Admin email
+              </Label>
+              <Input
+                id="audit-filter-admin"
+                placeholder="Admin email"
+                value={adminEmailInput}
+                onChange={(e) => setAdminEmailInput(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label
+                htmlFor="audit-filter-event"
+                className="text-xs text-[#94A3B8]"
+              >
+                Event type
+              </Label>
+              <Select
+                value={eventType}
+                onValueChange={(v) => {
+                  setEventType(v);
+                  setPage(0);
+                }}
+              >
+                <SelectTrigger id="audit-filter-event">
+                  <SelectValue placeholder="All event types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All event types</SelectItem>
+                  {Object.entries(AUDIT_EVENT_TYPE_LABELS).map(([k, label]) => (
+                    <SelectItem key={k} value={k}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label
+                htmlFor="audit-filter-from"
+                className="text-xs text-[#94A3B8]"
+              >
+                From
+              </Label>
+              <Input
+                id="audit-filter-from"
+                type="date"
+                value={dateFrom}
+                onChange={(e) => {
+                  setDateFrom(e.target.value);
+                  setPage(0);
+                }}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label
+                htmlFor="audit-filter-to"
+                className="text-xs text-[#94A3B8]"
+              >
+                To
+              </Label>
+              <Input
+                id="audit-filter-to"
+                type="date"
+                value={dateTo}
+                onChange={(e) => {
+                  setDateTo(e.target.value);
+                  setPage(0);
+                }}
+              />
+            </div>
             <div className="flex items-end gap-2">
               <Button type="submit" variant="outline" className="flex-1">
                 Filter
