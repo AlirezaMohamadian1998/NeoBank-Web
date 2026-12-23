@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -9,18 +9,20 @@ import {
   ChevronUp,
   CreditCard,
   Landmark,
+  RotateCcw,
   Users,
   Wallet,
 } from 'lucide-react';
 import { adminApi } from '@/api/admin';
 import type { CreditStatementResponse } from '@/api/creditAccounts';
 import {
+  CURRENCIES,
   formatCurrency,
   formatDateOnly,
   formatPercent,
   formatTimestamp,
 } from '@/lib/format';
-import { getAccountTypeLabel } from '@/lib/enums';
+import { getAccountTypeLabel, TRANSACTION_TYPE_LABELS } from '@/lib/enums';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -29,6 +31,15 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Table,
@@ -60,11 +71,57 @@ type InspectorTab =
   | 'transactions'
   | 'underwriting';
 
+const VALID_TABS: readonly InspectorTab[] = [
+  'accounts',
+  'cards',
+  'loans',
+  'transactions',
+  'underwriting',
+];
+
 const TX_PAGE_SIZE = 20;
+
+function parseTabParam(raw: string | null): InspectorTab {
+  if (raw && (VALID_TABS as readonly string[]).includes(raw)) {
+    return raw as InspectorTab;
+  }
+  return 'accounts';
+}
+
+function buildPastInstant(dateStr: string, endOfDay: boolean): string {
+  const candidate = new Date(
+    `${dateStr}T${endOfDay ? '23:59:59' : '00:00:00'}Z`,
+  );
+  const now = new Date();
+  return (candidate > now ? now : candidate).toISOString();
+}
 
 export function AdminCustomerDetailPage() {
   const { customerReference } = useParams<{ customerReference: string }>();
-  const [activeTab, setActiveTab] = useState<InspectorTab>('accounts');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = parseTabParam(searchParams.get('tab'));
+
+  // Applied transaction filters come from URL search params (only updated on explicit Apply/Reset or drilldown navigation)
+  const appliedAccountNumber = searchParams.get('accountNumber')?.trim() || '';
+  const appliedType = searchParams.get('type')?.trim() || 'ALL';
+  const appliedDirection = searchParams.get('direction')?.trim() || 'ALL';
+  const appliedCurrency = searchParams.get('requestedCurrency')?.trim() || 'ALL';
+  const appliedDateFrom = searchParams.get('dateFrom')?.trim() || '';
+  const appliedDateTo = searchParams.get('dateTo')?.trim() || '';
+  const appliedMin = searchParams.get('appliedMin')?.trim() || '';
+  const appliedMax = searchParams.get('appliedMax')?.trim() || '';
+
+  // Draft transaction filter inputs (do not trigger API calls until Apply is clicked)
+  const [draftAccountNumber, setDraftAccountNumber] = useState(
+    appliedAccountNumber,
+  );
+  const [draftType, setDraftType] = useState(appliedType);
+  const [draftDirection, setDraftDirection] = useState(appliedDirection);
+  const [draftCurrency, setDraftCurrency] = useState(appliedCurrency);
+  const [draftDateFrom, setDraftDateFrom] = useState(appliedDateFrom);
+  const [draftDateTo, setDraftDateTo] = useState(appliedDateTo);
+  const [draftMin, setDraftMin] = useState(appliedMin);
+  const [draftMax, setDraftMax] = useState(appliedMax);
 
   // Expandable sub-resources (fetched strictly on demand to keep Audit Log clean)
   const [expandedCreditAccount, setExpandedCreditAccount] = useState<
@@ -76,6 +133,103 @@ export function AdminCustomerDetailPage() {
   const [expandedLoanRef, setExpandedLoanRef] = useState<string | null>(null);
   const [txPage, setTxPage] = useState(0);
   const [selectedTxRef, setSelectedTxRef] = useState<string | null>(null);
+
+  // Sync draft inputs and reset page whenever applied URL filters change (e.g. from Cash Flow drilldown)
+  useEffect(() => {
+    setDraftAccountNumber(appliedAccountNumber);
+    setDraftType(appliedType);
+    setDraftDirection(appliedDirection);
+    setDraftCurrency(appliedCurrency);
+    setDraftDateFrom(appliedDateFrom);
+    setDraftDateTo(appliedDateTo);
+    setDraftMin(appliedMin);
+    setDraftMax(appliedMax);
+    setTxPage(0);
+  }, [
+    appliedAccountNumber,
+    appliedType,
+    appliedDirection,
+    appliedCurrency,
+    appliedDateFrom,
+    appliedDateTo,
+    appliedMin,
+    appliedMax,
+  ]);
+
+  const setActiveTab = (next: InspectorTab) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'accounts') {
+      nextParams.delete('tab');
+    } else {
+      nextParams.set('tab', next);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const applyTxFilters = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', 'transactions');
+
+    const setOrDelete = (key: string, value: string, emptyVal = '') => {
+      const clean = value.trim();
+      if (!clean || clean === emptyVal) {
+        nextParams.delete(key);
+      } else {
+        nextParams.set(key, clean);
+      }
+    };
+
+    setOrDelete('accountNumber', draftAccountNumber);
+    setOrDelete('type', draftType, 'ALL');
+    setOrDelete('direction', draftDirection, 'ALL');
+    setOrDelete('requestedCurrency', draftCurrency, 'ALL');
+    setOrDelete('dateFrom', draftDateFrom);
+    setOrDelete('dateTo', draftDateTo);
+    setOrDelete('appliedMin', draftMin);
+    setOrDelete('appliedMax', draftMax);
+
+    setTxPage(0);
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const resetTxFilters = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', 'transactions');
+    for (const k of [
+      'accountNumber',
+      'type',
+      'direction',
+      'requestedCurrency',
+      'dateFrom',
+      'dateTo',
+      'appliedMin',
+      'appliedMax',
+    ]) {
+      nextParams.delete(k);
+    }
+    setDraftAccountNumber('');
+    setDraftType('ALL');
+    setDraftDirection('ALL');
+    setDraftCurrency('ALL');
+    setDraftDateFrom('');
+    setDraftDateTo('');
+    setDraftMin('');
+    setDraftMax('');
+    setTxPage(0);
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const hasActiveTxFilters = Boolean(
+    appliedAccountNumber ||
+      appliedType !== 'ALL' ||
+      appliedDirection !== 'ALL' ||
+      appliedCurrency !== 'ALL' ||
+      appliedDateFrom ||
+      appliedDateTo ||
+      appliedMin ||
+      appliedMax,
+  );
 
   const customerQuery = useQuery({
     queryKey: ['admin', 'customers', customerReference],
@@ -193,14 +347,48 @@ export function AdminCustomerDetailPage() {
   });
 
   // Tab 4: Transactions
+  const txQueryParams = useMemo(
+    () => ({
+      accountNumber: appliedAccountNumber || undefined,
+      type: appliedType === 'ALL' ? undefined : appliedType,
+      direction: appliedDirection === 'ALL' ? undefined : appliedDirection,
+      requestedCurrency:
+        appliedCurrency === 'ALL' ? undefined : appliedCurrency,
+      dateFrom: appliedDateFrom
+        ? buildPastInstant(appliedDateFrom, false)
+        : undefined,
+      dateTo: appliedDateTo
+        ? buildPastInstant(appliedDateTo, true)
+        : undefined,
+      appliedMin: appliedMin !== '' ? Number(appliedMin) : undefined,
+      appliedMax: appliedMax !== '' ? Number(appliedMax) : undefined,
+      page: txPage,
+      size: TX_PAGE_SIZE,
+      sort: 'createdAt,desc',
+    }),
+    [
+      appliedAccountNumber,
+      appliedType,
+      appliedDirection,
+      appliedCurrency,
+      appliedDateFrom,
+      appliedDateTo,
+      appliedMin,
+      appliedMax,
+      txPage,
+    ],
+  );
+
   const txQuery = useQuery({
-    queryKey: ['admin', 'customers', customerReference, 'transactions', txPage],
+    queryKey: [
+      'admin',
+      'customers',
+      customerReference,
+      'transactions',
+      txQueryParams,
+    ],
     queryFn: () =>
-      adminApi.getCustomerTransactions(customerReference!, {
-        page: txPage,
-        size: TX_PAGE_SIZE,
-        sort: 'createdAt,desc',
-      }),
+      adminApi.getCustomerTransactions(customerReference!, txQueryParams),
     enabled: Boolean(customerReference) && activeTab === 'transactions',
   });
 
@@ -792,7 +980,223 @@ export function AdminCustomerDetailPage() {
             </TabsContent>
 
             {/* ─── TRANSACTIONS TAB ─────────────────────────────────────────── */}
-            <TabsContent value="transactions">
+            <TabsContent value="transactions" className="space-y-4">
+              <Card>
+                <CardContent className="p-4">
+                  <form
+                    onSubmit={applyTxFilters}
+                    className="space-y-3"
+                  >
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="admin-cust-tx-account"
+                          className="text-xs text-[#94A3B8]"
+                        >
+                          Account number
+                        </Label>
+                        <Input
+                          id="admin-cust-tx-account"
+                          placeholder="14-digit deposit account"
+                          value={draftAccountNumber}
+                          onChange={(e) =>
+                            setDraftAccountNumber(e.target.value)
+                          }
+                          list={
+                            depositAccountsQuery.data?.length
+                              ? 'admin-cust-accounts-datalist'
+                              : undefined
+                          }
+                          className="tabular-nums"
+                        />
+                        {depositAccountsQuery.data &&
+                          depositAccountsQuery.data.length > 0 && (
+                            <datalist id="admin-cust-accounts-datalist">
+                              {depositAccountsQuery.data.map((acc) => (
+                                <option
+                                  key={acc.accountNumber}
+                                  value={acc.accountNumber}
+                                >
+                                  {acc.name ? `${acc.name} · ` : ''}
+                                  {acc.currency} ({acc.status})
+                                </option>
+                              ))}
+                            </datalist>
+                          )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="admin-cust-tx-type"
+                          className="text-xs text-[#94A3B8]"
+                        >
+                          Type
+                        </Label>
+                        <Select
+                          value={draftType}
+                          onValueChange={setDraftType}
+                        >
+                          <SelectTrigger id="admin-cust-tx-type">
+                            <SelectValue placeholder="All types" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="ALL">All types</SelectItem>
+                            {Object.entries(TRANSACTION_TYPE_LABELS).map(
+                              ([k, label]) => (
+                                <SelectItem key={k} value={k}>
+                                  {label}
+                                </SelectItem>
+                              ),
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="admin-cust-tx-direction"
+                          className="text-xs text-[#94A3B8]"
+                        >
+                          Direction
+                        </Label>
+                        <Select
+                          value={draftDirection}
+                          onValueChange={setDraftDirection}
+                        >
+                          <SelectTrigger id="admin-cust-tx-direction">
+                            <SelectValue placeholder="All directions" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="ALL">All directions</SelectItem>
+                            <SelectItem value="CREDIT">Money in</SelectItem>
+                            <SelectItem value="DEBIT">Money out</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="admin-cust-tx-currency"
+                          className="text-xs text-[#94A3B8]"
+                        >
+                          Requested currency
+                        </Label>
+                        <Select
+                          value={draftCurrency}
+                          onValueChange={setDraftCurrency}
+                        >
+                          <SelectTrigger id="admin-cust-tx-currency">
+                            <SelectValue placeholder="All currencies" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="ALL">All currencies</SelectItem>
+                            {CURRENCIES.map((code) => (
+                              <SelectItem key={code} value={code}>
+                                {code}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="admin-cust-tx-from"
+                          className="text-xs text-[#94A3B8]"
+                        >
+                          From date (UTC)
+                        </Label>
+                        <Input
+                          id="admin-cust-tx-from"
+                          type="date"
+                          value={draftDateFrom}
+                          onChange={(e) => setDraftDateFrom(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="admin-cust-tx-to"
+                          className="text-xs text-[#94A3B8]"
+                        >
+                          To date (UTC)
+                        </Label>
+                        <Input
+                          id="admin-cust-tx-to"
+                          type="date"
+                          value={draftDateTo}
+                          onChange={(e) => setDraftDateTo(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="admin-cust-tx-min"
+                          className="text-xs text-[#94A3B8]"
+                        >
+                          Min amount
+                        </Label>
+                        <Input
+                          id="admin-cust-tx-min"
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          className="tabular-nums"
+                          value={draftMin}
+                          onChange={(e) => setDraftMin(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor="admin-cust-tx-max"
+                          className="text-xs text-[#94A3B8]"
+                        >
+                          Max amount
+                        </Label>
+                        <Input
+                          id="admin-cust-tx-max"
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="Any"
+                          className="tabular-nums"
+                          value={draftMax}
+                          onChange={(e) => setDraftMax(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <p className="text-xs text-[#94A3B8]">
+                        Click Apply to run a filtered search (each search is
+                        audit-logged).
+                      </p>
+                      <div className="flex items-center gap-2">
+                        {hasActiveTxFilters && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={resetTxFilters}
+                          >
+                            <RotateCcw
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            Reset
+                          </Button>
+                        )}
+                        <Button type="submit" size="sm">
+                          Apply
+                        </Button>
+                      </div>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+
               <Card className="overflow-hidden">
                 {txQuery.isLoading ? (
                   <div className="p-6 space-y-2">
@@ -805,7 +1209,9 @@ export function AdminCustomerDetailPage() {
                   </div>
                 ) : txItems.length === 0 ? (
                   <p className="p-6 text-sm text-[#94A3B8]">
-                    No transactions for this customer.
+                    {hasActiveTxFilters
+                      ? 'No transactions match these filters.'
+                      : 'No transactions for this customer.'}
                   </p>
                 ) : (
                   <>
