@@ -65,13 +65,17 @@ export function CloseAccountModal({
     (a) => a.accountNumber === payoutAccountNumber,
   );
 
+  const balance = account?.balance ?? 0;
+  const accruedInterest = account?.savingsInterest?.accruedInterest ?? 0;
+  const hasPayoutAmount = balance > 0 || accruedInterest > 0;
+
   const needsFx = Boolean(
     account &&
       selectedPayout &&
       account.currency &&
       selectedPayout.currency &&
       account.currency !== selectedPayout.currency &&
-      (account.balance ?? 0) > 0,
+      hasPayoutAmount,
   );
 
   const fxMutation = useMutation({
@@ -166,11 +170,36 @@ export function CloseAccountModal({
             <span className="font-medium text-[#F8FAFC]">
               {account?.name || account?.accountNumber}
             </span>{' '}
-            is permanent and cannot be undone. Any remaining balance (
-            <span className="font-medium tabular-nums text-[#F8FAFC]">
-              {formatCurrency(account?.balance, account?.currency)}
-            </span>
-            ) will be sent to the payout account below.
+            is permanent and cannot be undone.{' '}
+            {accruedInterest > 0 && balance <= 0 ? (
+              <>
+                Your{' '}
+                <span className="font-medium tabular-nums text-[#F8FAFC]">
+                  {formatCurrency(accruedInterest, account?.currency)}
+                </span>{' '}
+                in accrued interest will be paid out to the payout account below.
+              </>
+            ) : accruedInterest > 0 ? (
+              <>
+                Your remaining balance (
+                <span className="font-medium tabular-nums text-[#F8FAFC]">
+                  {formatCurrency(balance, account?.currency)}
+                </span>
+                ) plus{' '}
+                <span className="font-medium tabular-nums text-[#F8FAFC]">
+                  {formatCurrency(accruedInterest, account?.currency)}
+                </span>{' '}
+                in accrued interest will be sent to the payout account below.
+              </>
+            ) : (
+              <>
+                Any remaining balance (
+                <span className="font-medium tabular-nums text-[#F8FAFC]">
+                  {formatCurrency(balance, account?.currency)}
+                </span>
+                ) will be sent to the payout account below.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
