@@ -34,6 +34,9 @@ import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 
 export type MoneyMovementKind = 'deposit' | 'withdrawal' | 'transfer';
 
+const MAX_DEPOSIT_AMOUNT = 10_000_000;
+const MAX_DEPOSIT_ERROR = 'Amount must not exceed 10,000,000.00';
+
 interface MoneyMovementModalProps {
   kind: MoneyMovementKind;
   accounts: AccountResponse[];
@@ -272,6 +275,13 @@ export function MoneyMovementModal({
     : {};
 
   const numericAmount = Number(amount);
+  const depositExceedsMax =
+    kind === 'deposit' &&
+    amount.trim() !== '' &&
+    Number.isFinite(numericAmount) &&
+    numericAmount > MAX_DEPOSIT_AMOUNT;
+  const amountError = depositExceedsMax ? MAX_DEPOSIT_ERROR : fieldErrors.amount;
+
   const sourceRate =
     needsFx && fxLock?.rates && selectedAccount?.currency
       ? fxLock.rates[selectedAccount.currency]
@@ -291,6 +301,8 @@ export function MoneyMovementModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!accountNumber) return;
+    if (!(numericAmount > 0)) return;
+    if (!locked && depositExceedsMax) return;
     if (
       kind === 'transfer' &&
       (!destinationAccountNumber.trim() ||
@@ -309,7 +321,7 @@ export function MoneyMovementModal({
           <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <RetryCountdownAlert
             error={submitMutation.error || fxMutation.error}
             hasUncertainFailure={locked}
@@ -438,15 +450,16 @@ export function MoneyMovementModal({
                 type="number"
                 step="0.01"
                 min="0.01"
+                max={kind === 'deposit' ? MAX_DEPOSIT_AMOUNT : undefined}
                 placeholder="0.00"
                 className="tabular-nums"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 disabled={locked}
-                aria-invalid={Boolean(fieldErrors.amount)}
+                aria-invalid={Boolean(amountError)}
                 required
               />
-              <FieldError message={fieldErrors.amount} />
+              <FieldError message={amountError} />
             </div>
 
             <div className="space-y-1.5">
@@ -584,7 +597,8 @@ export function MoneyMovementModal({
                 submitMutation.isPending ||
                 !accountNumber ||
                 !amount ||
-                !(Number(amount) > 0) ||
+                !(numericAmount > 0) ||
+                (!locked && depositExceedsMax) ||
                 (kind === 'transfer' &&
                   (!destinationAccountNumber.trim() ||
                     destinationAccountNumber.trim() === accountNumber)) ||
