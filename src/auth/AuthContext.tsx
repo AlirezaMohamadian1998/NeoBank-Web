@@ -5,6 +5,7 @@ import { authApi, type CustomerResponse } from '@/api/auth';
 import { adminApi } from '@/api/admin';
 import { isApiError, onUnauthorized } from '@/api/client';
 import { SessionTimeoutWarning } from '@/components/SessionTimeoutWarning';
+import { hasSeparateAdminOrigin, isAdminOrigin } from '@/lib/origins';
 
 export const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const;
 
@@ -66,6 +67,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { data, isLoading } = useQuery<AuthSessionState>({
     queryKey: AUTH_ME_QUERY_KEY,
     queryFn: async () => {
+      if (isAdminOrigin) {
+        try {
+          await adminApi.getOutbox({ skipUnauthorizedHandler: true });
+          return {
+            role: 'admin',
+            customer: null,
+            adminEmail: readStoredAdminEmail(),
+          };
+        } catch (err) {
+          if (isApiError(err) && (err.status === 401 || err.status === 403)) {
+            writeStoredAdminEmail(null);
+            return EMPTY_SESSION;
+          }
+          throw err;
+        }
+      }
+
       try {
         const me = await authApi.getMe();
         writeStoredAdminEmail(null);
@@ -79,8 +97,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           writeStoredAdminEmail(null);
           return EMPTY_SESSION;
         }
-        // Admin sessions receive 403 on /api/customers/me; verify with /api/admin/outbox (not audit-logged)
+        // On a shared origin, Admin sessions receive 403 on /api/customers/me;
+        // verify with /api/admin/outbox (not audit-logged).
         if (isApiError(err) && err.status === 403) {
+          if (hasSeparateAdminOrigin) {
+            writeStoredAdminEmail(null);
+            return EMPTY_SESSION;
+          }
           try {
             await adminApi.getOutbox({ skipUnauthorizedHandler: true });
             return {
@@ -106,8 +129,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return onUnauthorized(() => {
       const current = queryClient.getQueryData<AuthSessionState>(AUTH_ME_QUERY_KEY);
       const isAdminPath =
-        typeof window !== 'undefined' &&
-        window.location.pathname.startsWith('/admin');
+        isAdminOrigin ||
+        (typeof window !== 'undefined' &&
+          window.location.pathname.startsWith('/admin'));
       const redirectTarget =
         current?.role === 'admin' || isAdminPath ? '/admin/login' : '/login';
 
@@ -154,6 +178,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     const current = queryClient.getQueryData<AuthSessionState>(AUTH_ME_QUERY_KEY);
     const wasAdmin =
+      isAdminOrigin ||
       current?.role === 'admin' ||
       (typeof window !== 'undefined' &&
         window.location.pathname.startsWith('/admin'));

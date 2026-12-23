@@ -18,7 +18,7 @@ NeoBank Web is a single-page application driven by NeoBank's OpenAPI 3 specifica
 
 ### Authentication, Role Separation & Security
 - **Customer onboarding & auth:** Email-first signup (`/signup` → verification email → `/signup/complete?token=...` with backend-aligned `fullName` validation), login (`/login`), and password reset (`/forgot-password` → `/reset-password?token=...`).
-- **Strict Customer vs. Admin role separation:** Admin sessions authenticate at `/admin/login` (`POST /api/admin/auth/login`). Startup probing checks `GET /api/customers/me` (`200` → Customer, `403` → verified as Admin via `GET /api/admin/outbox`, which is not audit-logged, `401` → signed out). Expired sessions redirect to `/admin/login` on `/admin/*` routes and `/login` elsewhere.
+- **Strict Customer vs. Admin role separation & origin isolation:** Admin sessions authenticate at `/admin/login` (`POST /api/admin/auth/login`). Optional `VITE_ADMIN_ORIGIN` and `VITE_CUSTOMER_ORIGIN` environment variables isolate the Customer Portal and Admin Console onto separate origins (e.g. `http://localhost:5173` and `http://127.0.0.1:5173` locally) so both roles can stay signed in simultaneously in the same browser with isolated cookies. When unset, both portals fall back to running on the same origin. Startup probing uses `GET /api/admin/outbox` on the Admin origin (or after a `403` from `GET /api/customers/me` on a shared origin) so session checks never pollute the Audit Log.
 - **15-minute inactivity timeout (`SessionTimeoutWarning`):** Tracks real API activity and tab `visibilitychange` with zero background polling. Shows a non-dismissible countdown warning at 14 minutes (**Stay signed in** calls `GET /api/customers/me` for customers or `GET /api/admin/outbox` for admins; **Sign out** calls `POST /api/auth/logout`) and signs out automatically at 15 minutes.
 - **Security & Audit Log (`/security`):** Manage active sessions (revoke one or all other sessions), change password, and review the paginated personal **Activity & Audit Log** (`GET /api/customers/me/audit-events`) with human-readable labels, IP/user-agent metadata, and structured `from → to` change details.
 
@@ -93,7 +93,7 @@ neobank-web/
     │   └── applications.ts | inbox.ts | audit.ts | transactions.ts | admin.ts
     ├── auth/                        # Role-aware AuthContext (customer/admin) & RouteGuards
     ├── hooks/                       # useIdempotencyKey
-    ├── lib/                         # Currency/date formatters, enum labels, status helpers, cn
+    ├── lib/                         # Currency/date formatters, enum labels, origin helpers, cn
     ├── components/
     │   ├── accounts/                # Deposit/withdrawal/transfer, open/close, transactions sheet
     │   ├── admin/                   # AdminShell, UnderwritingPanels, BankTransactionDrawer
@@ -138,9 +138,23 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Vite proxies `/api/*` and `/actuator/*` requests directly to `http://localhost:8080`.
+Open [http://localhost:5173](http://localhost:5173). Vite binds with `server.host: true` and proxies `/api/*` and `/actuator/*` requests directly to `http://localhost:8080`.
 
-### 3. Regenerating API types after backend changes
+### 3. Origin-isolated Customer & Admin sessions (optional)
+
+Because browsers scope `NEOBANK_SESSION` and `XSRF-TOKEN` cookies per host, you can stay signed in as a Customer and an Admin at the same time in the same browser by configuring `.env.local` (git-ignored):
+
+```bash
+VITE_CUSTOMER_ORIGIN=http://localhost:5173
+VITE_ADMIN_ORIGIN=http://127.0.0.1:5173
+```
+
+When `VITE_ADMIN_ORIGIN` is set:
+- On the **Customer origin** (`http://localhost:5173`), clicking **Admin Console** on `/` opens `http://127.0.0.1:5173/admin/login` in a new tab, and navigating directly to `/admin/*` redirects to the Admin origin.
+- On the **Admin origin** (`http://127.0.0.1:5173`), `/` redirects directly to `/admin/applications` (or `/admin/login` when signed out), customer-only routes redirect to `VITE_CUSTOMER_ORIGIN`, and the Admin sidebar provides a link back to the Customer site.
+- When `VITE_ADMIN_ORIGIN` is omitted, both Customer and Admin routes work on the same origin.
+
+### 4. Regenerating API types after backend changes
 
 When the backend OpenAPI contract changes, download the updated spec and regenerate `src/api/schema.d.ts`:
 

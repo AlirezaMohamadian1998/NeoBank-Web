@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   Activity,
   ClipboardList,
+  ExternalLink,
   Landmark,
   LogOut,
   Menu,
@@ -20,6 +21,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
+import { customerUrl, isExternalUrl } from '@/lib/origins';
 import { cn } from '@/lib/utils';
 
 const ADMIN_NAV_ITEMS = [
@@ -52,6 +54,8 @@ const ADMIN_NAV_ITEMS = [
 
 function AdminSidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { adminEmail, signOut } = useAuth();
+  const customerHomeHref = customerUrl('/');
+  const customerHomeExternal = isExternalUrl(customerHomeHref);
 
   return (
     <div className="flex h-full flex-col bg-[#0C1220]">
@@ -99,6 +103,28 @@ function AdminSidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             {adminEmail || 'Admin'}
           </p>
         </div>
+
+        {customerHomeExternal ? (
+          <a
+            href={customerHomeHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onNavigate}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[#94A3B8] transition-colors hover:bg-white/[0.06] hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]"
+          >
+            <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Customer site</span>
+          </a>
+        ) : (
+          <Link
+            to={customerHomeHref}
+            onClick={onNavigate}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[#94A3B8] transition-colors hover:bg-white/[0.06] hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]"
+          >
+            <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Customer site</span>
+          </Link>
+        )}
 
         <button
           type="button"

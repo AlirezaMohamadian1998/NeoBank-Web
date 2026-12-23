@@ -3,10 +3,13 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/auth/AuthContext';
 import {
+  AdminOriginGuard,
   AdminProtectedRoute,
   AdminPublicOnlyRoute,
+  CustomerOriginGuard,
   ProtectedRoute,
   PublicOnlyRoute,
+  RootOriginRoute,
 } from '@/auth/RouteGuards';
 import { AppShell } from '@/components/AppShell';
 import { AdminShell } from '@/components/admin/AdminShell';
@@ -52,64 +55,78 @@ export function App() {
       <BrowserRouter>
         <AuthProvider>
           <Routes>
-            {/* Public animated landing page */}
-            <Route path="/" element={<LandingPage />} />
+            {/* Public animated landing page (redirects to /admin/* on Admin origin) */}
+            <Route
+              path="/"
+              element={
+                <RootOriginRoute>
+                  <LandingPage />
+                </RootOriginRoute>
+              }
+            />
 
-            <Route element={<PublicOnlyRoute />}>
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/signup" element={<SignupPage />} />
-              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            </Route>
+            <Route element={<CustomerOriginGuard />}>
+              <Route element={<PublicOnlyRoute />}>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/signup" element={<SignupPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              </Route>
 
-            <Route path="/signup/complete" element={<CompleteSignupPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/signup/complete" element={<CompleteSignupPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-            <Route element={<ProtectedRoute />}>
-              <Route element={<AppShell />}>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/accounts" element={<AccountsPage />} />
-                <Route
-                  path="/credit-accounts/:accountNumber"
-                  element={<CreditAccountPage />}
-                />
-                <Route path="/cards" element={<CardsPage />} />
-                <Route path="/cards/all" element={<AllCardsPage />} />
-                <Route path="/loans" element={<LoansPage />} />
-                <Route path="/loans/:loanReference" element={<LoanDetailPage />} />
-                <Route path="/applications" element={<ApplicationsPage />} />
-                <Route path="/transactions" element={<TransactionsPage />} />
-                <Route path="/inbox" element={<InboxPage />} />
-                <Route path="/merchant" element={<MerchantPage />} />
-                <Route path="/security" element={<SecurityPage />} />
+              <Route element={<ProtectedRoute />}>
+                <Route element={<AppShell />}>
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/accounts" element={<AccountsPage />} />
+                  <Route
+                    path="/credit-accounts/:accountNumber"
+                    element={<CreditAccountPage />}
+                  />
+                  <Route path="/cards" element={<CardsPage />} />
+                  <Route path="/cards/all" element={<AllCardsPage />} />
+                  <Route path="/loans" element={<LoansPage />} />
+                  <Route
+                    path="/loans/:loanReference"
+                    element={<LoanDetailPage />}
+                  />
+                  <Route path="/applications" element={<ApplicationsPage />} />
+                  <Route path="/transactions" element={<TransactionsPage />} />
+                  <Route path="/inbox" element={<InboxPage />} />
+                  <Route path="/merchant" element={<MerchantPage />} />
+                  <Route path="/security" element={<SecurityPage />} />
+                </Route>
               </Route>
             </Route>
 
-            <Route element={<AdminPublicOnlyRoute />}>
-              <Route path="/admin/login" element={<AdminLoginPage />} />
-            </Route>
+            <Route element={<AdminOriginGuard />}>
+              <Route element={<AdminPublicOnlyRoute />}>
+                <Route path="/admin/login" element={<AdminLoginPage />} />
+              </Route>
 
-            <Route element={<AdminProtectedRoute />}>
-              <Route path="/admin" element={<AdminShell />}>
-                <Route
-                  index
-                  element={<Navigate to="/admin/applications" replace />}
-                />
-                <Route
-                  path="applications"
-                  element={<AdminApplicationsPage />}
-                />
-                <Route
-                  path="applications/:applicationReference"
-                  element={<AdminApplicationDetailPage />}
-                />
-                <Route path="customers" element={<AdminCustomersPage />} />
-                <Route
-                  path="customers/:customerReference"
-                  element={<AdminCustomerDetailPage />}
-                />
-                <Route path="finance" element={<AdminFinancePage />} />
-                <Route path="audit-log" element={<AdminAuditLogPage />} />
-                <Route path="operations" element={<AdminOperationsPage />} />
+              <Route element={<AdminProtectedRoute />}>
+                <Route path="/admin" element={<AdminShell />}>
+                  <Route
+                    index
+                    element={<Navigate to="/admin/applications" replace />}
+                  />
+                  <Route
+                    path="applications"
+                    element={<AdminApplicationsPage />}
+                  />
+                  <Route
+                    path="applications/:applicationReference"
+                    element={<AdminApplicationDetailPage />}
+                  />
+                  <Route path="customers" element={<AdminCustomersPage />} />
+                  <Route
+                    path="customers/:customerReference"
+                    element={<AdminCustomerDetailPage />}
+                  />
+                  <Route path="finance" element={<AdminFinancePage />} />
+                  <Route path="audit-log" element={<AdminAuditLogPage />} />
+                  <Route path="operations" element={<AdminOperationsPage />} />
+                </Route>
               </Route>
             </Route>
 

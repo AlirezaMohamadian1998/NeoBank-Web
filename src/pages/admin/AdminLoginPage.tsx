@@ -6,6 +6,7 @@ import { adminApi } from '@/api/admin';
 import { isApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { AuthLayout } from '@/components/AuthLayout';
+import { customerUrl, isExternalUrl } from '@/lib/origins';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,25 +50,46 @@ export function AdminLoginPage() {
     mutation.mutate();
   };
 
+  const customerLoginHref = customerUrl('/login');
+  const customerHomeHref = customerUrl('/');
+
   return (
     <AuthLayout
       title="Admin Console Sign In"
       subtitle="Sign in with an administrator account to review applications, inspect ledgers, and monitor operations."
       footer={
         <div className="flex items-center justify-center gap-4">
-          <Link
-            to="/login"
-            className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
-          >
-            Customer sign in
-          </Link>
+          {isExternalUrl(customerLoginHref) ? (
+            <a
+              href={customerLoginHref}
+              className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
+            >
+              Customer sign in
+            </a>
+          ) : (
+            <Link
+              to={customerLoginHref}
+              className="font-medium text-[#F8FAFC] underline-offset-4 hover:underline"
+            >
+              Customer sign in
+            </Link>
+          )}
           <span className="text-white/20">·</span>
-          <Link
-            to="/"
-            className="text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
-          >
-            Home
-          </Link>
+          {isExternalUrl(customerHomeHref) ? (
+            <a
+              href={customerHomeHref}
+              className="text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
+            >
+              Home
+            </a>
+          ) : (
+            <Link
+              to={customerHomeHref}
+              className="text-[#94A3B8] hover:text-[#F8FAFC] underline-offset-4 hover:underline"
+            >
+              Home
+            </Link>
+          )}
         </div>
       }
     >

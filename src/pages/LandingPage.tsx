@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   MotionConfig,
@@ -20,6 +20,11 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
+import {
+  adminUrl,
+  hasSeparateAdminOrigin,
+  isExternalUrl,
+} from '@/lib/origins';
 import { NeoBankLogo } from '@/components/NeoBankLogo';
 import { Button } from '@/components/ui/button';
 import { HeroCardStage } from '@/components/landing/HeroCardStage';
@@ -34,6 +39,35 @@ import { InteractivePlayground } from '@/components/landing/InteractivePlaygroun
 const BACKEND_REPO_URL = 'https://github.com/AlirezaMohamadian1998/NeoBank';
 const FRONTEND_REPO_URL =
   'https://github.com/AlirezaMohamadian1998/NeoBank-Web';
+
+function AdminConsoleLink({
+  path = '/admin/login',
+  className,
+  children,
+}: {
+  path?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const href = adminUrl(path);
+  if (isExternalUrl(href)) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+      >
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={href} className={className}>
+      {children}
+    </Link>
+  );
+}
 
 const HEADLINE_LINES = [
   'Core banking engineered',
@@ -158,6 +192,11 @@ export function LandingPage() {
             <div className="hidden md:flex items-center gap-2">
               {portalCta ? (
                 <>
+                  {isCustomer && hasSeparateAdminOrigin && (
+                    <Button asChild variant="ghost" size="sm">
+                      <AdminConsoleLink>Admin Console</AdminConsoleLink>
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -175,7 +214,7 @@ export function LandingPage() {
               ) : (
                 <>
                   <Button asChild variant="ghost" size="sm">
-                    <Link to="/admin/login">Admin Console</Link>
+                    <AdminConsoleLink>Admin Console</AdminConsoleLink>
                   </Button>
                   <Button asChild variant="outline" size="sm">
                     <Link to="/login">Customer Sign in</Link>
@@ -280,7 +319,7 @@ export function LandingPage() {
                       <Link to="/login">Customer Sign in</Link>
                     </Button>
                     <Button asChild variant="ghost" className="w-full">
-                      <Link to="/admin/login">Admin Console</Link>
+                      <AdminConsoleLink>Admin Console</AdminConsoleLink>
                     </Button>
                   </>
                 )}
@@ -365,16 +404,26 @@ export function LandingPage() {
                 className="flex flex-wrap items-center gap-3 pt-1"
               >
                 {portalCta ? (
-                  <Button
-                    asChild
-                    size="lg"
-                    className="hover:shadow-[0_0_28px_rgba(248,250,252,0.22)] transition-shadow"
-                  >
-                    <Link to={portalCta.to}>
-                      {portalCta.label}
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </Button>
+                  <>
+                    <Button
+                      asChild
+                      size="lg"
+                      className="hover:shadow-[0_0_28px_rgba(248,250,252,0.22)] transition-shadow"
+                    >
+                      <Link to={portalCta.to}>
+                        {portalCta.label}
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                    {isCustomer && hasSeparateAdminOrigin && (
+                      <Button asChild variant="outline" size="lg">
+                        <AdminConsoleLink>
+                          <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                          Admin Console
+                        </AdminConsoleLink>
+                      </Button>
+                    )}
+                  </>
                 ) : (
                   <>
                     <Button
@@ -388,10 +437,10 @@ export function LandingPage() {
                       </Link>
                     </Button>
                     <Button asChild variant="outline" size="lg">
-                      <Link to="/admin/login">
+                      <AdminConsoleLink>
                         <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                         Admin Console
-                      </Link>
+                      </AdminConsoleLink>
                     </Button>
                   </>
                 )}
@@ -559,10 +608,12 @@ export function LandingPage() {
 
               <div className="flex flex-wrap items-center gap-2 pt-2">
                 <Button asChild variant="outline" size="sm">
-                  <Link to={isAdmin ? '/admin/applications' : '/admin/login'}>
+                  <AdminConsoleLink
+                    path={isAdmin ? '/admin/applications' : '/admin/login'}
+                  >
                     {isAdmin ? 'Open Admin Console' : 'Admin sign in'}
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
+                  </AdminConsoleLink>
                 </Button>
               </div>
             </SpotlightCard>
@@ -615,9 +666,9 @@ export function LandingPage() {
               <Link to="/login" className="hover:text-[#F8FAFC]">
                 Customer Sign in
               </Link>
-              <Link to="/admin/login" className="hover:text-[#F8FAFC]">
+              <AdminConsoleLink className="hover:text-[#F8FAFC]">
                 Admin Console
-              </Link>
+              </AdminConsoleLink>
               <a
                 href={BACKEND_REPO_URL}
                 target="_blank"
