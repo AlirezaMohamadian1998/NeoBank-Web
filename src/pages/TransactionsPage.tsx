@@ -47,6 +47,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import { TransactionRow } from '@/components/TransactionRow';
 import { TransactionDetailDrawer } from '@/components/transactions/TransactionDetailDrawer';
+import { AuthorizationDetailDrawer } from '@/components/cards/AuthorizationDetailDrawer';
 
 const PAGE_SIZE = 20;
 
@@ -83,6 +84,8 @@ export function TransactionsPage() {
   // Card authorizations (cardholder DEBIT authorizations) filters
   const [holdsStatus, setHoldsStatus] = useState<string>('ALL');
   const [holdsAccount, setHoldsAccount] = useState<string>('ALL');
+  const [holdsPage, setHoldsPage] = useState(0);
+  const [selectedAuthRef, setSelectedAuthRef] = useState<string | null>(null);
 
   useEffect(() => {
     const paramAccount = searchParams.get('accountNumber')?.trim() || 'ALL';
@@ -138,14 +141,20 @@ export function TransactionsPage() {
   });
 
   const pendingHoldsQuery = useQuery({
-    queryKey: ['card-authorizations', 'DEBIT', holdsStatus, holdsAccount],
+    queryKey: [
+      'card-authorizations',
+      'DEBIT',
+      holdsStatus,
+      holdsAccount,
+      holdsPage,
+    ],
     queryFn: () =>
       cardsApi.listAuthorizations({
         direction: 'DEBIT',
         status: holdsStatus === 'ALL' ? undefined : holdsStatus,
         accountNumber: holdsAccount === 'ALL' ? undefined : holdsAccount,
-        page: 0,
-        size: 50,
+        page: holdsPage,
+        size: PAGE_SIZE,
       }),
   });
 
@@ -234,6 +243,19 @@ export function TransactionsPage() {
   }, [page, pageInfo?.totalPages]);
 
   const pendingHolds = pendingHoldsQuery.data?.content ?? [];
+  const holdsPageInfo = pendingHoldsQuery.data?.page;
+  const holdsTotalPages = holdsPageInfo?.totalPages ?? 1;
+  const holdsTotalElements = holdsPageInfo?.totalElements ?? 0;
+
+  useEffect(() => {
+    if (
+      holdsPageInfo?.totalPages !== undefined &&
+      holdsPageInfo.totalPages > 0 &&
+      holdsPage >= holdsPageInfo.totalPages
+    ) {
+      setHoldsPage(holdsPageInfo.totalPages - 1);
+    }
+  }, [holdsPage, holdsPageInfo?.totalPages]);
 
   const renderAccountSelectItems = () =>
     sortedAccounts.map((acc) => {
@@ -623,7 +645,13 @@ export function TransactionsPage() {
         {/* ─── CARD AUTHORIZATIONS TAB (Read-only cardholder DEBIT auths) ─── */}
         <TabsContent value="holds" className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Select value={holdsStatus} onValueChange={setHoldsStatus}>
+            <Select
+              value={holdsStatus}
+              onValueChange={(v) => {
+                setHoldsStatus(v);
+                setHoldsPage(0);
+              }}
+            >
               <SelectTrigger
                 className="w-[160px]"
                 aria-label="Filter authorizations by status"
@@ -640,7 +668,13 @@ export function TransactionsPage() {
             </Select>
 
             {sortedAccounts.length > 0 && (
-              <Select value={holdsAccount} onValueChange={setHoldsAccount}>
+              <Select
+                value={holdsAccount}
+                onValueChange={(v) => {
+                  setHoldsAccount(v);
+                  setHoldsPage(0);
+                }}
+              >
                 <SelectTrigger
                   className="w-[260px]"
                   aria-label="Filter authorizations by account"
@@ -711,9 +745,15 @@ export function TransactionsPage() {
                     debitItem.heldCurrency !== item.currency;
 
                   return (
-                    <div
+                    <button
                       key={item.authorizationReference}
-                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                      type="button"
+                      onClick={() => {
+                        if (item.authorizationReference) {
+                          setSelectedAuthRef(item.authorizationReference);
+                        }
+                      }}
+                      className="flex w-full cursor-pointer flex-col gap-3 p-4 text-left transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8FAFC] sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -773,9 +813,37 @@ export function TransactionsPage() {
                           </p>
                         )}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] px-4 py-3 text-xs text-[#94A3B8]">
+                <span className="tabular-nums">
+                  Showing {pendingHolds.length} of {holdsTotalElements}{' '}
+                  authorizations · Page {holdsPage + 1} of{' '}
+                  {Math.max(1, holdsTotalPages)}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={holdsPage === 0}
+                    onClick={() => setHoldsPage((p) => Math.max(0, p - 1))}
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={holdsPage + 1 >= holdsTotalPages}
+                    onClick={() => setHoldsPage((p) => p + 1)}
+                  >
+                    Next
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                </div>
               </div>
             </Card>
           )}
@@ -789,6 +857,18 @@ export function TransactionsPage() {
           if (!open) setSelectedTxRef(null);
         }}
         onSelectReference={(ref) => setSelectedTxRef(ref)}
+      />
+
+      <AuthorizationDetailDrawer
+        authorizationReference={selectedAuthRef}
+        open={Boolean(selectedAuthRef)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedAuthRef(null);
+        }}
+        onSelectTransaction={(txRef) => {
+          setSelectedAuthRef(null);
+          setSelectedTxRef(txRef);
+        }}
       />
     </div>
   );
