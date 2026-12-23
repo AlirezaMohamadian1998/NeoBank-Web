@@ -36,6 +36,49 @@ function extractMonth(entry: unknown): string | undefined {
   return undefined;
 }
 
+interface CashFlowTooltipEntry {
+  dataKey?: string;
+  value?: number | string;
+  payload?: CashFlowChartPoint;
+}
+
+function CashFlowTooltip({
+  active,
+  payload,
+  currency,
+}: {
+  active?: boolean;
+  payload?: CashFlowTooltipEntry[];
+  currency?: string;
+}) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0]?.payload;
+
+  return (
+    <div className="rounded-lg border border-white/[0.12] bg-[#111827] px-3 py-2 text-xs shadow-xl tabular-nums">
+      {point?.label && (
+        <p className="mb-1.5 font-semibold text-[#F8FAFC]">{point.label}</p>
+      )}
+      <div className="space-y-1">
+        {payload.map((entry) => {
+          const isMoneyIn = entry.dataKey === 'moneyIn';
+          return (
+            <p
+              key={entry.dataKey}
+              className={isMoneyIn ? 'text-[#10B981]' : 'text-[#CBD5E1]'}
+            >
+              {isMoneyIn ? 'Money in' : 'Money out'}:{' '}
+              <span className="font-medium">
+                {formatCurrency(Number(entry.value ?? 0), currency)}
+              </span>
+            </p>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function CashFlowBarChart({
   data,
   currency,
@@ -70,23 +113,8 @@ export default function CashFlowBarChart({
             tickLine={false}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: '#111827',
-              borderColor: 'rgba(255,255,255,0.12)',
-              borderRadius: '8px',
-              fontSize: '12px',
-              color: '#F8FAFC',
-            }}
-            labelFormatter={(_, payload) => {
-              const first = payload?.[0]?.payload as
-                | CashFlowChartPoint
-                | undefined;
-              return first?.label ?? '';
-            }}
-            formatter={(value, name) => [
-              formatCurrency(Number(value ?? 0), currency),
-              name === 'moneyIn' ? 'Money in' : 'Money out',
-            ]}
+            cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }}
+            content={<CashFlowTooltip currency={currency} />}
           />
           <Bar
             dataKey="moneyIn"
