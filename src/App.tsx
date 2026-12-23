@@ -19,6 +19,7 @@ import { LoansPage } from '@/pages/LoansPage';
 import { LoanDetailPage } from '@/pages/LoanDetailPage';
 import { ApplicationsPage } from '@/pages/ApplicationsPage';
 import { TransactionsPage } from '@/pages/TransactionsPage';
+import { InboxPage } from '@/pages/InboxPage';
 import { MerchantPage } from '@/pages/MerchantPage';
 import { SecurityPage } from '@/pages/SecurityPage';
 
@@ -63,6 +64,7 @@ export function App() {
                 <Route path="/loans/:loanReference" element={<LoanDetailPage />} />
                 <Route path="/applications" element={<ApplicationsPage />} />
                 <Route path="/transactions" element={<TransactionsPage />} />
+                <Route path="/inbox" element={<InboxPage />} />
                 <Route path="/merchant" element={<MerchantPage />} />
                 <Route path="/security" element={<SecurityPage />} />
               </Route>

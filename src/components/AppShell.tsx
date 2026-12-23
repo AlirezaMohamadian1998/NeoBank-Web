@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
+  Bell,
   ClipboardList,
   CreditCard,
   Landmark,
@@ -12,10 +14,16 @@ import {
   Store,
   Wallet,
 } from 'lucide-react';
+import { inboxApi } from '@/api/inbox';
 import { useAuth } from '@/auth/AuthContext';
 import { NeoBankLogo } from '@/components/NeoBankLogo';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 
@@ -26,9 +34,16 @@ const NAV_ITEMS = [
   { to: '/loans', label: 'Loans', icon: Landmark, end: false },
   { to: '/applications', label: 'Applications', icon: ClipboardList, end: false },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight, end: false },
+  { to: '/inbox', label: 'Inbox', icon: Bell, end: false },
 ] as const;
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({
+  unreadCount,
+  onNavigate,
+}: {
+  unreadCount: number;
+  onNavigate?: () => void;
+}) {
   const { customer, signOut } = useAuth();
 
   return (
@@ -52,15 +67,33 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]',
+                'flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0C1220]',
                 isActive
                   ? 'bg-[#F8FAFC] text-[#090D16]'
                   : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]',
               )
             }
           >
-            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{label}</span>
+            {({ isActive }) => (
+              <>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{label}</span>
+                </span>
+                {to === '/inbox' && unreadCount > 0 && (
+                  <span
+                    className={cn(
+                      'inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
+                      isActive
+                        ? 'bg-[#090D16] text-[#F8FAFC]'
+                        : 'bg-[#38BDF8]/20 text-[#38BDF8]',
+                    )}
+                  >
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </>
+            )}
           </NavLink>
         ))}
 
@@ -126,27 +159,63 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AppShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
+  const queryClient = useQueryClient();
+
+  const unreadCountQuery = useQuery({
+    queryKey: ['inbox', 'unread-count'],
+    queryFn: inboxApi.unreadCount,
+    staleTime: 30_000,
+  });
+
+  // Refresh unread count naturally on route navigation (zero background polling)
+  useEffect(() => {
+    queryClient.invalidateQueries({ queryKey: ['inbox', 'unread-count'] });
+  }, [location.pathname, queryClient]);
+
+  const unreadCount = unreadCountQuery.data?.unreadCount ?? 0;
 
   return (
     <div className="min-h-screen bg-[#090D16] text-[#F8FAFC]">
       {/* Fixed desktop left sidebar (240px) */}
       <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-[240px] md:flex-col md:border-r md:border-white/[0.08]">
-        <SidebarContent />
+        <SidebarContent unreadCount={unreadCount} />
       </aside>
 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#0C1220]/95 backdrop-blur-md px-4 md:hidden">
-        <Link to="/dashboard" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]">
+        <Link
+          to="/dashboard"
+          className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]"
+        >
           <NeoBankLogo />
         </Link>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Open navigation menu"
-          onClick={() => setMobileMenuOpen(true)}
-        >
-          <Menu className="h-5 w-5" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Link
+            to="/inbox"
+            aria-label={
+              unreadCount > 0
+                ? `Inbox (${unreadCount} unread)`
+                : 'Inbox'
+            }
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]"
+          >
+            <Bell className="h-5 w-5" aria-hidden="true" />
+            {unreadCount > 0 && (
+              <span className="absolute right-1 top-1 inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#38BDF8] px-1 text-[10px] font-bold text-[#090D16] tabular-nums">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </Link>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Open navigation menu"
+            onClick={() => setMobileMenuOpen(true)}
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+        </div>
       </header>
 
       {/* Mobile slide-over drawer */}
@@ -155,7 +224,10 @@ export function AppShell() {
           <SheetHeader className="sr-only">
             <SheetTitle>Navigation</SheetTitle>
           </SheetHeader>
-          <SidebarContent onNavigate={() => setMobileMenuOpen(false)} />
+          <SidebarContent
+            unreadCount={unreadCount}
+            onNavigate={() => setMobileMenuOpen(false)}
+          />
         </SheetContent>
       </Sheet>
 
