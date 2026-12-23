@@ -511,7 +511,13 @@ export function AdminCustomerDetailPage() {
                               {acc.currency}
                             </TableCell>
                             <TableCell>
-                              <StatusBadge status={acc.status} />
+                              {acc.status === 'ACTIVE' ? (
+                                <span className="text-xs text-[#94A3B8]">
+                                  Active
+                                </span>
+                              ) : (
+                                <StatusBadge status={acc.status} />
+                              )}
                             </TableCell>
                             <TableCell className="text-right font-semibold tabular-nums">
                               {formatCurrency(
@@ -790,7 +796,13 @@ export function AdminCustomerDetailPage() {
                                 {c.fundingAccountNumber}
                               </TableCell>
                               <TableCell>
-                                <StatusBadge status={c.status} />
+                                {c.status === 'ACTIVE' ? (
+                                  <span className="text-xs text-[#94A3B8]">
+                                    Active
+                                  </span>
+                                ) : (
+                                  <StatusBadge status={c.status} />
+                                )}
                               </TableCell>
                             </TableRow>
                           ))}
@@ -841,7 +853,13 @@ export function AdminCustomerDetailPage() {
                                 {c.creditAccountNumber}
                               </TableCell>
                               <TableCell>
-                                <StatusBadge status={c.status} />
+                                {c.status === 'ACTIVE' ? (
+                                  <span className="text-xs text-[#94A3B8]">
+                                    Active
+                                  </span>
+                                ) : (
+                                  <StatusBadge status={c.status} />
+                                )}
                               </TableCell>
                             </TableRow>
                           ))}

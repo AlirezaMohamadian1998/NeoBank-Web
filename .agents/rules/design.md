@@ -14,7 +14,7 @@
 - **Primary buttons & active nav:** Crisp high-contrast light pill/button (`#F8FAFC` background with `#090D16` text, hover `#E2E8F0`)
 - **Success / Money in:** Emerald `#10B981` (soft tint `rgba(16, 185, 129, 0.14)`) — reserved **only** for incoming money (`+` amounts), success confirmations, and active/paid/succeeded status indicators, never primary buttons or active nav
 - **Semantic status colors (always pair color with a clear text label or icon):**
-  - **General lists (`StatusBadge`):** No badge for normal steady states (`ACTIVE`, `COMPLETED`, `CAPTURED`, `PAID`, `SCHEDULED`, `PAID_OFF`) so dense feeds stay calm.
+  - **General lists (`StatusBadge`):** No badge for normal steady states (`ACTIVE`, `COMPLETED`, `CAPTURED`, `PAID`, `SCHEDULED`, `PAID_OFF`) so dense feeds stay calm. In dedicated `Status` table columns (such as `AdminCustomerDetailPage`'s deposit account, debit card, and credit card tables), render plain muted text `"Active"` (`text-xs text-[#94A3B8]`, no badge/pill) for `ACTIVE` rows so the column is never left blank.
   - **Inline status dots (account selectors, history rows, loans, installments):**
     - `ACTIVE` / `PAID`: Emerald dot (`#10B981`)
     - `FROZEN`: Sky dot (`#38BDF8`) + `Frozen`
