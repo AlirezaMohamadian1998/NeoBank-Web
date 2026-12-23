@@ -53,7 +53,7 @@ export function App() {
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/accounts" element={<AccountsPage />} />
                 <Route
-                  path="/credit-accounts/:cardReference"
+                  path="/credit-accounts/:accountNumber"
                   element={<CreditAccountPage />}
                 />
                 <Route path="/cards" element={<CardsPage />} />

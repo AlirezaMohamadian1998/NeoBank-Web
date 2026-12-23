@@ -1,24 +1,36 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
   CreditCard,
   FileText,
+  RefreshCw,
   Trash2,
 } from 'lucide-react';
 import { accountsApi } from '@/api/accounts';
-import { cardsApi, type CreditStatementResponse } from '@/api/cards';
-import { formatCurrency, formatDateOnly, formatPercent } from '@/lib/format';
+import {
+  creditAccountsApi,
+  type CreditAccountCardResponse,
+  type CreditStatementResponse,
+} from '@/api/creditAccounts';
+import {
+  formatCurrency,
+  formatDateOnly,
+  formatPercent,
+  formatTimestamp,
+} from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
+  CardTitle,
 } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,15 +40,21 @@ import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import { TransactionRow } from '@/components/TransactionRow';
 import { TransactionDetailDrawer } from '@/components/transactions/TransactionDetailDrawer';
 import {
+  CardIssuedModal,
+  type NewlyIssuedCard,
+} from '@/components/cards/CardIssuedModal';
+import {
   CloseCreditCardModal,
   CreditCardPayoutModal,
   CreditCardRepayModal,
+  LowerCreditLimitModal,
+  ReplaceCreditCardModal,
 } from '@/components/cards/CreditCardModals';
 
 const PAGE_SIZE = 20;
 
 export function CreditAccountPage() {
-  const { cardReference } = useParams<{ cardReference: string }>();
+  const { accountNumber } = useParams<{ accountNumber: string }>();
   const location = useLocation();
   const fromState = (location.state as { from?: string } | null)?.from;
   const backTarget =
@@ -51,60 +69,62 @@ export function CreditAccountPage() {
 
   const [repayOpen, setRepayOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
+  const [lowerLimitOpen, setLowerLimitOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
+  const [replaceTarget, setReplaceTarget] =
+    useState<CreditAccountCardResponse | null>(null);
+  const [activationCard, setActivationCard] = useState<NewlyIssuedCard | null>(
+    null,
+  );
 
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
     queryFn: accountsApi.list,
   });
 
-  const creditCardQuery = useQuery({
-    queryKey: ['credit-cards', cardReference],
-    queryFn: () => cardsApi.getCreditCard(cardReference!),
-    enabled: Boolean(cardReference),
+  const creditAccountQuery = useQuery({
+    queryKey: ['credit-accounts', accountNumber],
+    queryFn: () => creditAccountsApi.get(accountNumber!),
+    enabled: Boolean(accountNumber),
   });
 
   const transactionsQuery = useQuery({
-    queryKey: ['credit-cards', cardReference, 'transactions', txPage],
+    queryKey: ['credit-accounts', accountNumber, 'transactions', txPage],
     queryFn: () =>
-      cardsApi.listCreditCardTransactions(cardReference!, {
+      creditAccountsApi.listTransactions(accountNumber!, {
         page: txPage,
         size: PAGE_SIZE,
         sort: 'createdAt,desc',
       }),
-    enabled: Boolean(cardReference),
+    enabled: Boolean(accountNumber),
   });
 
   const statementsQuery = useQuery({
-    queryKey: ['credit-cards', cardReference, 'statements'],
+    queryKey: ['credit-accounts', accountNumber, 'statements'],
     queryFn: () =>
-      cardsApi.listCreditStatements(cardReference!, { page: 0, size: 24 }),
-    enabled: Boolean(cardReference),
+      creditAccountsApi.listStatements(accountNumber!, { page: 0, size: 24 }),
+    enabled: Boolean(accountNumber),
   });
 
   const statementLinesQuery = useQuery({
     queryKey: [
-      'credit-cards',
-      cardReference,
-      'statements',
+      'credit-statements',
       selectedStatement?.statementReference,
       'lines',
     ],
     queryFn: () =>
-      cardsApi.listCreditStatementLines(
-        cardReference!,
+      creditAccountsApi.listStatementLines(
         selectedStatement!.statementReference!,
         { page: 0, size: 50 },
       ),
-    enabled:
-      Boolean(cardReference) && Boolean(selectedStatement?.statementReference),
+    enabled: Boolean(selectedStatement?.statementReference),
   });
 
-  const card = creditCardQuery.data;
+  const creditAccount = creditAccountQuery.data;
   const accounts = accountsQuery.data ?? [];
-  const currency = card?.currency || 'USD';
-  const isClosed = card?.status === 'CLOSED';
-  const rawBalance = card?.balance ?? 0;
+  const currency = creditAccount?.currency || 'USD';
+  const isClosed = Boolean(creditAccount?.closedAt);
+  const rawBalance = creditAccount?.balance ?? 0;
   const amountOwed = Math.max(0, rawBalance);
   const creditSurplus = rawBalance < 0 ? Math.abs(rawBalance) : 0;
 
@@ -113,7 +133,21 @@ export function CreditAccountPage() {
   const txTotalPages = txPageInfo?.totalPages ?? 1;
   const txTotalElements = txPageInfo?.totalElements ?? 0;
 
+  useEffect(() => {
+    if (
+      txPageInfo?.totalPages !== undefined &&
+      txPageInfo.totalPages > 0 &&
+      txPage >= txPageInfo.totalPages
+    ) {
+      setTxPage(txPageInfo.totalPages - 1);
+    }
+  }, [txPage, txPageInfo?.totalPages]);
+
   const statements = statementsQuery.data?.content ?? [];
+  const linkedCards = creditAccount?.cards ?? [];
+  const hasOpenCard = linkedCards.some(
+    (c) => c.status !== 'BLOCKED' && c.status !== 'CLOSED',
+  );
 
   return (
     <div className="space-y-6">
@@ -127,7 +161,7 @@ export function CreditAccountPage() {
         </Link>
       </div>
 
-      {creditCardQuery.isLoading ? (
+      {creditAccountQuery.isLoading ? (
         <div className="space-y-4">
           <Skeleton className="h-24 w-full rounded-xl" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -138,21 +172,27 @@ export function CreditAccountPage() {
           </div>
           <Skeleton className="h-64 w-full rounded-xl" />
         </div>
-      ) : creditCardQuery.isError ? (
-        <RetryCountdownAlert error={creditCardQuery.error} />
-      ) : card ? (
+      ) : creditAccountQuery.isError ? (
+        <RetryCountdownAlert error={creditAccountQuery.error} />
+      ) : creditAccount ? (
         <>
-          {/* Header + Account-level actions (accessible even on BLOCKED cards) */}
+          {/* Header + Account-level actions */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
-                  Credit account · {card.creditAccountNumber}
+                  Credit account · {creditAccount.accountNumber}
                 </h1>
-                <StatusBadge status={card.status} />
+                {isClosed && <StatusBadge status="CLOSED" />}
               </div>
               <p className="text-sm text-[#94A3B8] tabular-nums">
-                Linked credit card •••• {card.lastFourDigits} · {currency}
+                {currency}
+                {linkedCards.length > 0
+                  ? ` · ${linkedCards.length} linked ${linkedCards.length === 1 ? 'card' : 'cards'}`
+                  : ''}
+                {isClosed && creditAccount.closedAt
+                  ? ` · Closed ${formatTimestamp(creditAccount.closedAt)}`
+                  : ''}
               </p>
             </div>
 
@@ -166,6 +206,13 @@ export function CreditAccountPage() {
                     Payout credit balance
                   </Button>
                 )}
+                <Button
+                  variant="outline"
+                  onClick={() => setLowerLimitOpen(true)}
+                >
+                  <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                  Lower limit
+                </Button>
                 <Button
                   variant="outline"
                   className="text-[#FB7185] border-[#FB7185]/25 hover:bg-[rgba(251,113,133,0.14)] hover:text-[#FB7185]"
@@ -206,10 +253,10 @@ export function CreditAccountPage() {
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
-                  {formatCurrency(card.availableCredit, currency)}
+                  {formatCurrency(creditAccount.availableCredit, currency)}
                 </p>
                 <p className="mt-1 text-xs text-[#94A3B8] tabular-nums">
-                  Credit limit: {formatCurrency(card.creditLimit, currency)}
+                  Credit limit: {formatCurrency(creditAccount.creditLimit, currency)}
                 </p>
               </CardContent>
             </Card>
@@ -222,7 +269,7 @@ export function CreditAccountPage() {
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
-                  {formatPercent((card.annualInterestRate ?? 0) * 100)}
+                  {formatPercent((creditAccount.annualInterestRate ?? 0) * 100)}
                 </p>
                 <p className="mt-1 text-xs text-[#94A3B8]">APR</p>
               </CardContent>
@@ -236,8 +283,8 @@ export function CreditAccountPage() {
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
-                  {!isClosed && card.nextStatementDate
-                    ? formatDateOnly(card.nextStatementDate)
+                  {!isClosed && creditAccount.nextStatementDate
+                    ? formatDateOnly(creditAccount.nextStatementDate)
                     : '—'}
                 </p>
                 <p className="mt-1 text-xs text-[#94A3B8]">
@@ -247,7 +294,56 @@ export function CreditAccountPage() {
             </Card>
           </div>
 
-          {/* Transactions & Statements tabs (no filter clutter) */}
+          {/* Linked cards section (with Replace Card for BLOCKED/CLOSED cards on open account) */}
+          {linkedCards.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Linked cards</CardTitle>
+                <CardDescription className="text-xs">
+                  Cards connected to this credit account. Blocked or closed cards can
+                  be replaced while the account remains open.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="divide-y divide-white/[0.08] p-0">
+                {linkedCards.map((c) => {
+                  const isCardTerminal =
+                    c.status === 'BLOCKED' || c.status === 'CLOSED';
+                  const canReplace = !isClosed && isCardTerminal && !hasOpenCard;
+                  return (
+                    <div
+                      key={c.cardReference}
+                      className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[#161F31] text-[#CBD5E1]">
+                          <CreditCard className="h-4 w-4" aria-hidden="true" />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium text-[#F8FAFC] tabular-nums">
+                            •••• {c.lastFourDigits}
+                          </span>
+                          <StatusBadge status={c.status} showSteady />
+                        </div>
+                      </div>
+
+                      {canReplace && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setReplaceTarget(c)}
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          Replace card
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Transactions & Statements tabs */}
           <Tabs defaultValue="transactions">
             <TabsList>
               <TabsTrigger value="transactions">Transactions</TabsTrigger>
@@ -345,10 +441,15 @@ export function CreditAccountPage() {
                   <Card>
                     <CardContent className="p-6 space-y-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-base font-semibold text-[#F8FAFC]">
-                          Statement · {formatDateOnly(selectedStatement.periodStart)} –{' '}
-                          {formatDateOnly(selectedStatement.statementDate)}
-                        </h2>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <h2 className="text-base font-semibold text-[#F8FAFC]">
+                            Statement · {formatDateOnly(selectedStatement.periodStart)}{' '}
+                            – {formatDateOnly(selectedStatement.statementDate)}
+                          </h2>
+                          {selectedStatement.paymentOutcome && (
+                            <StatusBadge status={selectedStatement.paymentOutcome} />
+                          )}
+                        </div>
                         <span className="text-xs text-[#94A3B8]">
                           Due {formatDateOnly(selectedStatement.dueDate)}
                         </span>
@@ -374,6 +475,15 @@ export function CreditAccountPage() {
                           </p>
                         </div>
                         <div>
+                          <p className="text-[#94A3B8]">Payments toward statement</p>
+                          <p className="mt-0.5 text-base font-semibold text-[#10B981]">
+                            {formatCurrency(
+                              selectedStatement.paymentsTowardStatement ?? 0,
+                              selectedStatement.currency,
+                            )}
+                          </p>
+                        </div>
+                        <div>
                           <p className="text-[#94A3B8]">Opening balance</p>
                           <p className="mt-0.5 font-medium text-[#F8FAFC]">
                             {formatCurrency(
@@ -392,17 +502,13 @@ export function CreditAccountPage() {
                           </p>
                         </div>
                         <div>
-                          <p className="text-[#94A3B8]">Interest charged</p>
+                          <p className="text-[#94A3B8]">Interest / Late fee</p>
                           <p className="mt-0.5 font-medium text-[#F8FAFC]">
                             {formatCurrency(
                               selectedStatement.interestCharged,
                               selectedStatement.currency,
-                            )}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[#94A3B8]">Late fee charged</p>
-                          <p className="mt-0.5 font-medium text-[#F8FAFC]">
+                            )}{' '}
+                            /{' '}
                             {formatCurrency(
                               selectedStatement.lateFeeCharged,
                               selectedStatement.currency,
@@ -468,19 +574,36 @@ export function CreditAccountPage() {
                       className="w-full cursor-pointer rounded-xl border border-white/[0.08] bg-[#111827] p-4 text-left transition-colors hover:bg-[#161F31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-semibold text-[#F8FAFC]">
-                            {formatDateOnly(stmt.periodStart)} –{' '}
-                            {formatDateOnly(stmt.statementDate)}
-                          </p>
-                          <p className="mt-0.5 text-xs text-[#94A3B8]">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-semibold text-[#F8FAFC]">
+                              {formatDateOnly(stmt.periodStart)} –{' '}
+                              {formatDateOnly(stmt.statementDate)}
+                            </p>
+                            {stmt.paymentOutcome && (
+                              <StatusBadge status={stmt.paymentOutcome} />
+                            )}
+                          </div>
+                          <p className="text-xs text-[#94A3B8] tabular-nums">
                             Due {formatDateOnly(stmt.dueDate)} · Min{' '}
-                            <span className="tabular-nums font-medium text-[#F8FAFC]">
+                            <span className="font-medium text-[#F8FAFC]">
                               {formatCurrency(stmt.minimumPayment, stmt.currency)}
                             </span>
+                            {(stmt.paymentsTowardStatement ?? 0) > 0 && (
+                              <>
+                                {' '}
+                                · Paid{' '}
+                                <span className="font-medium text-[#10B981]">
+                                  {formatCurrency(
+                                    stmt.paymentsTowardStatement,
+                                    stmt.currency,
+                                  )}
+                                </span>
+                              </>
+                            )}
                           </p>
                         </div>
-                        <div className="text-right tabular-nums">
+                        <div className="text-right tabular-nums shrink-0">
                           <p className="text-sm font-semibold text-[#F8FAFC]">
                             {formatCurrency(stmt.closingBalance, stmt.currency)}
                           </p>
@@ -496,24 +619,59 @@ export function CreditAccountPage() {
 
           {/* Modals & Drawers */}
           <CreditCardRepayModal
-            card={card}
+            account={creditAccount}
             accounts={accounts}
             open={repayOpen}
             onOpenChange={setRepayOpen}
           />
 
           <CreditCardPayoutModal
-            card={card}
+            account={creditAccount}
             accounts={accounts}
             open={payoutOpen}
             onOpenChange={setPayoutOpen}
           />
 
+          <LowerCreditLimitModal
+            account={creditAccount}
+            open={lowerLimitOpen}
+            onOpenChange={setLowerLimitOpen}
+          />
+
           <CloseCreditCardModal
-            card={card}
+            account={creditAccount}
             accounts={accounts}
             open={closeOpen}
             onOpenChange={setCloseOpen}
+          />
+
+          <ReplaceCreditCardModal
+            cardReference={replaceTarget?.cardReference ?? null}
+            lastFourDigits={replaceTarget?.lastFourDigits}
+            currency={currency}
+            open={Boolean(replaceTarget)}
+            onOpenChange={(open) => {
+              if (!open) setReplaceTarget(null);
+            }}
+            onReplaced={(created) => {
+              if (created.cardReference) {
+                setActivationCard({
+                  kind: 'credit',
+                  cardReference: created.cardReference,
+                  lastFourDigits: created.lastFourDigits,
+                  expirationYearMonth: created.expirationYearMonth,
+                  currency,
+                });
+              }
+            }}
+          />
+
+          <CardIssuedModal
+            card={activationCard}
+            open={Boolean(activationCard)}
+            onOpenChange={(open) => {
+              if (!open) setActivationCard(null);
+            }}
           />
 
           <TransactionDetailDrawer

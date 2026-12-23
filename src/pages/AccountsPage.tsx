@@ -22,9 +22,17 @@ import {
   type AccountResponse,
   type SavingsInterestRateResponse,
 } from '@/api/accounts';
-import { cardsApi, type CreditCardRetrieveResponse } from '@/api/cards';
+import {
+  creditAccountsApi,
+  type CreditAccountResponse,
+} from '@/api/creditAccounts';
 import { isApiError } from '@/api/client';
-import { formatCurrency, formatDateOnly, formatPercent } from '@/lib/format';
+import {
+  formatCurrency,
+  formatDateOnly,
+  formatPercent,
+  formatTimestamp,
+} from '@/lib/format';
 import { getAccountTypeLabel } from '@/lib/enums';
 import { Button } from '@/components/ui/button';
 import {
@@ -97,9 +105,9 @@ export function AccountsPage() {
     queryFn: accountsApi.list,
   });
 
-  const creditCardsQuery = useQuery({
-    queryKey: ['credit-cards'],
-    queryFn: () => cardsApi.listCreditCards({ page: 0, size: 100 }),
+  const creditAccountsQuery = useQuery({
+    queryKey: ['credit-accounts'],
+    queryFn: () => creditAccountsApi.list({ page: 0, size: 100 }),
   });
 
   const ratesQuery = useQuery({
@@ -132,7 +140,7 @@ export function AccountsPage() {
   });
 
   const accounts = accountsQuery.data ?? [];
-  const allCreditAccounts = creditCardsQuery.data?.content ?? [];
+  const allCreditAccounts = creditAccountsQuery.data?.content ?? [];
 
   const filteredAccounts = useMemo(() => {
     return accounts.filter((a) => {
@@ -158,16 +166,21 @@ export function AccountsPage() {
   );
 
   // Credit accounts buckets + pagination (4 per page)
-  const creditBuckets = useMemo(
-    () => ({
+  const creditBuckets = useMemo(() => {
+    const isBlockedOnly = (acc: CreditAccountResponse) =>
+      !acc.closedAt &&
+      (acc.cards?.length ?? 0) > 0 &&
+      acc.cards!.every(
+        (c) => c.status === 'BLOCKED' || c.status === 'CLOSED',
+      );
+    return {
       ACTIVE: allCreditAccounts.filter(
-        (c) => c.status !== 'CLOSED' && c.status !== 'BLOCKED',
+        (acc) => !acc.closedAt && !isBlockedOnly(acc),
       ),
-      BLOCKED: allCreditAccounts.filter((c) => c.status === 'BLOCKED'),
-      CLOSED: allCreditAccounts.filter((c) => c.status === 'CLOSED'),
-    }),
-    [allCreditAccounts],
-  );
+      BLOCKED: allCreditAccounts.filter((acc) => isBlockedOnly(acc)),
+      CLOSED: allCreditAccounts.filter((acc) => Boolean(acc.closedAt)),
+    };
+  }, [allCreditAccounts]);
 
   const activeCreditList = creditBuckets[creditFilter];
   const creditTotalPages = Math.max(
@@ -411,10 +424,18 @@ export function AccountsPage() {
                         </div>
                       )}
 
-                      {isClosed && account.payoutAccountNumber && (
-                        <p className="text-xs text-[#94A3B8] tabular-nums">
-                          Closing balance sent to account {account.payoutAccountNumber}.
-                        </p>
+                      {isClosed && (account.closedAt || account.payoutAccountNumber) && (
+                        <div className="space-y-1 text-xs text-[#94A3B8] tabular-nums">
+                          {account.closedAt && (
+                            <p>Closed {formatTimestamp(account.closedAt)}</p>
+                          )}
+                          {account.payoutAccountNumber && (
+                            <p>
+                              Closing balance sent to account{' '}
+                              {account.payoutAccountNumber}.
+                            </p>
+                          )}
+                        </div>
                       )}
                     </CardContent>
 
@@ -587,13 +608,13 @@ export function AccountsPage() {
             )}
           </div>
 
-          {creditCardsQuery.isLoading ? (
+          {creditAccountsQuery.isLoading ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Skeleton className="h-52 w-full rounded-xl" />
               <Skeleton className="h-52 w-full rounded-xl" />
             </div>
-          ) : creditCardsQuery.isError ? (
-            <RetryCountdownAlert error={creditCardsQuery.error} />
+          ) : creditAccountsQuery.isError ? (
+            <RetryCountdownAlert error={creditAccountsQuery.error} />
           ) : activeCreditList.length === 0 ? (
             <EmptyState
               icon={<CreditCard className="h-5 w-5" />}
@@ -606,9 +627,9 @@ export function AccountsPage() {
               }
               description={
                 creditFilter === 'ACTIVE'
-                  ? 'Issue a virtual credit card from the Cards section to open a credit account.'
+                  ? 'Apply for a virtual credit card from the Cards section to open a credit account.'
                   : creditFilter === 'BLOCKED'
-                    ? 'Credit accounts whose linked card was blocked appear here so you can still repay, payout, or close them.'
+                    ? 'Credit accounts whose linked cards were blocked or closed appear here so you can replace a card, repay, payout, or close the account.'
                     : 'Closed credit accounts appear here so you can inspect historical statements.'
               }
               action={
@@ -622,29 +643,41 @@ export function AccountsPage() {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {pagedCreditAccounts.map((card: CreditCardRetrieveResponse) => {
-                  const currency = card.currency || 'USD';
-                  const rawBalance = card.balance ?? 0;
+                {pagedCreditAccounts.map((creditAcc: CreditAccountResponse) => {
+                  const currency = creditAcc.currency || 'USD';
+                  const rawBalance = creditAcc.balance ?? 0;
                   const amountOwed = Math.max(0, rawBalance);
                   const creditSurplus = rawBalance < 0 ? Math.abs(rawBalance) : 0;
-                  const isClosed = card.status === 'CLOSED';
+                  const isClosed = Boolean(creditAcc.closedAt);
+                  const primaryCard =
+                    creditAcc.cards?.find(
+                      (c) => c.status !== 'CLOSED' && c.status !== 'BLOCKED',
+                    ) ?? creditAcc.cards?.[0];
 
                   return (
                     <Card
-                      key={card.cardReference}
+                      key={creditAcc.accountNumber}
                       className={`flex flex-col ${isClosed ? 'opacity-80' : ''}`}
                     >
                       <CardHeader className="pb-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <CardTitle className="tabular-nums truncate">
-                              Credit account · {card.creditAccountNumber}
+                              Credit account · {creditAcc.accountNumber}
                             </CardTitle>
                             <CardDescription className="mt-1 text-xs tabular-nums">
-                              {currency} · Linked card •••• {card.lastFourDigits}
+                              {currency}
+                              {primaryCard?.lastFourDigits
+                                ? ` · Card •••• ${primaryCard.lastFourDigits}`
+                                : ''}
+                              {(creditAcc.cards?.length ?? 0) > 1
+                                ? ` (+${(creditAcc.cards?.length ?? 0) - 1} more)`
+                                : ''}
                             </CardDescription>
                           </div>
-                          <StatusBadge status={card.status} />
+                          <StatusBadge
+                            status={isClosed ? 'CLOSED' : primaryCard?.status}
+                          />
                         </div>
                       </CardHeader>
 
@@ -664,10 +697,10 @@ export function AccountsPage() {
                           <div>
                             <p className="text-xs text-[#94A3B8]">Available credit</p>
                             <p className="mt-0.5 text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums">
-                              {formatCurrency(card.availableCredit, currency)}
+                              {formatCurrency(creditAcc.availableCredit, currency)}
                             </p>
                             <p className="mt-0.5 text-xs text-[#94A3B8] tabular-nums">
-                              Limit {formatCurrency(card.creditLimit, currency)}
+                              Limit {formatCurrency(creditAcc.creditLimit, currency)}
                             </p>
                           </div>
                         </div>
@@ -676,24 +709,26 @@ export function AccountsPage() {
                           <span>
                             APR:{' '}
                             <strong className="font-medium text-[#F8FAFC]">
-                              {formatPercent((card.annualInterestRate ?? 0) * 100)}
+                              {formatPercent((creditAcc.annualInterestRate ?? 0) * 100)}
                             </strong>
                           </span>
-                          {!isClosed && card.nextStatementDate && (
+                          {isClosed && creditAcc.closedAt ? (
+                            <span>Closed {formatTimestamp(creditAcc.closedAt)}</span>
+                          ) : creditAcc.nextStatementDate ? (
                             <span>
                               Next statement:{' '}
                               <strong className="font-medium text-[#F8FAFC]">
-                                {formatDateOnly(card.nextStatementDate)}
+                                {formatDateOnly(creditAcc.nextStatementDate)}
                               </strong>
                             </span>
-                          )}
+                          ) : null}
                         </div>
                       </CardContent>
 
                       <CardFooter className="border-t border-white/[0.08] pt-4">
                         <Button asChild variant="outline" size="sm" className="w-full">
                           <Link
-                            to={`/credit-accounts/${encodeURIComponent(card.cardReference!)}`}
+                            to={`/credit-accounts/${encodeURIComponent(creditAcc.accountNumber!)}`}
                             state={{ from: '/accounts?tab=credit' }}
                           >
                             View credit account, transactions &amp; statements

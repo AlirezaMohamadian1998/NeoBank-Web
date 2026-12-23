@@ -279,7 +279,22 @@ export function LoanDetailPage() {
                               {inst.installmentNumber}
                             </TableCell>
                             <TableCell className="tabular-nums whitespace-nowrap">
-                              {formatDateOnly(inst.dueDate)}
+                              <div>{formatDateOnly(inst.dueDate)}</div>
+                              {inst.paidOn && (
+                                <div className="text-[11px] text-[#94A3B8]">
+                                  Paid {formatDateOnly(inst.paidOn)}
+                                  {(inst.daysLate ?? 0) > 0 && (
+                                    <span className="ml-1.5 font-medium text-[#FB7185]">
+                                      ({inst.daysLate}d late)
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              {!inst.paidOn && (inst.daysLate ?? 0) > 0 && (
+                                <div className="text-[11px] font-medium text-[#FB7185]">
+                                  {inst.daysLate}d late
+                                </div>
+                              )}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
                               {formatCurrency(inst.principalAmount, loan.currency)}

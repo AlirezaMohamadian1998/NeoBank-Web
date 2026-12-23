@@ -6,33 +6,26 @@ export type DebitCardIssueResponse = Schema<'DebitCardIssueResponse'>;
 export type PagedDebitCards = Schema<'PagedModelDebitCardRetrieveResponse'>;
 
 export type CreditCardRetrieveResponse = Schema<'CreditCardRetrieveResponse'>;
-export type CreditCardIssueRequest = Schema<'CreditCardIssueRequest'>;
-export type CreditCardIssueResponse = Schema<'CreditCardIssueResponse'>;
+export type CreditCardApplicationRequest = Schema<'CreditCardApplicationRequest'>;
+export type ApplicationResponse = Schema<'ApplicationResponse'>;
 export type CreditCardTermsResponse = Schema<'CreditCardTermsResponse'>;
 export type CreditCardCurrencyTermsResponse =
   Schema<'CreditCardCurrencyTermsResponse'>;
 export type PagedCreditCards = Schema<'PagedModelCreditCardRetrieveResponse'>;
 
-export type CardSpendingLimitsUpdateRequest = Schema<'CardSpendingLimitsUpdateRequest'>;
-export type CreditCardRepaymentRequest = Schema<'CreditCardRepaymentRequest'>;
-export type CreditCardRepaymentResponse = Schema<'CreditCardRepaymentResponse'>;
-export type CreditCardPayoutRequest = Schema<'CreditCardPayoutRequest'>;
-export type CreditCardPayoutResponse = Schema<'CreditCardPayoutResponse'>;
-export type PayoffQuoteResponse = Schema<'PayoffQuoteResponse'>;
-export type CreditCardClosingRequest = Schema<'CreditCardClosingRequest'>;
-export type CreditCardClosingResponse = Schema<'CreditCardClosingResponse'>;
-
-export type CreditStatementResponse = Schema<'CreditStatementResponse'>;
-export type PagedCreditStatements = Schema<'PagedModelCreditStatementResponse'>;
+export type CardSpendingLimitsUpdateRequest =
+  Schema<'CardSpendingLimitsUpdateRequest'>;
 export type PagedTransactions = Schema<'PagedModelTransactionHistoryItem'>;
 
 export type CardPurchaseRequest = Schema<'CardPurchaseRequest'>;
 export type CardAuthorizationResponse = Schema<'CardAuthorizationResponse'>;
 export type CardAuthorizationListItem = Schema<'CardAuthorizationListItem'>;
-export type PagedAuthorizations = Schema<'PagedModelCardAuthorizationListItem'>;
+export type PagedAuthorizations =
+  Schema<'PagedModelCardAuthorizationListItem'>;
 export type CardCaptureRequest = Schema<'CardCaptureRequest'>;
 export type CardCaptureResponse = Schema<'CardCaptureResponse'>;
-export type MerchantCardAuthorizationResponse = Schema<'MerchantCardAuthorizationResponse'>;
+export type MerchantCardAuthorizationResponse =
+  Schema<'MerchantCardAuthorizationResponse'>;
 export type CardRefundResponse = Schema<'CardRefundResponse'>;
 
 export const cardsApi = {
@@ -40,9 +33,15 @@ export const cardsApi = {
   listDebitCards: (query?: { page?: number; size?: number; status?: string[] }) =>
     apiRequest<PagedDebitCards>('/api/debit-cards', { method: 'GET', query }),
 
+  getDebitCard: (cardReference: string) =>
+    apiRequest<DebitCardRetrieveResponse>(
+      `/api/debit-cards/${encodeURIComponent(cardReference)}`,
+      { method: 'GET' },
+    ),
+
   issueDebitCard: (accountNumber: string, idempotencyKey: string) =>
     apiRequest<DebitCardIssueResponse>(
-      `/api/debit-cards/${encodeURIComponent(accountNumber)}`,
+      `/api/accounts/${encodeURIComponent(accountNumber)}/debit-cards`,
       { method: 'POST', idempotencyKey },
     ),
 
@@ -62,13 +61,12 @@ export const cardsApi = {
     ),
 
   // Credit cards
-  listCreditCards: (query?: { page?: number; size?: number; status?: string[] }) =>
+  listCreditCards: (query?: {
+    page?: number;
+    size?: number;
+    status?: string[];
+  }) =>
     apiRequest<PagedCreditCards>('/api/credit-cards', { method: 'GET', query }),
-
-  getCreditCardTerms: () =>
-    apiRequest<CreditCardTermsResponse>('/api/credit-cards/terms', {
-      method: 'GET',
-    }),
 
   getCreditCard: (cardReference: string) =>
     apiRequest<CreditCardRetrieveResponse>(
@@ -76,17 +74,16 @@ export const cardsApi = {
       { method: 'GET' },
     ),
 
-  listCreditCardTransactions: (
-    cardReference: string,
-    query?: { page?: number; size?: number; sort?: string },
-  ) =>
-    apiRequest<PagedTransactions>(
-      `/api/credit-cards/${encodeURIComponent(cardReference)}/transactions`,
-      { method: 'GET', query },
-    ),
+  getCreditCardTerms: () =>
+    apiRequest<CreditCardTermsResponse>('/api/credit-cards/terms', {
+      method: 'GET',
+    }),
 
-  issueCreditCard: (body: CreditCardIssueRequest, idempotencyKey: string) =>
-    apiRequest<CreditCardIssueResponse>('/api/credit-cards', {
+  applyForCreditCard: (
+    body: CreditCardApplicationRequest,
+    idempotencyKey: string,
+  ) =>
+    apiRequest<ApplicationResponse>('/api/credit-card-applications', {
       method: 'POST',
       body,
       idempotencyKey,
@@ -107,58 +104,18 @@ export const cardsApi = {
       { method: 'PUT', body },
     ),
 
-  repayCreditCard: (
-    cardReference: string,
-    body: CreditCardRepaymentRequest,
-    idempotencyKey: string,
-  ) =>
-    apiRequest<CreditCardRepaymentResponse>(
-      `/api/credit-cards/${encodeURIComponent(cardReference)}/repayments`,
-      { method: 'POST', body, idempotencyKey },
+  replaceCreditCard: (cardReference: string, idempotencyKey: string) =>
+    apiRequest<CreditCardRetrieveResponse>(
+      `/api/credit-cards/${encodeURIComponent(cardReference)}/replacement`,
+      { method: 'POST', idempotencyKey },
     ),
 
-  payoutCreditCard: (
+  listCardTransactions: (
     cardReference: string,
-    body: CreditCardPayoutRequest,
-    idempotencyKey: string,
-  ) =>
-    apiRequest<CreditCardPayoutResponse>(
-      `/api/credit-cards/${encodeURIComponent(cardReference)}/payouts`,
-      { method: 'POST', body, idempotencyKey },
-    ),
-
-  createCreditCardPayoffQuote: (cardReference: string) =>
-    apiRequest<PayoffQuoteResponse>(
-      `/api/credit-cards/${encodeURIComponent(cardReference)}/payoff-quotes`,
-      { method: 'POST' },
-    ),
-
-  closeCreditCard: (
-    cardReference: string,
-    body: CreditCardClosingRequest,
-    idempotencyKey: string,
-  ) =>
-    apiRequest<CreditCardClosingResponse>(
-      `/api/credit-cards/${encodeURIComponent(cardReference)}/close`,
-      { method: 'POST', body, idempotencyKey },
-    ),
-
-  listCreditStatements: (
-    cardReference: string,
-    query?: { page?: number; size?: number },
-  ) =>
-    apiRequest<PagedCreditStatements>(
-      `/api/credit-cards/${encodeURIComponent(cardReference)}/statements`,
-      { method: 'GET', query },
-    ),
-
-  listCreditStatementLines: (
-    cardReference: string,
-    statementReference: string,
-    query?: { page?: number; size?: number },
+    query?: { page?: number; size?: number; sort?: string },
   ) =>
     apiRequest<PagedTransactions>(
-      `/api/credit-cards/${encodeURIComponent(cardReference)}/statements/${encodeURIComponent(statementReference)}/lines`,
+      `/api/cards/${encodeURIComponent(cardReference)}/transactions`,
       { method: 'GET', query },
     ),
 
@@ -173,11 +130,19 @@ export const cardsApi = {
       { method: 'POST', body, idempotencyKey },
     ),
 
-  listAuthorizations: (query?: Record<string, string | number | undefined>) =>
+  listAuthorizations: (
+    query?: Record<string, string | number | boolean | undefined>,
+  ) =>
     apiRequest<PagedAuthorizations>('/api/card-authorizations', {
       method: 'GET',
       query,
     }),
+
+  getAuthorization: (authorizationReference: string) =>
+    apiRequest<CardAuthorizationListItem>(
+      `/api/card-authorizations/${encodeURIComponent(authorizationReference)}`,
+      { method: 'GET' },
+    ),
 
   captureAuthorization: (
     merchantAccountNumber: string,

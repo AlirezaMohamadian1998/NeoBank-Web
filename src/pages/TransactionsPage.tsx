@@ -646,6 +646,9 @@ export function TransactionsPage() {
                             {item.merchantName || 'Card purchase'}
                           </span>
                           <StatusBadge status={item.status} />
+                          {item.purchaseRefunded && (
+                            <StatusBadge status="REFUNDED" />
+                          )}
                           <span className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] tabular-nums">
                             {cardStatus && (
                               <span

@@ -10,6 +10,10 @@ import {
   type CreditCardRetrieveResponse,
   type DebitCardRetrieveResponse,
 } from '@/api/cards';
+import {
+  creditAccountsApi,
+  type CreditAccountResponse,
+} from '@/api/creditAccounts';
 import { isApiError } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,15 +23,23 @@ import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import { CreditCardPanel, DebitCardPanel } from '@/components/cards/CardPanels';
 import { SpendingLimitsModal } from '@/components/cards/SpendingLimitsModal';
 import {
-  CloseCreditCardModal,
+  CardIssuedModal,
+  type NewlyIssuedCard,
+} from '@/components/cards/CardIssuedModal';
+import {
   CreditCardPayoutModal,
   CreditCardRepayModal,
   CreditStatementsSheet,
+  ReplaceCreditCardModal,
 } from '@/components/cards/CreditCardModals';
 import { cn } from '@/lib/utils';
 
 type CardTab = 'debit' | 'credit';
-type CardStatusSubFilter = 'all' | 'active' | 'inactive_frozen' | 'blocked_closed';
+type CardStatusSubFilter =
+  | 'all'
+  | 'active'
+  | 'inactive_frozen'
+  | 'blocked_closed';
 
 const CARDS_PAGE_SIZE = 4;
 
@@ -72,7 +84,6 @@ export function AllCardsPage() {
 
   const [page, setPage] = useState(0);
 
-  // Reset page when switching between Debit/Credit tabs or status sub-filters
   useEffect(() => {
     setPage(0);
   }, [tab, statusFilter]);
@@ -100,17 +111,33 @@ export function AllCardsPage() {
 
   const [closeDebitTarget, setCloseDebitTarget] =
     useState<DebitCardRetrieveResponse | null>(null);
+  const [closeCreditCardTarget, setCloseCreditCardTarget] =
+    useState<CreditCardRetrieveResponse | null>(null);
+  const [replaceCreditTarget, setReplaceCreditTarget] = useState<{
+    cardReference: string;
+    lastFourDigits?: string;
+    currency?: string;
+  } | null>(null);
+  const [activationCard, setActivationCard] = useState<NewlyIssuedCard | null>(
+    null,
+  );
 
-  const [repayCard, setRepayCard] = useState<CreditCardRetrieveResponse | null>(null);
-  const [payoutCard, setPayoutCard] = useState<CreditCardRetrieveResponse | null>(null);
-  const [closeCreditCard, setCloseCreditCard] =
-    useState<CreditCardRetrieveResponse | null>(null);
-  const [statementsCard, setStatementsCard] =
-    useState<CreditCardRetrieveResponse | null>(null);
+  const [repayAccount, setRepayAccount] =
+    useState<CreditAccountResponse | null>(null);
+  const [payoutAccount, setPayoutAccount] =
+    useState<CreditAccountResponse | null>(null);
+  const [statementsAccount, setStatementsAccount] =
+    useState<CreditAccountResponse | null>(null);
 
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
     queryFn: accountsApi.list,
+  });
+
+  const creditAccountsQuery = useQuery({
+    queryKey: ['credit-accounts'],
+    queryFn: () => creditAccountsApi.list({ page: 0, size: 100 }),
+    enabled: tab === 'credit',
   });
 
   const debitCardsQuery = useQuery({
@@ -163,8 +190,12 @@ export function AllCardsPage() {
       queryClient.invalidateQueries({
         queryKey: [vars.kind === 'debit' ? 'debit-cards' : 'credit-cards'],
       });
+      if (vars.kind === 'credit') {
+        queryClient.invalidateQueries({ queryKey: ['credit-accounts'] });
+      }
       setBlockTarget(null);
       setCloseDebitTarget(null);
+      setCloseCreditCardTarget(null);
     },
     onError: (err) => {
       if (isApiError(err)) toast.error(err.detail);
@@ -181,6 +212,16 @@ export function AllCardsPage() {
     }
     return map;
   }, [accounts]);
+
+  const creditAccountByNumber = useMemo(() => {
+    const map = new Map<string, CreditAccountResponse>();
+    for (const acc of creditAccountsQuery.data?.content ?? []) {
+      if (acc.accountNumber) {
+        map.set(acc.accountNumber, acc);
+      }
+    }
+    return map;
+  }, [creditAccountsQuery.data]);
 
   const debitCards = debitCardsQuery.data?.content ?? [];
   const creditCards = creditCardsQuery.data?.content ?? [];
@@ -369,7 +410,8 @@ export function AllCardsPage() {
                           cardReference: card.cardReference,
                           lastFourDigits: card.lastFourDigits,
                           currency,
-                          perTransactionLimit: card.spendingLimits?.perTransactionLimit,
+                          perTransactionLimit:
+                            card.spendingLimits?.perTransactionLimit,
                           dailyLimit: card.spendingLimits?.dailyLimit,
                           spentToday: card.spendingLimits?.spentToday,
                         })
@@ -400,15 +442,19 @@ export function AllCardsPage() {
           }
           description={
             statusFilter === 'all'
-              ? 'Return to Cards to issue a new virtual credit card in USD, EUR, GBP, or TRY.'
-              : 'Try switching to another status filter or return to Cards to issue a new virtual credit card.'
+              ? 'Return to Cards to apply for a new virtual credit card in USD, EUR, GBP, or TRY.'
+              : 'Try switching to another status filter or return to Cards to apply for a new virtual credit card.'
           }
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <AnimatePresence mode="popLayout">
             {creditCards.map((card) => {
-              const currency = card.currency || 'USD';
+              const account = card.creditAccountNumber
+                ? creditAccountByNumber.get(card.creditAccountNumber)
+                : undefined;
+              const currency =
+                account?.currency || card.spendingLimits?.currency || 'USD';
               const isUpdatingThis =
                 statusMutation.isPending &&
                 statusMutation.variables?.cardReference === card.cardReference;
@@ -430,6 +476,7 @@ export function AllCardsPage() {
                 >
                   <CreditCardPanel
                     card={card}
+                    account={account}
                     isUpdatingStatus={isUpdatingThis}
                     onActivate={() =>
                       card.cardReference &&
@@ -447,9 +494,11 @@ export function AllCardsPage() {
                         status: freeze ? 'FROZEN' : 'ACTIVE',
                       })
                     }
-                    onRepay={() => setRepayCard(card)}
-                    onPayout={() => setPayoutCard(card)}
-                    onStatements={() => setStatementsCard(card)}
+                    onRepay={() => account && setRepayAccount(account)}
+                    onPayout={() => account && setPayoutAccount(account)}
+                    onStatements={() =>
+                      account && setStatementsAccount(account)
+                    }
                     onEditLimits={() =>
                       card.cardReference &&
                       setLimitsTarget({
@@ -457,9 +506,18 @@ export function AllCardsPage() {
                         cardReference: card.cardReference,
                         lastFourDigits: card.lastFourDigits,
                         currency,
-                        perTransactionLimit: card.spendingLimits?.perTransactionLimit,
+                        perTransactionLimit:
+                          card.spendingLimits?.perTransactionLimit,
                         dailyLimit: card.spendingLimits?.dailyLimit,
                         spentToday: card.spendingLimits?.spentToday,
+                      })
+                    }
+                    onReplace={() =>
+                      card.cardReference &&
+                      setReplaceCreditTarget({
+                        cardReference: card.cardReference,
+                        lastFourDigits: card.lastFourDigits,
+                        currency,
                       })
                     }
                     onBlock={() =>
@@ -470,7 +528,7 @@ export function AllCardsPage() {
                         lastFourDigits: card.lastFourDigits,
                       })
                     }
-                    onClose={() => setCloseCreditCard(card)}
+                    onCloseCard={() => setCloseCreditCardTarget(card)}
                   />
                 </motion.div>
               );
@@ -551,6 +609,28 @@ export function AllCardsPage() {
         }}
       />
 
+      {/* Destructive Close Credit Card Modal */}
+      <ConfirmModal
+        open={Boolean(closeCreditCardTarget)}
+        onOpenChange={(open) => {
+          if (!open) setCloseCreditCardTarget(null);
+        }}
+        title={`Close credit card ending in ${closeCreditCardTarget?.lastFourDigits ?? ''}?`}
+        description="Closing this card is permanent and cannot be undone. Your credit account and any balance owed stay open."
+        confirmLabel="Close card permanently"
+        intent="destructive"
+        isPending={statusMutation.isPending}
+        onConfirm={() => {
+          if (closeCreditCardTarget?.cardReference) {
+            statusMutation.mutate({
+              kind: 'credit',
+              cardReference: closeCreditCardTarget.cardReference,
+              status: 'CLOSED',
+            });
+          }
+        }}
+      />
+
       {/* Spending Limits Modal */}
       <SpendingLimitsModal
         kind={limitsTarget?.kind ?? 'debit'}
@@ -566,39 +646,60 @@ export function AllCardsPage() {
         }}
       />
 
-      {/* Credit Card Modals */}
-      <CreditCardRepayModal
-        card={repayCard}
-        accounts={accounts}
-        open={Boolean(repayCard)}
+      {/* Replace Credit Card Modal */}
+      <ReplaceCreditCardModal
+        cardReference={replaceCreditTarget?.cardReference ?? null}
+        lastFourDigits={replaceCreditTarget?.lastFourDigits}
+        currency={replaceCreditTarget?.currency}
+        open={Boolean(replaceCreditTarget)}
         onOpenChange={(open) => {
-          if (!open) setRepayCard(null);
+          if (!open) setReplaceCreditTarget(null);
+        }}
+        onReplaced={(created) => {
+          if (created.cardReference) {
+            setActivationCard({
+              kind: 'credit',
+              cardReference: created.cardReference,
+              lastFourDigits: created.lastFourDigits,
+              expirationYearMonth: created.expirationYearMonth,
+              currency: replaceCreditTarget?.currency || 'USD',
+            });
+          }
+        }}
+      />
+
+      <CardIssuedModal
+        card={activationCard}
+        open={Boolean(activationCard)}
+        onOpenChange={(open) => {
+          if (!open) setActivationCard(null);
+        }}
+      />
+
+      {/* Credit Account Modals */}
+      <CreditCardRepayModal
+        account={repayAccount}
+        accounts={accounts}
+        open={Boolean(repayAccount)}
+        onOpenChange={(open) => {
+          if (!open) setRepayAccount(null);
         }}
       />
 
       <CreditCardPayoutModal
-        card={payoutCard}
+        account={payoutAccount}
         accounts={accounts}
-        open={Boolean(payoutCard)}
+        open={Boolean(payoutAccount)}
         onOpenChange={(open) => {
-          if (!open) setPayoutCard(null);
-        }}
-      />
-
-      <CloseCreditCardModal
-        card={closeCreditCard}
-        accounts={accounts}
-        open={Boolean(closeCreditCard)}
-        onOpenChange={(open) => {
-          if (!open) setCloseCreditCard(null);
+          if (!open) setPayoutAccount(null);
         }}
       />
 
       <CreditStatementsSheet
-        card={statementsCard}
-        open={Boolean(statementsCard)}
+        account={statementsAccount}
+        open={Boolean(statementsAccount)}
         onOpenChange={(open) => {
-          if (!open) setStatementsCard(null);
+          if (!open) setStatementsAccount(null);
         }}
       />
     </div>

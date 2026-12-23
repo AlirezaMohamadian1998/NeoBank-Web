@@ -74,7 +74,7 @@ export interface paths {
         get?: never;
         /**
          * Change a credit card's spending limits
-         * @description Sets the most one Purchase may be, and the most the card may spend per day (UTC), in the card's currency. The per-transaction limit can't exceed the daily limit, and neither can exceed the bank's maximum for the currency. Purchases are also limited by the Available credit.
+         * @description Sets the most one Purchase may be, and the most the card may spend per day (UTC), in the card's currency. The per-transaction limit can't exceed the daily limit, and neither can exceed the bank's maximum for the currency. Purchases are also limited by the Credit Account's Available Credit.
          */
         put: operations["updateSpendingLimits_1"];
         post?: never;
@@ -84,30 +84,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/loans": {
+    "/api/credit-accounts/{accountNumber}/credit-limit": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
         /**
-         * List the customer's Loans
-         * @description A page of the customer's Loans, active and paid off.
+         * Lower a Credit Account's Credit Limit
+         * @description Lowers the Credit Limit of the Credit Account at once; no Application is needed. The new limit must be
+         *     below the current one and at least what is owed plus what is on hold, so the Available Credit never drops
+         *     below zero. A pending Credit Limit Increase stays pending. To raise the limit, apply for a Credit Limit
+         *     Increase instead.
          */
-        get: operations["getLoans"];
-        put?: never;
-        /**
-         * Take a Loan
-         * @description Lends `principal` and pays it into the disbursement Current Account at once (the Disbursement). The
-         *     Loan is paid back in `termMonths` equal monthly Installments, collected from the repayment Current
-         *     Account. Both accounts must be the customer's, in the same currency, which becomes the Loan's.
-         *
-         *     - The term is 6 to 60 months; the fixed annual interest rate depends on the term and currency.
-         *     - The principal must be within the bank's minimum and maximum for the currency.
-         *     - A customer can have at most 2 active Loans, and none with an Overdue Installment.
-         */
-        post: operations["applyForLoan"];
+        put: operations["lowerCreditLimit"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -178,6 +171,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/loan-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply for a Loan
+         * @description Asks the bank to lend `principal`, paid back in `termMonths` equal monthly Installments. Nothing is paid
+         *     out yet: the Application waits for an Admin to approve or decline it. On Approval the Loan is paid into
+         *     the disbursement Current Account and its schedule starts that day.
+         *
+         *     - Both accounts must be the customer's Current Accounts, in the same currency, and not frozen or closed.
+         *     - The term is 6 to 60 months, and the principal must be within
+         *       the bank's range for the currency, as in `GET /api/loans/terms`.
+         *     - The interest rate is fixed now, at the term band's rate, as in `GET /api/loans/preview`.
+         *     - Only one Loan Application can be pending at a time. It expires after 30d if nobody
+         *       decides it; after that the customer can apply again.
+         */
+        post: operations["applyForLoan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fx/rate-locks": {
         parameters: {
             query?: never;
@@ -199,26 +221,6 @@ export interface paths {
          *     Card payments and refunds don't take a lock; they convert at the current rate.
          */
         post: operations["createRateLock"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/debit-cards/{accountNumber}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Issue a debit card
-         * @description Issues a debit card on one of the customer's Current Accounts, which funds its Purchases. The card starts `INACTIVE`; activate it with `PATCH .../status/ACTIVE`. It gets the default spending limits for the account's currency. A Savings Account can't fund a card.
-         */
-        post: operations["issueDebitCard"];
         delete?: never;
         options?: never;
         head?: never;
@@ -265,31 +267,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/credit-cards": {
+    "/api/customers/me/notifications/{notificationReference}/read": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List the customer's credit cards
-         * @description A page of the customer's credit cards, of every status or only the given ones.
-         */
-        get: operations["getCreditCards"];
+        get?: never;
         put?: never;
         /**
-         * Issue a credit card
-         * @description Opens a credit account in `currency` with the bank's default credit limit and annual interest rate for that currency, and issues a credit card on it. The card starts `INACTIVE`; activate it with `PATCH .../status/ACTIVE`. Statements close monthly; each one's minimum payment is due 25 days after its statement date.
+         * Mark a Notification as read
+         * @description Sets `readAt` on one of the signed-in customer's Notifications. Marking a Notification that is already read changes nothing and keeps its original `readAt`.
          */
-        post: operations["issueCreditCard"];
+        post: operations["markRead"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/credit-cards/{cardReference}/repayments": {
+    "/api/customers/me/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark all Notifications as read
+         * @description Sets `readAt` on every unread Notification belonging to the signed-in customer. Notifications that are already read keep their original `readAt`.
+         */
+        post: operations["markAllRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-cards/{cardReference}/replacement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace a blocked or closed credit card
+         * @description Issues a new card for a `BLOCKED` or `CLOSED` one, on the same credit account: a new reference, last
+         *     four digits and expiry month, with the old card's spending limits. The new card starts `INACTIVE`, for
+         *     the customer to activate. The old card keeps its status.
+         *
+         *     Use it for a lost or stolen card (block it first), a card closed by mistake, or an expired card (close
+         *     it first). It's refused while the credit account has another card that isn't `BLOCKED` or `CLOSED`, so
+         *     one card is replaced once.
+         *
+         *     What is owed, the statements and the transactions belong to the Credit Account. No Application is needed,
+         *     as the Credit Limit stays the same.
+         */
+        post: operations["replaceCreditCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-card-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply for a credit card
+         * @description Asks the bank for a credit card on a new credit account in `currency`. Nothing is opened yet: the
+         *     Application waits for an Admin to approve or decline it. On Approval the Admin sets the Credit Limit, and
+         *     the credit account and an `INACTIVE` card are opened that day.
+         *
+         *     - The interest rate is fixed now, at the currency's rate in `GET /api/credit-cards/terms`.
+         *     - Only one Credit Card Application can be pending at a time. It expires after 30d if
+         *       nobody decides it; after that the customer can apply again.
+         */
+        post: operations["applyForCreditCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-accounts/{accountNumber}/repayments": {
         parameters: {
             query?: never;
             header?: never;
@@ -300,7 +373,7 @@ export interface paths {
         put?: never;
         /**
          * Make a Repayment
-         * @description Pays money from one of the customer's Current Accounts into the credit card, to reduce what is owed. `amount` is in the card's currency and can't exceed what is owed. When the Current Account has another currency, send `lockId` from `POST /api/fx/rate-locks` with the card's currency as base.
+         * @description Pays money from one of the customer's Current Accounts into the Credit Account, to reduce what is owed. `amount` is in the Credit Account's currency and can't exceed what is owed. When the Current Account has another currency, send `lockId` from `POST /api/fx/rate-locks` with the Credit Account's currency as base.
          */
         post: operations["repay_1"];
         delete?: never;
@@ -309,7 +382,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/credit-cards/{cardReference}/payouts": {
+    "/api/credit-accounts/{accountNumber}/payouts": {
         parameters: {
             query?: never;
             header?: never;
@@ -320,7 +393,7 @@ export interface paths {
         put?: never;
         /**
          * Pay out the credit balance
-         * @description A Payout: when the customer has paid in more than they owe, pays that whole credit balance, less anything on hold, into one of the customer's Current Accounts. When the Current Account has another currency, send `lockId` from `POST /api/fx/rate-locks` with the card's currency as base.
+         * @description A Payout: when the customer has paid in more than they owe, pays that whole credit balance, less anything on hold, into one of the customer's Current Accounts. When the Current Account has another currency, send `lockId` from `POST /api/fx/rate-locks` with the Credit Account's currency as base.
          */
         post: operations["payOut"];
         delete?: never;
@@ -329,7 +402,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/credit-cards/{cardReference}/payoff-quotes": {
+    "/api/credit-accounts/{accountNumber}/payoff-quotes": {
         parameters: {
             query?: never;
             header?: never;
@@ -340,7 +413,7 @@ export interface paths {
         put?: never;
         /**
          * Get a Payoff Quote
-         * @description The amount that pays off and closes the credit card today: the balance plus interest accrued since the last statement. Any statement due by today is written, and any Late Fee charged, first. The quote is valid until the end of the day (UTC) and only while the balance doesn't change. Send its `quoteId` to `POST .../close`.
+         * @description The amount that pays off and closes the Credit Account today: the balance plus interest accrued since the last statement. Any statement due by today is written, and any Late Fee charged, first. The quote is valid until the end of the day (UTC) and only while the balance doesn't change. Send its `quoteId` to `POST .../close`.
          */
         post: operations["quotePayoff_1"];
         delete?: never;
@@ -349,7 +422,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/credit-cards/{cardReference}/close": {
+    "/api/credit-accounts/{accountNumber}/credit-limit-increases": {
         parameters: {
             query?: never;
             header?: never;
@@ -359,8 +432,34 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Pay off and close a credit card
-         * @description A Payoff: pays the Payoff Quote's amount from one of the customer's Current Accounts, writes a closing statement, and closes the credit card and its credit account. If the customer had paid in more than they owed, the credit balance goes to that account instead. That account then receives any later refunds. When it has another currency, send `lockId` from `POST /api/fx/rate-locks` with the card's currency as base.
+         * Apply for a higher Credit Limit
+         * @description Asks the bank to raise the Credit Limit of the Credit Account to `requestedCreditLimit`. Nothing
+         *     changes yet: the Application waits for an Admin, who can approve the requested limit or a lower one that is
+         *     still above the current limit.
+         *
+         *     - The requested limit must be above the current one, and the Credit Account must be open.
+         *     - Only one Credit Limit Increase can be pending per Credit Account. It expires after 30d
+         *       if nobody decides it; after that the customer can apply again.
+         */
+        post: operations["applyForCreditLimitIncrease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-accounts/{accountNumber}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay off and close the Credit Account
+         * @description A Payoff: pays the Payoff Quote's amount from one of the customer's Current Accounts, writes a closing statement, and closes the Credit Account and every card on it that isn't already closed. If the customer had paid in more than they owed, the credit balance goes to that account instead. That account then receives any later refunds. When it has another currency, send `lockId` from `POST /api/fx/rate-locks` with the Credit Account's currency as base. A pending Credit Limit Increase on the Credit Account is cancelled.
          */
         post: operations["close"];
         delete?: never;
@@ -431,7 +530,7 @@ export interface paths {
          * Reset the password with a Reset Link
          * @description Sets a new password with the token from a Reset Link. The link works once. Afterwards every session and bearer token of the customer stops working, any Login Lockout ends, and a password-changed email is sent.
          */
-        post: operations["resetPassword"];
+        post: operations["completePasswordReset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -451,7 +550,7 @@ export interface paths {
          * Request a Reset Link
          * @description Mails a Reset Link, valid for 30m, if a customer has this email. The answer is the same for every email, so it doesn't tell whether someone is a customer. While a link mailed to the same address is younger than 120s, no new one is sent.
          */
-        post: operations["requestPasswordReset"];
+        post: operations["startPasswordReset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -472,6 +571,138 @@ export interface paths {
          * @description For the web app. Checks the email and password and starts a session: the response sets the `NEOBANK_SESSION` cookie and a new `XSRF-TOKEN` cookie. A customer keeps at most 5 sessions; signing in ends the least recently used one past that. After 5 wrong passwords, sign-in is refused for 15m (a Login Lockout).
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{applicationReference}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an Application
+         * @description Takes back one of the customer's pending Applications, so an Admin no longer decides it. A cancelled Application stays in the list as `CANCELLED`, and the customer can apply again straight away.
+         */
+        post: operations["cancelApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dead-letters/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry the Dead Letters
+         * @description Sends every Dead Letter back to its consumers and removes it from the Dead Letters. Fix the cause first: an event that fails again becomes a Dead Letter again, after up to 7 seconds of retries. Consumers skip what they have already handled, so nothing is done twice. Recorded in the Audit Log.
+         */
+        post: operations["retryDeadLetters"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/auth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get an Admin bearer token
+         * @description For API clients. Checks an Admin's email and password and returns a bearer token, valid for 15m, to send as `Authorization: Bearer <token>`. A new password in config ends the Admin's older tokens. Needs no CSRF header.
+         */
+        post: operations["issueToken_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in as an Admin with a session
+         * @description For the web app. Checks an Admin's email and password and starts a session: the response sets the `NEOBANK_SESSION` cookie and a new `XSRF-TOKEN` cookie. An Admin keeps at most 5 sessions. After 5 wrong passwords, sign-in is refused for 15m (a Login Lockout). A new password in config ends the Admin's older sessions.
+         */
+        post: operations["login_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/applications/{applicationReference}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an Application
+         * @description Declines a pending Application with a reason the customer sees. Nothing is opened or changed for the customer, who can apply again straight away.
+         */
+        post: operations["declineApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/applications/{applicationReference}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an Application
+         * @description Approves a pending Application and carries it out at once.
+         *
+         *     - A Loan Application takes no body. The Loan is paid into the disbursement account, at the rate fixed
+         *       when applying, and its schedule starts today.
+         *     - A Credit Card Application needs `creditLimit`; `suggestedCreditLimit` in the Application is the bank's
+         *       default for the currency. The credit account opens with that limit and the rate fixed when applying,
+         *       with an `INACTIVE` card the customer activates.
+         *     - A Credit Limit Increase needs `creditLimit`: above the credit account's current limit and at most the
+         *       requested one. The new limit applies at once.
+         *
+         *     The accounts are checked again first. If one has been frozen or closed since the customer applied, the
+         *     bank declines the Application on its own instead: the response is still 200, with `status` `DECLINED`,
+         *     `declinedAutomatically` `true` and a `declineReason` the customer sees.
+         */
+        post: operations["approveApplication"];
         delete?: never;
         options?: never;
         head?: never;
@@ -662,6 +893,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{accountNumber}/debit-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a debit card
+         * @description Issues a debit card on one of the customer's Current Accounts, which funds its Purchases. The card starts `INACTIVE`; activate it with `PATCH .../status/ACTIVE`. It gets the default spending limits for the account's currency. A Savings Account can't fund a card.
+         */
+        post: operations["issueDebitCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{accountNumber}/close": {
         parameters: {
             query?: never;
@@ -728,7 +979,7 @@ export interface paths {
          *     - `ACTIVE`: activates an `INACTIVE` card, or unfreezes a `FROZEN` one.
          *     - `FROZEN`: Freezes an `ACTIVE` card until it is set `ACTIVE` again.
          *     - `BLOCKED`: Blocks a lost or stolen card for good, from `INACTIVE`, `ACTIVE` or `FROZEN`. It can only be closed afterwards.
-         *     - `CLOSED`: closes the card for good, from any other status. The credit account and what is owed stay; use `POST .../close` to pay off and close both.
+         *     - `CLOSED`: closes the card for good, from any other status. The Credit Account and what is owed stay; use `POST /api/credit-accounts/{accountNumber}/close` to pay off and close both.
          *     - `INACTIVE`: not allowed.
          *
          *     An expired card can only be closed.
@@ -816,6 +1067,26 @@ export interface paths {
          *     - Interest is paid monthly, on the day of the month the account was opened (at most the 28th).
          */
         get: operations["getSavingsInterestRatesInForce"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the customer's Loans
+         * @description A page of the customer's Loans, active and paid off.
+         */
+        get: operations["getLoans"];
         put?: never;
         post?: never;
         delete?: never;
@@ -973,7 +1244,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/credit-cards/{cardReference}": {
+    "/api/customers/me/notifications": {
         parameters: {
             query?: never;
             header?: never;
@@ -981,10 +1252,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a credit card
-         * @description One of the customer's credit cards, with its credit account's balance, Available credit, interest rate, next statement date and spending limits.
+         * List the customer's Notifications
+         * @description A page of the signed-in customer's Notifications, newest first, 20 per page unless `size` says otherwise; a `sort` parameter is ignored. Pass `unread=true` to list only unread Notifications.
          */
-        get: operations["getCreditCard"];
+        get: operations["getNotifications"];
         put?: never;
         post?: never;
         delete?: never;
@@ -993,7 +1264,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/credit-cards/{cardReference}/transactions": {
+    "/api/customers/me/notifications/unread-count": {
         parameters: {
             query?: never;
             header?: never;
@@ -1001,10 +1272,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a credit card's transactions
-         * @description A page of the transactions on the card's credit account, newest first, optionally filtered by type and time.
+         * Count unread Notifications
+         * @description How many unread Notifications the signed-in customer currently has.
          */
-        get: operations["getTransactions"];
+        get: operations["getUnreadCount"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1013,7 +1284,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/credit-cards/{cardReference}/statements": {
+    "/api/customers/me/audit-events": {
         parameters: {
             query?: never;
             header?: never;
@@ -1021,10 +1292,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a credit card's statements
-         * @description A page of the card's monthly statements. No interest is charged while each statement is paid in full by its due date; otherwise a statement charges interest on its average daily balance at the annual rate. A statement whose minimum payment is missed gets a Late Fee.
+         * List the customer's Audit Log
+         * @description A page of what the customer did or tried to do: sign-ins and failed sign-ins, password changes, ended sessions, and changes to accounts, cards and Loans. Newest first, 20 per page unless `size` says otherwise; a `sort` parameter is ignored. Kept forever.
          */
-        get: operations["getStatements"];
+        get: operations["getAuditEvents"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1033,7 +1304,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/credit-cards/{cardReference}/statements/{statementReference}": {
+    "/api/credit-statements/{statementReference}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1041,8 +1312,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a credit card statement
-         * @description One of the card's monthly statements.
+         * Get a Credit Statement
+         * @description One of the customer's monthly Credit Statements.
          */
         get: operations["getStatement"];
         put?: never;
@@ -1053,7 +1324,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/credit-cards/{cardReference}/statements/{statementReference}/lines": {
+    "/api/credit-statements/{statementReference}/lines": {
         parameters: {
             query?: never;
             header?: never;
@@ -1073,6 +1344,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/credit-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the customer's credit cards
+         * @description A page of the customer's credit cards, of every status or only the given ones.
+         */
+        get: operations["getCreditCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-cards/{cardReference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a credit card
+         * @description One of the customer's credit cards, with its Credit Account number and spending limits.
+         */
+        get: operations["getCreditCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/credit-cards/terms": {
         parameters: {
             query?: never;
@@ -1082,9 +1393,89 @@ export interface paths {
         };
         /**
          * Show the terms of a new credit card
-         * @description The credit limit, interest rate and fees a card issued now gets in each currency. Each statement's minimum payment is `minimumPaymentPercent` of its closing balance, at least the currency's `minimumPaymentFloor` and at most the closing balance, and is due `paymentDueDays` days after the statement date. Missing it charges the currency's `lateFee`.
+         * @description The interest rate and fees a card applied for now gets in each currency, and the bank's usual credit limit, which the Admin approving the card may change. Each statement's minimum payment is `minimumPaymentPercent` of its closing balance, at least the currency's `minimumPaymentFloor` and at most the closing balance, and is due `paymentDueDays` days after the statement date. Missing it charges the currency's `lateFee`.
          */
         get: operations["getCreditCardTerms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the customer's Credit Accounts
+         * @description A page of the customer's Credit Accounts, open and closed, with their figures and cards. Newest first, 20 per page unless `size` says otherwise; a `sort` parameter is ignored.
+         */
+        get: operations["getCreditAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-accounts/{accountNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a Credit Account
+         * @description One of the customer's Credit Accounts, with its balance, Credit Limit, Available Credit, interest rate, next statement date, currency, closing time when closed, and cards.
+         */
+        get: operations["getCreditAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-accounts/{accountNumber}/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a Credit Account's transactions
+         * @description A page of the transactions on the Credit Account, newest first, optionally filtered by type and time.
+         */
+        get: operations["getTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-accounts/{accountNumber}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a Credit Account's statements
+         * @description A page of the Credit Account's monthly statements. No interest is charged while each statement is paid in full by its due date; otherwise a statement charges interest on its average daily balance at the annual rate. A statement whose minimum payment is missed gets a Late Fee.
+         */
+        get: operations["getStatements"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1133,6 +1524,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/card-authorizations/{authorizationReference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an Authorization
+         * @description One Authorization that touches the signed-in customer, as the cardholder (`DEBIT`) or as the receiving merchant (`CREDIT`). A payment with the customer's own card into their own account is returned from the cardholder's side (`DEBIT`).
+         */
+        get: operations["getCardAuthorization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sessions": {
         parameters: {
             query?: never;
@@ -1169,6 +1580,677 @@ export interface paths {
          * @description Sets the `XSRF-TOKEN` cookie. Requests with the session cookie that change data must send its value in the `X-XSRF-TOKEN` header. Call this before signing in.
          */
         get: operations["csrf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the customer's Applications
+         * @description A page of the customer's Applications of every kind and status, newest first, 20 per page unless `size` says otherwise; a `sort` parameter is ignored.
+         */
+        get: operations["getApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{applicationReference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an Application
+         * @description One of the customer's Applications, with what it asks for and where it stands.
+         */
+        get: operations["getApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every transaction
+         * @description A page of every transaction in the bank, customers' and the bank's own (interest, fees), newest first, 20 per page unless `size` says otherwise; a `sort` parameter is ignored.
+         */
+        get: operations["getTransactions_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/transactions/{transactionReference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a transaction
+         * @description Any transaction with every leg, the bank's own included, and who owns each account.
+         */
+        get: operations["getTransaction_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/outbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show the events waiting to be sent
+         * @description How many events wait in the outbox for Kafka, and since when. It's read from the database, so it also works while Kafka is down.
+         */
+        get: operations["getOutboxStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/money-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summarize the bank's money
+         * @description Per currency, for postings at or after `from` and before `to`: money into and out of the bank, interest and fee income, interest paid, and the net. Summed from the postings themselves, so it never lags. Every currency the bank holds an account in is listed, with zeros when nothing moved in it.
+         */
+        get: operations["getMoneySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the scheduled jobs
+         * @description Every scheduled job with its latest run, when it runs next, and whether it is overdue. Runs at the app's startup count as well as those on the job's schedule.
+         */
+        get: operations["getJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jobs/{job}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a job's runs
+         * @description A page of the job's runs, newest first, 20 per page unless `size` says otherwise; a `sort` parameter is ignored. Runs are kept for 90d.
+         */
+        get: operations["getRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/internal-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the bank's own accounts
+         * @description Every Internal Account, one per purpose and currency, with its projected balance.
+         */
+        get: operations["getInternalAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/internal-accounts/{purpose}/{currency}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one bank account's postings
+         * @description A page of the postings on the Internal Account for this purpose and currency, newest first, 20 per page unless `size` says otherwise; a `sort` parameter is ignored. No such account gives an empty page.
+         */
+        get: operations["getInternalAccountEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dead-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count the Dead Letters
+         * @description How many events wait as Dead Letters, per topic. A Dead Letter is an event a consumer gave up on, such as an email that couldn't be sent after several tries. Kafka deletes it after about 14 days.
+         */
+        get: operations["getDeadLetters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search customers
+         * @description A page of customers whose email or full name contains `query`, ignoring case; every customer when it is left out. Newest first, 20 per page unless `size` says otherwise; a `sort` parameter is ignored.
+         */
+        get: operations["searchCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a customer
+         * @description The customer's profile.
+         */
+        get: operations["getCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a customer's transaction history
+         * @description The same lines, filters and sort as `GET /api/transactions` gives the customer.
+         */
+        get: operations["getTransactions_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a customer's Loans
+         * @description Every Loan of the customer, 20 per page unless `size` says otherwise.
+         */
+        get: operations["getLoans_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/loans/{loanReference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one of a customer's Loans
+         * @description The Loan with its terms and what is left to pay, as the customer sees it.
+         */
+        get: operations["getLoan_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/loans/{loanReference}/installments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a Loan's Installments
+         * @description The Installments of one of the customer's Loans, in schedule order, 12 per page unless `size` says otherwise.
+         */
+        get: operations["getLoanInstallments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/debit-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a customer's debit cards
+         * @description Every debit card of the customer, newest first, 20 per page unless `size` says otherwise.
+         */
+        get: operations["getDebitCards_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/debit-cards/{cardReference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one of a customer's debit cards
+         * @description The debit card, as the customer sees it.
+         */
+        get: operations["getDebitCard_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/credit-statements/{statementReference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a Credit Statement
+         * @description One of the customer's monthly Credit Statements, as the customer sees it.
+         */
+        get: operations["getCreditStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/credit-statements/{statementReference}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a statement's lines
+         * @description A page of the transactions in one statement's period, oldest first, as the customer sees them.
+         */
+        get: operations["getCreditStatementLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/credit-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show a customer's Credit History
+         * @description Every Loan and credit account the customer has had, open or closed, newest first, with counts of how each
+         *     was paid, to decide an Application with.
+         *
+         *     - A Loan's Installment is late when it was paid after its due date, or is still unpaid past it.
+         *     - A credit account's statements are counted by Statement Payment Outcome: Repayments and refunds from the
+         *       statement date through the due date decide it.
+         */
+        get: operations["getCreditHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/credit-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a customer's credit cards
+         * @description Every credit card of the customer, newest first, 20 per page unless `size` says otherwise.
+         */
+        get: operations["getCreditCards_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/credit-cards/{cardReference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one of a customer's credit cards
+         * @description The credit card, as the customer sees it.
+         */
+        get: operations["getCreditCard_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/credit-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a customer's Credit Accounts
+         * @description Every Credit Account of the customer, open and closed, newest first, 20 per page unless `size` says otherwise; a `sort` parameter is ignored.
+         */
+        get: operations["getCreditAccounts_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/credit-accounts/{accountNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one of a customer's Credit Accounts
+         * @description The Credit Account with its figures and cards, as the customer sees it.
+         */
+        get: operations["getCreditAccount_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/credit-accounts/{accountNumber}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a Credit Account's statements
+         * @description The statements of one of the customer's Credit Accounts, newest first, 20 per page unless `size` says otherwise.
+         */
+        get: operations["getCreditStatements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/cash-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show a customer's cash flow
+         * @description Each Deposit Account of the customer, open or closed, newest first, with its balance and the money that came
+         *     in and went out in each of the last 12 calendar months and the current one so far, in UTC and in the account's
+         *     own currency, to judge whether the customer can afford credit.
+         *
+         *     - Transfers between the customer's own Deposit Accounts are left out, so moving money to savings isn't counted twice.
+         *     - Everything else counts: Loan payouts and Collections, credit card Repayments, card spending, interest and fees.
+         *     - For the transactions behind a month, list the customer's transactions with the account and dates as filters.
+         */
+        get: operations["getCashFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a customer's Deposit Accounts
+         * @description Every Deposit Account of the customer, as the customer sees them.
+         */
+        get: operations["getAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{customerReference}/accounts/{accountNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one of a customer's Deposit Accounts
+         * @description The account with its Ledger balance and Available balance, as the customer sees it.
+         */
+        get: operations["getAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the whole Audit Log
+         * @description For Admins only. A page of every customer's and every Admin's events, Admin views and searches included, newest first, 20 per page unless `size` says otherwise; a `sort` parameter is ignored. The search is itself recorded as an Admin event.
+         */
+        get: operations["searchAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Applications
+         * @description A page of Applications from every customer, oldest first, so the queue is worked in the order customers applied; 20 per page unless `size` says otherwise, and a `sort` parameter is ignored. Only `PENDING` ones unless `status` says otherwise.
+         */
+        get: operations["getApplications_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/applications/{applicationReference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an Application
+         * @description Any customer's Application, with what it asks for, who applied and, once decided, who decided it. A Credit Card Application also shows the bank's default Credit Limit for its currency.
+         */
+        get: operations["getApplication_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1420,7 +2502,7 @@ export interface components {
              */
             newPassword: string;
         };
-        /** @description A credit card and its credit account. */
+        /** @description A credit card. */
         CreditCardRetrieveResponse: {
             /**
              * @description The card's reference, to manage it with.
@@ -1440,12 +2522,45 @@ export interface components {
              */
             expirationYearMonth?: string;
             /**
-             * @description The 14-digit number of the card's credit account.
+             * @description The 14-digit number of the card's Credit Account.
              * @example 50391827364510
              */
             creditAccountNumber?: string;
+            /** @description The card's limits and what it spent today. */
+            spendingLimits?: components["schemas"]["CardSpendingLimitsResponse"];
+        };
+        /** @description A lower Credit Limit for a Credit Account. */
+        CreditLimitReductionRequest: {
             /**
-             * @description The most that can be owed on the card.
+             * @description The new Credit Limit, in the Credit Account's currency, with at most 2 decimals; below the current limit and at least what is owed plus what is on hold.
+             * @example 3000
+             */
+            creditLimit: number;
+        };
+        /** @description A credit card linked to a Credit Account. */
+        CreditAccountCardResponse: {
+            /**
+             * @description The card's reference, to manage it with.
+             * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+             */
+            cardReference?: string;
+            /**
+             * @description The last four digits of the card number.
+             * @example 7731
+             */
+            lastFourDigits?: string;
+            /** @description Where the card is in its life. */
+            status?: components["schemas"]["CardStatus"];
+        };
+        /** @description A Credit Account with its figures and cards. */
+        CreditAccountResponse: {
+            /**
+             * @description The Credit Account's 14-digit number.
+             * @example 50391827364510
+             */
+            accountNumber?: string;
+            /**
+             * @description The most that can be owed on the account.
              * @example 5000
              */
             creditLimit?: number;
@@ -1455,7 +2570,7 @@ export interface components {
              */
             balance?: number;
             /**
-             * @description The Available credit: the credit limit minus the balance and active Holds.
+             * @description The Available Credit: the Credit Limit minus the balance and active Holds.
              * @example 4119.6
              */
             availableCredit?: number;
@@ -1466,38 +2581,20 @@ export interface components {
             annualInterestRate?: number;
             /**
              * Format: date
-             * @description The day the next statement closes.
+             * @description Open Credit Accounts only: the day the next Credit Statement closes. Left out once closed.
              * @example 2027-01-09
              */
             nextStatementDate?: string;
-            /** @description The credit account's currency. */
+            /** @description The Credit Account's currency. */
             currency?: components["schemas"]["CurrencyCode"];
-            /** @description The card's limits and what it spent today. */
-            spendingLimits?: components["schemas"]["CardSpendingLimitsResponse"];
-        };
-        /** @description A Loan application. */
-        LoanApplicationRequest: {
             /**
-             * @description The amount to borrow, in the accounts' currency, with at most 2 decimals; within the bank's range for the currency.
-             * @example 12000
+             * Format: date-time
+             * @description When the Credit Account was closed; left out until closed.
+             * @example 2026-12-10T10:00:00Z
              */
-            principal: number;
-            /**
-             * Format: int32
-             * @description The number of monthly Installments.
-             * @example 24
-             */
-            termMonths: number;
-            /**
-             * @description The 14-digit number of the customer's Current Account that receives the Loan.
-             * @example 40281937465012
-             */
-            disbursementAccountNumber: string;
-            /**
-             * @description The 14-digit number of the customer's Current Account that Installments are collected from; same currency as the disbursement account.
-             * @example 40281937465012
-             */
-            repaymentAccountNumber: string;
+            closedAt?: string;
+            /** @description The credit cards linked to this Credit Account, newest first. */
+            cards?: components["schemas"]["CreditAccountCardResponse"][];
         };
         /** @description A Repayment of a Loan's Installments. */
         LoanRepaymentRequest: {
@@ -1575,6 +2672,160 @@ export interface components {
              */
             expiresAt?: string;
         };
+        /** @description A Loan application. */
+        LoanApplicationRequest: {
+            /**
+             * @description The amount to borrow, in the accounts' currency, with at most 2 decimals; within the bank's range for the currency.
+             * @example 12000
+             */
+            principal: number;
+            /**
+             * Format: int32
+             * @description The number of monthly Installments.
+             * @example 24
+             */
+            termMonths: number;
+            /**
+             * @description The 14-digit number of the customer's Current Account that receives the Loan.
+             * @example 40281937465012
+             */
+            disbursementAccountNumber: string;
+            /**
+             * @description The 14-digit number of the customer's Current Account that Installments are collected from; same currency as the disbursement account.
+             * @example 40281937465012
+             */
+            repaymentAccountNumber: string;
+        };
+        /**
+         * @description What an Application asks for:
+         *     - `LOAN`: a Loan Application.
+         *     - `CREDIT_CARD`: a Credit Card Application.
+         *     - `CREDIT_LIMIT_INCREASE`: a Credit Limit Increase.
+         * @enum {string}
+         */
+        ApplicationKind: "LOAN" | "CREDIT_CARD" | "CREDIT_LIMIT_INCREASE";
+        /** @description An Application for credit. Exactly one of `loan`, `creditCard` and `creditLimitIncrease` is present, matching `kind`. */
+        ApplicationResponse: {
+            /**
+             * @description The Application's reference.
+             * @example 3c9e1f7a5b2d4e6f8a0c1b3d5e7f9a2b
+             */
+            applicationReference?: string;
+            /** @description What the Application asks for. */
+            kind?: components["schemas"]["ApplicationKind"];
+            /** @description Where the Application stands. */
+            status?: components["schemas"]["ApplicationStatus"];
+            /**
+             * Format: date-time
+             * @description When the customer applied.
+             * @example 2026-03-01T10:00:00Z
+             */
+            submittedAt?: string;
+            /**
+             * Format: date-time
+             * @description When the Application expires if nobody has decided it by then.
+             * @example 2026-03-31T10:00:00Z
+             */
+            expiresAt?: string;
+            /**
+             * Format: date-time
+             * @description When it was approved, declined or cancelled; left out while pending or once expired.
+             * @example 2026-03-02T09:00:00Z
+             */
+            decidedAt?: string;
+            /**
+             * @description Why it was declined; left out unless `DECLINED`.
+             * @example The account chosen for the payout has been closed.
+             */
+            declineReason?: string;
+            /** @description What a Loan Application asks for; only for `LOAN`. */
+            loan?: components["schemas"]["LoanApplicationDetails"];
+            /** @description What a Credit Card Application asks for; only for `CREDIT_CARD`. */
+            creditCard?: components["schemas"]["CreditCardApplicationDetails"];
+            /** @description What a Credit Limit Increase asks for; only for `CREDIT_LIMIT_INCREASE`. */
+            creditLimitIncrease?: components["schemas"]["CreditLimitIncreaseDetails"];
+        };
+        /**
+         * @description Where an Application stands:
+         *     - `PENDING`: waiting for an Admin to decide it.
+         *     - `APPROVED`: an Admin approved it and it was carried out.
+         *     - `DECLINED`: it was declined, with a reason.
+         *     - `CANCELLED`: the customer cancelled it while it was pending.
+         *     - `EXPIRED`: nobody decided it before `expiresAt`; it can no longer be approved, declined or cancelled.
+         * @enum {string}
+         */
+        ApplicationStatus: "PENDING" | "APPROVED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+        /** @description What a Credit Card Application asks for. */
+        CreditCardApplicationDetails: {
+            /** @description The credit account's currency. */
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The yearly interest rate when applying, as a fraction: 0.2499 is 24.99%. The credit account gets this rate on Approval, even if the bank's rates change before then.
+             * @example 0.2499
+             */
+            annualInterestRate?: number;
+            /**
+             * @description The reference of the credit card issued on Approval; left out until then.
+             * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+             */
+            cardReference?: string;
+        };
+        /** @description What a Credit Limit Increase asks for. */
+        CreditLimitIncreaseDetails: {
+            /**
+             * @description The 14-digit number of the credit account whose limit would rise.
+             * @example 51234567890123
+             */
+            creditAccountNumber?: string;
+            /** @description The credit account's currency. */
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The Credit Limit the customer asked for.
+             * @example 8000
+             */
+            requestedCreditLimit?: number;
+            /**
+             * @description The Credit Limit the Admin approved, at most the requested one; left out until Approval.
+             * @example 7000
+             */
+            approvedCreditLimit?: number;
+        };
+        /** @description What a Loan Application asks for. */
+        LoanApplicationDetails: {
+            /** @description The Loan's currency: that of its accounts. */
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The amount to borrow.
+             * @example 12000
+             */
+            principal?: number;
+            /**
+             * Format: int32
+             * @description The number of monthly Installments.
+             * @example 24
+             */
+            termMonths?: number;
+            /**
+             * @description The fixed yearly interest rate when applying, as a fraction: 0.1299 is 12.99%. The Loan gets this rate on Approval, even if the bank's rates change before then.
+             * @example 0.1299
+             */
+            annualInterestRate?: number;
+            /**
+             * @description The 14-digit number of the Current Account the Loan is paid into on Approval.
+             * @example 40281937465012
+             */
+            disbursementAccountNumber?: string;
+            /**
+             * @description The 14-digit number of the Current Account Installments will be collected from.
+             * @example 40281937465012
+             */
+            repaymentAccountNumber?: string;
+            /**
+             * @description The reference of the Loan paid out on Approval; left out until then.
+             * @example 8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b
+             */
+            loanReference?: string;
+        };
         /** @description An FX rate lock. */
         FxRateLockResponse: {
             /**
@@ -1603,29 +2854,6 @@ export interface components {
                 [key: string]: number;
             };
         };
-        /** @description A newly issued debit card, still `INACTIVE`. */
-        DebitCardIssueResponse: {
-            /**
-             * @description The card's reference, to manage it with.
-             * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
-             */
-            cardReference?: string;
-            /**
-             * @description The last month the card can be used, as `YYYY-MM`.
-             * @example 2030-12
-             */
-            expirationYearMonth?: string;
-            /**
-             * @description The 14-digit number of the Current Account that funds the card.
-             * @example 40281937465012
-             */
-            fundingAccountNumber?: string;
-            /**
-             * @description The last four digits of the card number.
-             * @example 4821
-             */
-            lastFourDigits?: string;
-        };
         /** @description Asks for a Signup Link. */
         StartSignupRequest: {
             /**
@@ -1649,7 +2877,7 @@ export interface components {
              */
             password: string;
             /**
-             * @description The customer's full name. Surrounding spaces are removed.
+             * @description The customer's full name: letters in any script, spaces, apostrophes, hyphens and dots; a dot must be followed by a space or end the name. Surrounding spaces are removed.
              * @example Jane Doe
              */
             fullName: string;
@@ -1673,73 +2901,94 @@ export interface components {
              */
             createdAt?: string;
         };
-        /** @description Issues a credit card. */
-        CreditCardIssueRequest: {
+        /**
+         * @description What kind of Notification it is:
+         *     - `TRANSACTION`: a completed money movement touching one of the customer's accounts.
+         *     - `CARD_AUTHORIZATION`: a card payment authorized on one of the customer's cards.
+         *     - `CARD_AUTHORIZATION_REVERSED`: a held card Authorization that was released or expired.
+         *     - `STATEMENT_ISSUED`: a cycle Credit Statement is ready.
+         *     - `STATEMENT_DUE_SOON`: Payment Reminder a few days before a Credit Statement's Due Date.
+         *     - `STATEMENT_DUE_TODAY`: Payment Reminder on a Credit Statement's Due Date.
+         *     - `INSTALLMENT_DUE_SOON`: Payment Reminder a few days before a Loan Installment's Due Date.
+         *     - `COLLECTION_FAILED`: a Failed Collection of a due Loan Installment.
+         * @enum {string}
+         */
+        NotificationKind: "TRANSACTION" | "CARD_AUTHORIZATION" | "CARD_AUTHORIZATION_REVERSED" | "STATEMENT_ISSUED" | "STATEMENT_DUE_SOON" | "STATEMENT_DUE_TODAY" | "INSTALLMENT_DUE_SOON" | "COLLECTION_FAILED";
+        /** @description One Notification in the customer's inbox. */
+        NotificationResponse: {
+            /**
+             * @description The Notification's 32-character reference.
+             * @example 3c9e1f7a5b2d4e6f8a0c1b3d5e7f9a2b
+             */
+            notificationReference?: string;
+            /** @description What kind of Notification it is. */
+            kind?: components["schemas"]["NotificationKind"];
+            /**
+             * @description Reference of what this Notification is about: a transaction, Authorization, Credit Statement or Loan.
+             * @example 9a4b7c1e2d3f4a5b6c7d8e9f0a1b2c3d
+             */
+            targetReference?: string;
+            /**
+             * Format: date
+             * @description For Payment Reminders and Failed Collections, the due date it refers to; left out for every other Notification.
+             * @example 2026-03-15
+             */
+            dueDate?: string;
+            /**
+             * @description Short heading shown in the inbox.
+             * @example Incoming Transfer
+             */
+            title?: string;
+            /**
+             * @description Full text of the Notification, rendered once when it was created.
+             * @example Grace Hopper sent you 250.00 EUR.
+             */
+            message?: string;
+            /**
+             * Format: date-time
+             * @description When the Notification was created.
+             * @example 2026-03-10T14:22:00Z
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description When the customer read the Notification; left out until read.
+             * @example 2026-03-10T14:30:00Z
+             */
+            readAt?: string;
+        };
+        /** @description A Credit Card Application. */
+        CreditCardApplicationRequest: {
             /** @description The credit account's currency; it can't change later. */
             currency: components["schemas"]["CurrencyCode"];
         };
-        /** @description A newly issued credit card, still `INACTIVE`. */
-        CreditCardIssueResponse: {
-            /**
-             * @description The card's reference, to manage it with.
-             * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
-             */
-            cardReference?: string;
-            /**
-             * @description The last month the card can be used, as `YYYY-MM`.
-             * @example 2030-12
-             */
-            expirationYearMonth?: string;
-            /**
-             * @description The last four digits of the card number.
-             * @example 7731
-             */
-            lastFourDigits?: string;
-            /**
-             * @description The 14-digit number of the card's credit account.
-             * @example 50391827364510
-             */
-            creditAccountNumber?: string;
-            /**
-             * @description The most that can be owed on the card.
-             * @example 5000
-             */
-            creditLimit?: number;
-            /** @description The credit account's currency. */
-            currency?: components["schemas"]["CurrencyCode"];
-        };
-        /** @description A Repayment into a credit card. */
-        CreditCardRepaymentRequest: {
+        /** @description A Repayment into a Credit Account. */
+        CreditAccountRepaymentRequest: {
             /**
              * @description The 14-digit number of the customer's Current Account to pay from.
              * @example 40281937465012
              */
             sourceAccountNumber: string;
             /**
-             * @description The amount to repay, in the card's currency, with at most 2 decimals; at most what is owed.
+             * @description The amount to repay, in the Credit Account's currency, with at most 2 decimals; at most what is owed.
              * @example 200
              */
             amount: number;
             /**
-             * @description An FX rate lock id from `POST /api/fx/rate-locks` with the card's currency as base. Only when the Current Account has another currency.
+             * @description An FX rate lock id from `POST /api/fx/rate-locks` with the Credit Account's currency as base. Only when the Current Account has another currency.
              * @example 3f2c8a1e-5b7d-4c9e-8f1a-2b3c4d5e6f70
              */
             lockId?: string;
         };
         /** @description A completed Repayment. */
-        CreditCardRepaymentResponse: {
+        CreditAccountRepaymentResponse: {
             /**
              * @description The transaction's reference, for `GET /api/transactions/{transactionReference}`.
              * @example 9f1c2d3e4b5a69788796a5b4c3d2e1f0
              */
             transactionReference?: string;
             /**
-             * @description The card's reference.
-             * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
-             */
-            cardReference?: string;
-            /**
-             * @description The 14-digit number of the card's credit account.
+             * @description The 14-digit number of the Credit Account.
              * @example 50391827364510
              */
             creditAccountNumber?: string;
@@ -1756,11 +3005,11 @@ export interface components {
             /** @description The Current Account's currency. */
             debitedCurrency?: components["schemas"]["CurrencyCode"];
             /**
-             * @description The amount paid into the card, in its currency.
+             * @description The amount paid into the Credit Account, in its currency.
              * @example 200
              */
             creditedAmount?: number;
-            /** @description The card's currency. */
+            /** @description The Credit Account's currency. */
             creditedCurrency?: components["schemas"]["CurrencyCode"];
             /**
              * @description The Current Account's Ledger balance afterwards.
@@ -1768,10 +3017,10 @@ export interface components {
              */
             sourceAccountBalanceAfter?: number;
             /**
-             * @description What is owed on the card afterwards.
+             * @description What is owed on the Credit Account afterwards.
              * @example 630.4
              */
-            creditCardBalanceAfter?: number;
+            creditAccountBalanceAfter?: number;
             /**
              * Format: date-time
              * @description When the Repayment was made.
@@ -1779,33 +3028,28 @@ export interface components {
              */
             createdAt?: string;
         };
-        /** @description A Payout of a credit card's credit balance. */
-        CreditCardPayoutRequest: {
+        /** @description A Payout of a Credit Account's credit balance. */
+        CreditAccountPayoutRequest: {
             /**
              * @description The 14-digit number of the customer's Current Account to pay into.
              * @example 40281937465012
              */
             destinationAccountNumber: string;
             /**
-             * @description An FX rate lock id from `POST /api/fx/rate-locks` with the card's currency as base. Only when the Current Account has another currency.
+             * @description An FX rate lock id from `POST /api/fx/rate-locks` with the Credit Account's currency as base. Only when the Current Account has another currency.
              * @example 3f2c8a1e-5b7d-4c9e-8f1a-2b3c4d5e6f70
              */
             lockId?: string;
         };
         /** @description A completed Payout. */
-        CreditCardPayoutResponse: {
+        CreditAccountPayoutResponse: {
             /**
              * @description The transaction's reference, for `GET /api/transactions/{transactionReference}`.
              * @example 9f1c2d3e4b5a69788796a5b4c3d2e1f0
              */
             transactionReference?: string;
             /**
-             * @description The card's reference.
-             * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
-             */
-            cardReference?: string;
-            /**
-             * @description The 14-digit number of the card's credit account.
+             * @description The 14-digit number of the Credit Account.
              * @example 50391827364510
              */
             creditAccountNumber?: string;
@@ -1815,11 +3059,11 @@ export interface components {
              */
             destinationAccountNumber?: string;
             /**
-             * @description The credit balance taken from the card, in its currency.
+             * @description The credit balance taken from the Credit Account, in its currency.
              * @example 45
              */
             debitedAmount?: number;
-            /** @description The card's currency. */
+            /** @description The Credit Account's currency. */
             debitedCurrency?: components["schemas"]["CurrencyCode"];
             /**
              * @description The amount paid into the Current Account, in its currency.
@@ -1834,10 +3078,10 @@ export interface components {
              */
             destinationAccountBalanceAfter?: number;
             /**
-             * @description The card's balance afterwards.
+             * @description The Credit Account's balance afterwards.
              * @example 0
              */
-            creditCardBalanceAfter?: number;
+            creditAccountBalanceAfter?: number;
             /**
              * Format: date-time
              * @description When the Payout was made.
@@ -1845,7 +3089,7 @@ export interface components {
              */
             createdAt?: string;
         };
-        /** @description A Payoff Quote: what pays off and closes a credit card today. */
+        /** @description A Payoff Quote: what pays off and closes a Credit Account today. */
         PayoffQuoteResponse: {
             /**
              * @description The quote's id, to send to `POST .../close`.
@@ -1853,11 +3097,11 @@ export interface components {
              */
             quoteId?: string;
             /**
-             * @description The card's reference.
-             * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+             * @description The Credit Account's 14-digit number.
+             * @example 50391827364510
              */
-            cardReference?: string;
-            /** @description The card's currency. */
+            creditAccountNumber?: string;
+            /** @description The Credit Account's currency. */
             currency?: components["schemas"]["CurrencyCode"];
             /**
              * @description What is owed now: the Ledger balance.
@@ -1881,38 +3125,41 @@ export interface components {
              */
             expiresAt?: string;
         };
-        /** @description Pays off and closes a credit card. */
-        CreditCardClosingRequest: {
+        /** @description A Credit Limit Increase. */
+        CreditLimitIncreaseRequest: {
+            /**
+             * @description The Credit Limit the customer would like, in the Credit Account's currency, with at most 2 decimals; above the current limit.
+             * @example 8000
+             */
+            requestedCreditLimit: number;
+        };
+        /** @description Pays off and closes a Credit Account. */
+        CreditAccountClosingRequest: {
             /**
              * @description The `quoteId` of a Payoff Quote from today, made since the balance last changed.
              * @example 6b1d9e2f-0a3c-4e5b-9d7f-1a2b3c4d5e6f
              */
             quoteId: string;
             /**
-             * @description The 14-digit number of the customer's Current Account that pays off the card, or receives its credit balance, and later refunds.
+             * @description The 14-digit number of the customer's Current Account that pays off the Credit Account, or receives its credit balance, and later refunds.
              * @example 40281937465012
              */
             payoffAccountNumber: string;
             /**
-             * @description An FX rate lock id from `POST /api/fx/rate-locks` with the card's currency as base. Only when the Current Account has another currency.
+             * @description An FX rate lock id from `POST /api/fx/rate-locks` with the Credit Account's currency as base. Only when the Current Account has another currency.
              * @example 3f2c8a1e-5b7d-4c9e-8f1a-2b3c4d5e6f70
              */
             lockId?: string;
         };
-        /** @description A closed credit card and credit account. */
-        CreditCardClosingResponse: {
+        /** @description A closed Credit Account. */
+        CreditAccountClosingResponse: {
             /**
-             * @description The card's reference.
-             * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
-             */
-            cardReference?: string;
-            /**
-             * @description The 14-digit number of the closed credit account.
+             * @description The 14-digit number of the closed Credit Account.
              * @example 50391827364510
              */
             creditAccountNumber?: string;
             /**
-             * @description The 14-digit number of the Current Account that paid off the card.
+             * @description The 14-digit number of the Current Account that paid off the Credit Account.
              * @example 40281937465012
              */
             payoffAccountNumber?: string;
@@ -1926,11 +3173,11 @@ export interface components {
              * @example 6.12
              */
             interestCharged?: number;
-            /** @description The card's currency. */
+            /** @description The Credit Account's currency. */
             currency?: components["schemas"]["CurrencyCode"];
             /**
              * Format: date-time
-             * @description When the card was closed.
+             * @description When the Credit Account was closed.
              * @example 2026-12-09T10:00:00Z
              */
             closedAt?: string;
@@ -2030,6 +3277,11 @@ export interface components {
              * @example 9f1c2d3e4b5a69788796a5b4c3d2e1f0
              */
             purchaseReference?: string;
+            /**
+             * @description Whether the captured Purchase was refunded; false until captured.
+             * @example false
+             */
+            purchaseRefunded?: boolean;
         };
         /**
          * @description Where an Authorization is in its life:
@@ -2104,6 +3356,92 @@ export interface components {
              */
             email: string;
         };
+        /** @description The result of retrying the Dead Letters. */
+        DeadLettersRetryResponse: {
+            /**
+             * Format: int32
+             * @description How many events were sent again. It can be lower than the Dead Letters counted before, because an event that two consumers gave up on is sent once.
+             * @example 2
+             */
+            retriedEvents?: number;
+        };
+        /** @description Declines an Application. */
+        ApplicationDeclineRequest: {
+            /**
+             * @description Why it is declined, in words the customer reads; at most 500 characters.
+             * @example Your income is too low for this Credit Limit.
+             */
+            reason: string;
+        };
+        /** @description An Application as an Admin sees it: what the customer sees, plus who applied and who decided it. */
+        AdminApplicationResponse: {
+            /**
+             * @description The Application's reference.
+             * @example 3c9e1f7a5b2d4e6f8a0c1b3d5e7f9a2b
+             */
+            applicationReference?: string;
+            /** @description What the Application asks for. */
+            kind?: components["schemas"]["ApplicationKind"];
+            /** @description Where the Application stands. */
+            status?: components["schemas"]["ApplicationStatus"];
+            /**
+             * Format: date-time
+             * @description When the customer applied.
+             * @example 2026-03-01T10:00:00Z
+             */
+            submittedAt?: string;
+            /**
+             * Format: date-time
+             * @description When the Application expires if nobody has decided it by then.
+             * @example 2026-03-31T10:00:00Z
+             */
+            expiresAt?: string;
+            /**
+             * Format: date-time
+             * @description When it was approved, declined or cancelled; left out while pending or once expired.
+             * @example 2026-03-02T09:00:00Z
+             */
+            decidedAt?: string;
+            /**
+             * @description Why it was declined; left out unless `DECLINED`.
+             * @example The account chosen for the payout has been closed.
+             */
+            declineReason?: string;
+            /** @description What a Loan Application asks for; only for `LOAN`. */
+            loan?: components["schemas"]["LoanApplicationDetails"];
+            /** @description What a Credit Card Application asks for; only for `CREDIT_CARD`. */
+            creditCard?: components["schemas"]["CreditCardApplicationDetails"];
+            /** @description What a Credit Limit Increase asks for; only for `CREDIT_LIMIT_INCREASE`. */
+            creditLimitIncrease?: components["schemas"]["CreditLimitIncreaseDetails"];
+            /**
+             * @description The 32-character reference of the customer who applied, for the Admin customer endpoints.
+             * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+             */
+            customerReference?: string;
+            /**
+             * @description The email of the Admin who approved or declined it; left out unless `APPROVED` or `DECLINED`.
+             * @example admin@neobank.test
+             */
+            decidedBy?: string;
+            /**
+             * @description Whether the bank declined it on its own, because a check failed at Approval; left out unless `DECLINED`.
+             * @example false
+             */
+            declinedAutomatically?: boolean;
+            /**
+             * @description The bank's default Credit Limit for the currency, as a starting point for the Admin; only for `CREDIT_CARD`.
+             * @example 5000
+             */
+            suggestedCreditLimit?: number;
+        };
+        /** @description What the Admin grants. Send no body to approve a Loan Application. */
+        ApplicationApprovalRequest: {
+            /**
+             * @description The Credit Limit to give the credit account, in its currency, with at most 2 decimals. Required for a Credit Card Application and a Credit Limit Increase; left out for a Loan Application.
+             * @example 5000
+             */
+            creditLimit?: number;
+        };
         /**
          * @description The kind of Deposit Account:
          *     - `CURRENT`: a Current Account, for everyday payments, cards and loans; it earns no interest.
@@ -2157,6 +3495,12 @@ export interface components {
              * @example 2026-12-09T08:15:30Z
              */
             createdAt?: string;
+            /**
+             * Format: date-time
+             * @description When the account was closed; left out until closed.
+             * @example 2026-12-10T10:00:00Z
+             */
+            closedAt?: string;
             /**
              * @description Closed accounts only: the Payout Account the balance went to. Left out otherwise.
              * @example 40281937465099
@@ -2426,6 +3770,11 @@ export interface components {
              * @example 9f1c2d3e4b5a69788796a5b4c3d2e1f0
              */
             purchaseReference?: string;
+            /**
+             * @description Whether the captured Purchase was refunded; false until captured.
+             * @example false
+             */
+            purchaseRefunded?: boolean;
         };
         /** @description Captures an Authorization. */
         CardCaptureRequest: {
@@ -2624,6 +3973,29 @@ export interface components {
              * @example 2026-12-09T09:30:00Z
              */
             createdAt?: string;
+        };
+        /** @description A newly issued debit card, still `INACTIVE`. */
+        DebitCardIssueResponse: {
+            /**
+             * @description The card's reference, to manage it with.
+             * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+             */
+            cardReference?: string;
+            /**
+             * @description The last month the card can be used, as `YYYY-MM`.
+             * @example 2030-12
+             */
+            expirationYearMonth?: string;
+            /**
+             * @description The 14-digit number of the Current Account that funds the card.
+             * @example 40281937465012
+             */
+            fundingAccountNumber?: string;
+            /**
+             * @description The last four digits of the card number.
+             * @example 4821
+             */
+            lastFourDigits?: string;
         };
         /** @description Closes a Deposit Account. */
         AccountClosingRequest: {
@@ -3397,6 +4769,18 @@ export interface components {
              * @example 9f1c2d3e4b5a69788796a5b4c3d2e1f0
              */
             repaymentTransactionReference?: string;
+            /**
+             * Format: date
+             * @description The day it was paid, by Collection, Repayment or Payoff; left out until paid.
+             * @example 2027-01-09
+             */
+            paidOn?: string;
+            /**
+             * Format: int64
+             * @description Days from the due date to the day it was paid, or to today while unpaid; 0 when paid on or before the due date; left out while unpaid and not past due.
+             * @example 0
+             */
+            daysLate?: number;
         };
         /**
          * @description Where an Installment is:
@@ -3849,12 +5233,6 @@ export interface components {
             maxTermMonths?: number;
             /**
              * Format: int32
-             * @description The most active Loans a customer can have at once.
-             * @example 2
-             */
-            maxActiveLoans?: number;
-            /**
-             * Format: int32
              * @description How many days after its due date an unpaid Installment is charged the Late Fee.
              * @example 5
              */
@@ -3912,11 +5290,124 @@ export interface components {
             content: components["schemas"]["DebitCardRetrieveResponse"][];
             page: components["schemas"]["PageMetadata"];
         };
-        PagedModelCreditCardRetrieveResponse: {
-            content: components["schemas"]["CreditCardRetrieveResponse"][];
+        PagedModelNotificationResponse: {
+            content: components["schemas"]["NotificationResponse"][];
             page: components["schemas"]["PageMetadata"];
         };
-        /** @description A monthly credit card statement. */
+        /** @description How many unread Notifications the customer has. */
+        UnreadCountResponse: {
+            /**
+             * Format: int64
+             * @description Number of unread Notifications.
+             * @example 3
+             */
+            unreadCount?: number;
+        };
+        /** @description One entry of the Audit Log: something a customer or an Admin did, or tried to do. */
+        AuditEventResponse: {
+            /**
+             * Format: date-time
+             * @description When it happened.
+             * @example 2026-12-16T09:41:07Z
+             */
+            occurredAt?: string;
+            /** @description What happened. */
+            eventType?: components["schemas"]["AuditEventType"];
+            /** @description The kind of record it acted on; null when it acted on none, as for a sign-in with a bearer token. */
+            targetType?: components["schemas"]["AuditTargetType"];
+            /**
+             * @description Which record it acted on; null when it acted on none.
+             * @example 40281937465099
+             */
+            targetReference?: string;
+            /**
+             * @description For a card status, spending limit or Loan repayment account change, what it was before and after, as `from` and `to`. For an Admin's view or search, what it was about, such as the filters used. Null for every other event.
+             * @example {
+             *       "from": {
+             *         "perTransactionLimit": 100,
+             *         "dailyLimit": 250
+             *       },
+             *       "to": {
+             *         "perTransactionLimit": 50,
+             *         "dailyLimit": 200
+             *       }
+             *     }
+             */
+            details?: string;
+            /**
+             * @description The IP address the request came from; null if it came from no request.
+             * @example 203.0.113.42
+             */
+            ip?: string;
+            /**
+             * @description The browser or client, cut to 512 characters; null if it sent none.
+             * @example Mozilla/5.0 (Windows NT 10.0; Win64; x64)
+             */
+            userAgent?: string;
+            /**
+             * @description Admins only: the customer who did it; left out for an Admin's event.
+             * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+             */
+            customerReference?: string;
+            /**
+             * @description Admins only: the Admin who did it; left out for a customer's event.
+             * @example admin@neobank.test
+             */
+            adminEmail?: string;
+            /**
+             * @description Admins only: the customer an Admin's view or search was about; left out when there was none.
+             * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+             */
+            subjectCustomerReference?: string;
+        };
+        /**
+         * @description What happened:
+         *     - `SIGN_IN`: signed in, with a session or a bearer token.
+         *     - `SIGN_OUT`: signed out of a session.
+         *     - `SIGN_IN_FAILED`: a sign-in with a wrong password.
+         *     - `LOGIN_LOCKOUT_STARTED`: too many wrong passwords; sign-in is refused for a while.
+         *     - `PASSWORD_CHANGED`: the password was changed.
+         *     - `PASSWORD_RESET`: the password was reset with a Reset Link.
+         *     - `SESSION_REVOKED`: a session was ended from the sessions list, or by a password change or reset.
+         *     - `ACCOUNT_FROZEN`, `ACCOUNT_UNFROZEN`, `ACCOUNT_CLOSED`: an account was frozen, unfrozen or closed.
+         *     - `CARD_STATUS_CHANGED`: a card was activated, frozen, unfrozen, blocked or closed.
+         *     - `CARD_SPENDING_LIMITS_CHANGED`: a card's spending limits changed.
+         *     - `CARD_REPLACED`: a blocked or closed credit card was replaced by a new card on the same credit account.
+         *     - `CREDIT_ACCOUNT_CLOSED`: a Credit Account was paid off and closed.
+         *     - `CREDIT_LIMIT_CHANGED`: a customer lowered a Credit Account's Credit Limit.
+         *     - `LOAN_REPAYMENT_ACCOUNT_CHANGED`: a Loan's repayment account changed.
+         *     - `APPLICATION_SUBMITTED`, `APPLICATION_CANCELLED`: a customer applied for credit, or cancelled a pending Application.
+         *     - `APPLICATION_APPROVED`, `APPLICATION_DECLINED`: an Admin approved or declined an Application.
+         *     - `RECORD_VIEWED`, `RECORDS_SEARCHED`: an Admin looked at one record, or at a list or search of them.
+         *     - `DEAD_LETTERS_RETRIED`: an Admin sent the Dead Letters back to their consumers.
+         * @enum {string}
+         */
+        AuditEventType: "SIGN_IN" | "SIGN_OUT" | "SIGN_IN_FAILED" | "LOGIN_LOCKOUT_STARTED" | "PASSWORD_CHANGED" | "PASSWORD_RESET" | "SESSION_REVOKED" | "ACCOUNT_FROZEN" | "ACCOUNT_UNFROZEN" | "ACCOUNT_CLOSED" | "CARD_STATUS_CHANGED" | "CARD_SPENDING_LIMITS_CHANGED" | "CARD_REPLACED" | "CREDIT_ACCOUNT_CLOSED" | "CREDIT_LIMIT_CHANGED" | "LOAN_REPAYMENT_ACCOUNT_CHANGED" | "APPLICATION_SUBMITTED" | "APPLICATION_CANCELLED" | "APPLICATION_APPROVED" | "APPLICATION_DECLINED" | "RECORD_VIEWED" | "RECORDS_SEARCHED" | "DEAD_LETTERS_RETRIED";
+        /**
+         * @description The kind of record an event acted on:
+         *     - `SESSION`: a session; the reference is the session's id from the sessions list.
+         *     - `CUSTOMER`: a customer; the reference is the customer's reference.
+         *     - `ACCOUNT`: an account; the reference is its 14-digit number.
+         *     - `CREDIT_ACCOUNT`: a Credit Account; the reference is its 14-digit number.
+         *     - `DEBIT_CARD`, `CREDIT_CARD`: a card; the reference is the card's reference.
+         *     - `LOAN`: a Loan; the reference is the Loan's reference.
+         *     - `CREDIT_STATEMENT`: a credit card statement; the reference is the statement's reference.
+         *     - `LOAN_INSTALLMENT`: a Loan's Installments, listed by an Admin, without a reference.
+         *     - `TRANSACTION`: a transaction; the reference is the transaction's reference.
+         *     - `INTERNAL_ACCOUNT`: the bank's own accounts, or one account's postings, read by an Admin, without a reference.
+         *     - `MONEY_SUMMARY`: the bank's money summary, read by an Admin, without a reference.
+         *     - `AUDIT_EVENT`: the Audit Log, searched by an Admin, without a reference.
+         *     - `APPLICATION`: an Application for credit; the reference is the Application's reference.
+         *     - `CREDIT_HISTORY`: a customer's Credit History, read by an Admin; the reference is the customer's reference.
+         *     - `CASH_FLOW`: a customer's monthly money in and out, read by an Admin; the reference is the customer's reference.
+         * @enum {string}
+         */
+        AuditTargetType: "SESSION" | "CUSTOMER" | "ACCOUNT" | "CREDIT_ACCOUNT" | "DEBIT_CARD" | "CREDIT_CARD" | "CREDIT_STATEMENT" | "LOAN" | "LOAN_INSTALLMENT" | "TRANSACTION" | "INTERNAL_ACCOUNT" | "MONEY_SUMMARY" | "AUDIT_EVENT" | "APPLICATION" | "CREDIT_HISTORY" | "CASH_FLOW";
+        PagedModelAuditEventResponse: {
+            content: components["schemas"]["AuditEventResponse"][];
+            page: components["schemas"]["PageMetadata"];
+        };
+        /** @description A monthly Credit Statement. */
         CreditStatementResponse: {
             /**
              * @description The statement's reference.
@@ -3971,11 +5462,26 @@ export interface components {
              * @example 0
              */
             lateFeeCharged?: number;
-            /** @description The card's currency. */
+            /** @description The Credit Account's currency. */
             currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description Repayments and refunds from the statement date through the due date; later payments don't count toward this statement.
+             * @example 830.4
+             */
+            paymentsTowardStatement?: number;
+            paymentOutcome?: components["schemas"]["StatementPaymentOutcome"];
         };
-        PagedModelCreditStatementResponse: {
-            content: components["schemas"]["CreditStatementResponse"][];
+        /**
+         * @description How a credit card statement was paid, counting Repayments and refunds from its statement date through its due date:
+         *     - `PAID_IN_FULL`: the closing balance was paid, or nothing was owed; shown as soon as it is, even before the due date.
+         *     - `OPEN`: not paid in full yet, and the due date hasn't passed.
+         *     - `PARTIALLY_PAID`: at least the minimum payment, but not the closing balance.
+         *     - `MISSED`: less than the minimum payment.
+         * @enum {string}
+         */
+        StatementPaymentOutcome: "PAID_IN_FULL" | "OPEN" | "PARTIALLY_PAID" | "MISSED";
+        PagedModelCreditCardRetrieveResponse: {
+            content: components["schemas"]["CreditCardRetrieveResponse"][];
             page: components["schemas"]["PageMetadata"];
         };
         /** @description The terms of a new credit card in one currency. */
@@ -3983,7 +5489,7 @@ export interface components {
             /** @description The card's currency. */
             currency?: components["schemas"]["CurrencyCode"];
             /**
-             * @description The credit limit a new card gets: the most that can be owed on it.
+             * @description The bank's usual credit limit for a new card, the most that can be owed on it; the Admin approving the card may set another.
              * @example 5000
              */
             creditLimit?: number;
@@ -4018,6 +5524,14 @@ export interface components {
             paymentDueDays?: number;
             /** @description The terms for each currency a card can be issued in. */
             currencies?: components["schemas"]["CreditCardCurrencyTermsResponse"][];
+        };
+        PagedModelCreditAccountResponse: {
+            content: components["schemas"]["CreditAccountResponse"][];
+            page: components["schemas"]["PageMetadata"];
+        };
+        PagedModelCreditStatementResponse: {
+            content: components["schemas"]["CreditStatementResponse"][];
+            page: components["schemas"]["PageMetadata"];
         };
         /** @description An Authorization, from the side of the customer: `DEBIT` items are made with their cards, `CREDIT` items are to their Deposit Accounts as a merchant. Each item's `direction` tells which. */
         CardAuthorizationListItem: components["schemas"]["CardAuthorizationResponse"] | components["schemas"]["MerchantCardAuthorizationResponse"];
@@ -4054,6 +5568,512 @@ export interface components {
              * @example true
              */
             current?: boolean;
+        };
+        PagedModelApplicationResponse: {
+            content: components["schemas"]["ApplicationResponse"][];
+            page: components["schemas"]["PageMetadata"];
+        };
+        /** @description One transaction in the Admin's list of every transaction. */
+        BankTransactionSummaryResponse: {
+            /**
+             * @description The transaction's 32-character reference, for its detail.
+             * @example 9b2e4d6f8a0c1e3b5d7f9a2c4e6b8d0f
+             */
+            transactionReference?: string;
+            /** @description The kind of transaction. */
+            transactionType?: components["schemas"]["TransactionType"];
+            /** @description Where the transaction is. */
+            status?: components["schemas"]["TransactionStatus"];
+            /**
+             * Format: date-time
+             * @description When it was made.
+             * @example 2026-12-09T08:15:30Z
+             */
+            createdAt?: string;
+            /**
+             * @description The amount asked for, in `requestedCurrency`.
+             * @example 250
+             */
+            requestedAmount?: number;
+            /** @description The currency it was asked in. */
+            requestedCurrency?: components["schemas"]["CurrencyCode"];
+        };
+        PagedModelBankTransactionSummaryResponse: {
+            content: components["schemas"]["BankTransactionSummaryResponse"][];
+            page: components["schemas"]["PageMetadata"];
+        };
+        /** @description A transaction with every leg, the bank's own included. */
+        BankTransactionResponse: {
+            /**
+             * @description The transaction's 32-character reference, for its detail.
+             * @example 9b2e4d6f8a0c1e3b5d7f9a2c4e6b8d0f
+             */
+            transactionReference?: string;
+            /** @description The kind of transaction. */
+            transactionType?: components["schemas"]["TransactionType"];
+            /** @description Where the transaction is. */
+            status?: components["schemas"]["TransactionStatus"];
+            /**
+             * Format: date-time
+             * @description When it was made.
+             * @example 2026-12-09T08:15:30Z
+             */
+            createdAt?: string;
+            /**
+             * @description The amount asked for, in `requestedCurrency`.
+             * @example 250
+             */
+            requestedAmount?: number;
+            /** @description The currency it was asked in. */
+            requestedCurrency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The note the customer added; null if none.
+             * @example Rent for December
+             */
+            note?: string;
+            /** @description The exchange rates used; null when it stayed in one currency. */
+            fx?: components["schemas"]["FxRatesResponse"];
+            /** @description Every leg, in the order they were posted. */
+            entries?: components["schemas"]["LedgerEntryResponse"][];
+        };
+        /** @description One leg of a transaction: money into or out of one account, a customer's or the bank's own. */
+        LedgerEntryResponse: {
+            /**
+             * @description The leg's 32-character reference.
+             * @example 1a3c5e7b9d0f2a4c6e8b0d2f4a6c8e0b
+             */
+            entryReference?: string;
+            /**
+             * @description The customer's account or credit card account number; null for a bank account.
+             * @example 40281937465012
+             */
+            accountNumber?: string;
+            /**
+             * @description The owning customer's reference; null for a bank account.
+             * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+             */
+            customerReference?: string;
+            /**
+             * @description What the bank account is for, such as `FX_CLEARING`; null for a customer's account.
+             * @enum {string}
+             */
+            internalAccountPurpose?: "SETTLEMENT" | "INTEREST_INCOME" | "FEE_INCOME" | "INTEREST_EXPENSE" | "FX_CLEARING";
+            /** @description `CREDIT` puts money in, `DEBIT` takes it out. */
+            direction?: components["schemas"]["EntryDirection"];
+            /**
+             * @description The amount, in `currency`.
+             * @example 250
+             */
+            amount?: number;
+            /** @description The account's currency. */
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The account's Ledger balance after this leg; null for a bank account, whose balance is kept apart.
+             * @example 1250
+             */
+            balanceAfter?: number;
+        };
+        /** @description The events waiting to be sent to Kafka. */
+        OutboxStatusResponse: {
+            /**
+             * Format: int64
+             * @description How many events wait to be sent. A few are normal, because they are sent every half second.
+             * @example 0
+             */
+            pendingEvents?: number;
+            /**
+             * Format: date-time
+             * @description When the oldest waiting event was recorded; left out when none wait. One older than a minute or so means events aren't going out.
+             * @example 2026-03-10T14:22:00Z
+             */
+            oldestPendingAt?: string;
+        };
+        /** @description The bank's money in one currency over a period, summed from the postings on its own accounts. */
+        MoneySummaryResponse: {
+            /** @description The currency. */
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description Money that came into the bank from outside, such as deposits.
+             * @example 15000
+             */
+            moneyIn?: number;
+            /**
+             * @description Money that left the bank, such as withdrawals.
+             * @example 4200
+             */
+            moneyOut?: number;
+            /**
+             * @description Interest the bank earned from customers, net of reversals.
+             * @example 310.4
+             */
+            interestIncome?: number;
+            /**
+             * @description Fees the bank earned, net of refunds.
+             * @example 85
+             */
+            feeIncome?: number;
+            /**
+             * @description Interest the bank paid on savings.
+             * @example 120.15
+             */
+            interestExpense?: number;
+            /**
+             * @description `interestIncome` + `feeIncome` - `interestExpense`.
+             * @example 275.25
+             */
+            netIncome?: number;
+        };
+        /**
+         * @description How a Job Run went:
+         *     - `RUNNING`: started and not finished yet.
+         *     - `INTERRUPTED`: not finished 30 minutes after it started, most likely because the app stopped.
+         *     - `SUCCEEDED`: finished with no failed items.
+         *     - `COMPLETED_WITH_FAILURES`: finished, but some items failed.
+         *     - `FAILED`: stopped by an error.
+         * @enum {string}
+         */
+        JobRunOutcome: "RUNNING" | "INTERRUPTED" | "SUCCEEDED" | "COMPLETED_WITH_FAILURES" | "FAILED";
+        /** @description One Job Run. */
+        JobRunResponse: {
+            /** @description How the run went. */
+            outcome?: components["schemas"]["JobRunOutcome"];
+            /**
+             * Format: date-time
+             * @description When the run started.
+             * @example 2026-03-10T00:30:00Z
+             */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description When the run finished; left out until it has.
+             * @example 2026-03-10T00:31:10Z
+             */
+            finishedAt?: string;
+            /**
+             * Format: int32
+             * @description How many items the run skipped because they failed, such as Loans it couldn't process, or the mismatches Reconciliation found. The server's log names each one. Left out until the run finishes, and for a `FAILED` run.
+             * @example 0
+             */
+            failedItems?: number;
+            /**
+             * @description The error that stopped the run; left out unless it `FAILED`.
+             * @example java.lang.IllegalStateException: Connection is closed
+             */
+            error?: string;
+        };
+        /**
+         * @description A scheduled job:
+         *     - `CREDIT_STATEMENTS`: writes Credit Statements and charges Late Fees.
+         *     - `PAYMENT_REMINDERS`: sends Payment Reminders.
+         *     - `LOAN_COLLECTIONS`: collects due Installments.
+         *     - `SAVINGS_INTEREST`: pays Savings Interest.
+         *     - `CARD_AUTHORIZATION_EXPIRY`: expires Authorizations that weren't captured in time.
+         *     - `RECONCILIATION`: checks every balance and transaction.
+         *     - `IDEMPOTENCY_CLEANUP`, `OUTBOX_CLEANUP`, `NOTIFICATION_CLEANUP`, `PROCESSED_NOTIFICATION_EVENT_CLEANUP`, `JOB_RUN_CLEANUP`: delete old records.
+         * @enum {string}
+         */
+        ScheduledJob: "CREDIT_STATEMENTS" | "PAYMENT_REMINDERS" | "LOAN_COLLECTIONS" | "SAVINGS_INTEREST" | "CARD_AUTHORIZATION_EXPIRY" | "RECONCILIATION" | "IDEMPOTENCY_CLEANUP" | "OUTBOX_CLEANUP" | "NOTIFICATION_CLEANUP" | "PROCESSED_NOTIFICATION_EVENT_CLEANUP" | "JOB_RUN_CLEANUP";
+        /** @description A scheduled job and how it is doing. */
+        ScheduledJobResponse: {
+            /** @description The job. */
+            job?: components["schemas"]["ScheduledJob"];
+            /**
+             * @description Whether a run should have started more than 15 minutes ago but didn't.
+             * @example false
+             */
+            overdue?: boolean;
+            /**
+             * Format: date-time
+             * @description When the job runs next; left out when its schedule is turned off.
+             * @example 2026-03-11T00:30:00Z
+             */
+            nextRunAt?: string;
+            /** @description The latest run; left out until the job has run, or when its runs are past the retention. */
+            lastRun?: components["schemas"]["JobRunResponse"];
+        };
+        PagedModelJobRunResponse: {
+            content: components["schemas"]["JobRunResponse"][];
+            page: components["schemas"]["PageMetadata"];
+        };
+        /** @description One of the bank's own accounts. There is one per purpose and currency. */
+        InternalAccountResponse: {
+            /**
+             * @description What the account is for.
+             * @enum {string}
+             */
+            purpose?: "SETTLEMENT" | "INTEREST_INCOME" | "FEE_INCOME" | "INTEREST_EXPENSE" | "FX_CLEARING";
+            /** @description The account's currency. */
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The balance from the postings projected so far; it can trail the newest postings by a few seconds.
+             * @example 10250
+             */
+            projectedBalance?: number;
+        };
+        /** @description One posting on one of the bank's own accounts, in the account's currency. */
+        InternalAccountEntryResponse: {
+            /**
+             * @description The posting's 32-character reference.
+             * @example 1a3c5e7b9d0f2a4c6e8b0d2f4a6c8e0b
+             */
+            entryReference?: string;
+            /**
+             * @description The transaction it belongs to, for its detail.
+             * @example 9b2e4d6f8a0c1e3b5d7f9a2c4e6b8d0f
+             */
+            transactionReference?: string;
+            /** @description The kind of transaction. */
+            transactionType?: components["schemas"]["TransactionType"];
+            /** @description `CREDIT` or `DEBIT` on this account. */
+            direction?: components["schemas"]["EntryDirection"];
+            /**
+             * @description The amount.
+             * @example 250
+             */
+            amount?: number;
+            /**
+             * Format: date-time
+             * @description When it was posted.
+             * @example 2026-12-09T08:15:30Z
+             */
+            createdAt?: string;
+        };
+        PagedModelInternalAccountEntryResponse: {
+            content: components["schemas"]["InternalAccountEntryResponse"][];
+            page: components["schemas"]["PageMetadata"];
+        };
+        /** @description The Dead Letters of one topic. */
+        DeadLetterTopicResponse: {
+            /**
+             * @description The topic the events were first sent to.
+             * @example neobank.loan
+             */
+            topic?: string;
+            /**
+             * Format: int64
+             * @description How many Dead Letters wait.
+             * @example 2
+             */
+            waiting?: number;
+        };
+        /** @description The Dead Letters waiting in Kafka. */
+        DeadLettersResponse: {
+            /**
+             * Format: int64
+             * @description How many Dead Letters wait in all topics together.
+             * @example 2
+             */
+            totalWaiting?: number;
+            /** @description Every topic, also those without Dead Letters. */
+            topics?: components["schemas"]["DeadLetterTopicResponse"][];
+        };
+        /** @description A customer, as an Admin sees it. */
+        AdminCustomerResponse: {
+            /**
+             * @description The customer's 32-character reference, for the other Admin customer endpoints.
+             * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+             */
+            customerReference?: string;
+            /**
+             * @description The customer's email, in lower case.
+             * @example jane@example.com
+             */
+            email?: string;
+            /**
+             * @description The customer's full name.
+             * @example Jane Doe
+             */
+            fullName?: string;
+            /**
+             * Format: date-time
+             * @description When the customer finished Signup.
+             * @example 2026-12-09T08:15:30Z
+             */
+            createdAt?: string;
+        };
+        PagedModelAdminCustomerResponse: {
+            content: components["schemas"]["AdminCustomerResponse"][];
+            page: components["schemas"]["PageMetadata"];
+        };
+        /** @description How one of the customer's credit accounts has been used and paid. */
+        CreditAccountCreditHistoryResponse: {
+            /**
+             * @description The credit account's 14-digit number.
+             * @example 51234567890123
+             */
+            creditAccountNumber?: string;
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The current Credit Limit.
+             * @example 5000
+             */
+            creditLimit?: number;
+            /**
+             * @description What is owed now; 0.00 when nothing is, or when the customer has a credit balance.
+             * @example 1250.4
+             */
+            owed?: number;
+            /**
+             * @description The Available credit now.
+             * @example 3749.6
+             */
+            availableCredit?: number;
+            /** @description `ACTIVE` while open, `CLOSED` once paid off and closed. */
+            status?: components["schemas"]["LedgerAccountStatus"];
+            /**
+             * Format: date
+             * @description The day the credit account was opened.
+             * @example 2025-11-03
+             */
+            openedOn?: string;
+            /**
+             * Format: int32
+             * @description How many statements the credit account has had.
+             * @example 12
+             */
+            statementCount?: number;
+            /**
+             * Format: int32
+             * @description How many statements were paid in full by their due date, or owed nothing.
+             * @example 8
+             */
+            statementsPaidInFull?: number;
+            /**
+             * Format: int32
+             * @description How many statements got at least the minimum payment by their due date, but not the closing balance.
+             * @example 2
+             */
+            statementsPartiallyPaid?: number;
+            /**
+             * Format: int32
+             * @description How many statements got less than the minimum payment by their due date.
+             * @example 1
+             */
+            statementsMissed?: number;
+            /**
+             * Format: int32
+             * @description How many statements aren't paid in full yet and aren't due yet.
+             * @example 1
+             */
+            statementsOpen?: number;
+        };
+        /** @description A customer's Credit History: every Loan and credit account they have had, newest first, with counts of how each was paid. */
+        CreditHistoryResponse: {
+            loans?: components["schemas"]["LoanCreditHistoryResponse"][];
+            creditAccounts?: components["schemas"]["CreditAccountCreditHistoryResponse"][];
+        };
+        /** @description How one of the customer's Loans has been paid back. */
+        LoanCreditHistoryResponse: {
+            /**
+             * @description The Loan's 32-character reference.
+             * @example 3f6c1b2a9d8e7f6a5b4c3d2e1f0a9b8c
+             */
+            loanReference?: string;
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The amount lent.
+             * @example 20000
+             */
+            principal?: number;
+            /**
+             * Format: int32
+             * @description The number of monthly Installments.
+             * @example 12
+             */
+            termMonths?: number;
+            /**
+             * @description The fixed annual interest rate, as a fraction.
+             * @example 0.4499
+             */
+            annualInterestRate?: number;
+            status?: components["schemas"]["LoanStatus"];
+            /**
+             * Format: date
+             * @description The day the Loan was paid out.
+             * @example 2026-01-15
+             */
+            disbursedOn?: string;
+            /**
+             * @description The principal still to pay back; 0.00 once paid off.
+             * @example 12450.75
+             */
+            outstandingPrincipal?: number;
+            /**
+             * Format: int32
+             * @description How many Installments are paid, by Collection, Repayment or Payoff.
+             * @example 5
+             */
+            installmentsPaid?: number;
+            /**
+             * Format: int32
+             * @description How many Installments were paid after their due date, or are unpaid past it.
+             * @example 1
+             */
+            lateInstallments?: number;
+            /**
+             * Format: int32
+             * @description How many Installments are unpaid past their due date today.
+             * @example 0
+             */
+            overdueInstallments?: number;
+            /**
+             * Format: int64
+             * @description Days since the due date of the oldest Installment overdue today; left out when none is.
+             * @example 5
+             */
+            daysPastDue?: number;
+            /**
+             * Format: int32
+             * @description How many Installments were charged a Late Fee.
+             * @example 0
+             */
+            lateFees?: number;
+            /**
+             * Format: int32
+             * @description How many Installments were charged penalty interest.
+             * @example 1
+             */
+            penaltyInterestCharges?: number;
+        };
+        /** @description A Deposit Account's balance and monthly money in and out, in its own currency. */
+        AccountCashFlowResponse: {
+            /**
+             * @description The account's 14-digit number.
+             * @example 40281937465012
+             */
+            accountNumber?: string;
+            accountType?: components["schemas"]["AccountType"];
+            status?: components["schemas"]["LedgerAccountStatus"];
+            currency?: components["schemas"]["CurrencyCode"];
+            /**
+             * @description The Ledger balance now.
+             * @example 1250
+             */
+            balance?: number;
+            /** @description The last 12 calendar months and the current one so far, oldest first; a month without activity shows 0.00. */
+            months?: components["schemas"]["MonthlyCashFlowResponse"][];
+        };
+        /** @description The money that came into and went out of a Deposit Account in one calendar month, in UTC. */
+        MonthlyCashFlowResponse: {
+            /**
+             * @description The month, as yyyy-MM.
+             * @example 2026-03
+             */
+            month?: string;
+            /**
+             * @description Everything that came in, except transfers from the customer's other Deposit Accounts.
+             * @example 45000
+             */
+            moneyIn?: number;
+            /**
+             * @description Everything that went out, except transfers to the customer's other Deposit Accounts.
+             * @example 38250.4
+             */
+            moneyOut?: number;
+        };
+        PagedModelAdminApplicationResponse: {
+            content: components["schemas"]["AdminApplicationResponse"][];
+            page: components["schemas"]["PageMetadata"];
         };
         /** @description An error, as RFC 9457 Problem Details. */
         ProblemDetail: {
@@ -4323,9 +6343,11 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The customer is in a Login Lockout after too many wrong passwords. No `Retry-After` header. */
+            /** @description The customer is in a Login Lockout after too many wrong passwords. `Retry-After` gives the seconds until it ends. */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4445,87 +6467,35 @@ export interface operations {
             };
         };
     };
-    getLoans: {
+    lowerCreditLimit: {
         parameters: {
-            query?: {
-                /** @description Zero-based page index (0..N) */
-                page?: number;
-                /** @description The size of the page to be returned */
-                size?: number;
-                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
-                sort?: string[];
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /**
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
+                 */
+                accountNumber: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditLimitReductionRequest"];
+            };
+        };
         responses: {
-            /** @description A page of Loans. */
+            /** @description The Credit Account with its new limit. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PagedModelLoanSummaryResponse"];
+                    "application/json": components["schemas"]["CreditAccountResponse"];
                 };
             };
-            /** @description The body or a parameter is invalid. For field errors, `errors` maps each field to its message. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Not signed in: no valid session cookie or bearer token. No body. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description An unexpected error occurred. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    applyForLoan: {
-        parameters: {
-            query?: never;
-            header: {
-                /**
-                 * @description A key you create for this request: 32 lowercase hex characters, such as a UUID without dashes. Sending the same key with the same body again, for at least 24 hours, returns the first result instead of repeating the request.
-                 * @example 0f8fad5bd9cb469fa16570867728950e
-                 */
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoanApplicationRequest"];
-            };
-        };
-        responses: {
-            /** @description The Loan is disbursed. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoanResponse"];
-                };
-            };
-            /** @description Invalid body or `Idempotency-Key`, an account is a Savings Account, the accounts' currencies differ, or the term or principal is outside the bank's range. */
+            /** @description Invalid body or account number, or the new limit isn't below the current one. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4548,7 +6518,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The customer has no account with one of the numbers. */
+            /** @description The customer has no Credit Account with this number. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4557,7 +6527,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The customer already has the most active Loans or an Overdue Installment, an account is frozen or closed, or the `Idempotency-Key` was used with a different body. */
+            /** @description The new limit is below what is owed plus what is on hold, or the Credit Account is closed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4575,7 +6545,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds, with the same `Idempotency-Key`. */
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds. */
             503: {
                 headers: {
                     /** @description Seconds to wait before retrying. */
@@ -4869,6 +6839,97 @@ export interface operations {
             };
         };
     };
+    applyForLoan: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description A key you create for this request: 32 lowercase hex characters, such as a UUID without dashes. Sending the same key with the same body again, for at least 24 hours, returns the first result instead of repeating the request.
+                 * @example 0f8fad5bd9cb469fa16570867728950e
+                 */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description The Application, pending. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationResponse"];
+                };
+            };
+            /** @description Invalid body or `Idempotency-Key`, an account is a Savings Account, the accounts' currencies differ, or the term or principal is outside the bank's range. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The customer has no account with one of the numbers. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A Loan Application is already pending, an account is frozen or closed, or the `Idempotency-Key` was used with a different body. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds, with the same `Idempotency-Key`. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     createRateLock: {
         parameters: {
             query: {
@@ -4928,99 +6989,6 @@ export interface operations {
             /** @description The exchange rate provider is unavailable or its rates are out of date. */
             503: {
                 headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    issueDebitCard: {
-        parameters: {
-            query?: never;
-            header: {
-                /**
-                 * @description A key you create for this request: 32 lowercase hex characters, such as a UUID without dashes. Sending the same key with the same body again, for at least 24 hours, returns the first result instead of repeating the request.
-                 * @example 0f8fad5bd9cb469fa16570867728950e
-                 */
-                "Idempotency-Key": string;
-            };
-            path: {
-                /**
-                 * @description The 14-digit number of the Current Account that funds the card.
-                 * @example 40281937465012
-                 */
-                accountNumber: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The card is issued. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DebitCardIssueResponse"];
-                };
-            };
-            /** @description Invalid account number or `Idempotency-Key`, or the account is a Savings Account. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Not signed in: no valid session cookie or bearer token. No body. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The customer has no account with this number. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description The account is frozen or closed, or the `Idempotency-Key` was used for another account. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description An unexpected error occurred. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds, with the same `Idempotency-Key`. */
-            503: {
-                headers: {
-                    /** @description Seconds to wait before retrying. */
-                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5178,89 +7146,31 @@ export interface operations {
             };
         };
     };
-    getCreditCards: {
+    markRead: {
         parameters: {
-            query?: {
-                /** @description Only cards in these statuses; repeat it for several, as in `?status=FROZEN&status=INACTIVE`. Left out, cards of every status are listed. */
-                status?: components["schemas"]["CardStatus"][];
-                /** @description Zero-based page index (0..N) */
-                page?: number;
-                /** @description The size of the page to be returned */
-                size?: number;
-                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
-                sort?: string[];
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /**
+                 * @description The Notification's 32-character reference.
+                 * @example 3c9e1f7a5b2d4e6f8a0c1b3d5e7f9a2b
+                 */
+                notificationReference: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description A page of cards. */
+            /** @description The Notification, marked read. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PagedModelCreditCardRetrieveResponse"];
+                    "application/json": components["schemas"]["NotificationResponse"];
                 };
             };
-            /** @description The body or a parameter is invalid. For field errors, `errors` maps each field to its message. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Not signed in: no valid session cookie or bearer token. No body. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description An unexpected error occurred. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    issueCreditCard: {
-        parameters: {
-            query?: never;
-            header: {
-                /**
-                 * @description A key you create for this request: 32 lowercase hex characters, such as a UUID without dashes. Sending the same key with the same body again, for at least 24 hours, returns the first result instead of repeating the request.
-                 * @example 0f8fad5bd9cb469fa16570867728950e
-                 */
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreditCardIssueRequest"];
-            };
-        };
-        responses: {
-            /** @description The card is issued. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditCardIssueResponse"];
-                };
-            };
-            /** @description The body or a parameter is invalid. For field errors, `errors` maps each field to its message. */
+            /** @description The Notification reference isn't 32 hexadecimal characters. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5283,7 +7193,234 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The `Idempotency-Key` was already used with a different body. */
+            /** @description The customer has no Notification with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    markAllRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All unread Notifications marked read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    replaceCreditCard: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description A key you create for this request: 32 lowercase hex characters, such as a UUID without dashes. Sending the same key with the same body again, for at least 24 hours, returns the first result instead of repeating the request.
+                 * @example 0f8fad5bd9cb469fa16570867728950e
+                 */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /**
+                 * @description The old card's 32-character reference.
+                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+                 */
+                cardReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new card. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditCardRetrieveResponse"];
+                };
+            };
+            /** @description The card reference isn't 32 hexadecimal characters, or the `Idempotency-Key` is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The customer has no credit card with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The card is neither `BLOCKED` nor `CLOSED`, the credit account is closed or already has a card that isn't `BLOCKED` or `CLOSED` (the card was already replaced), or the `Idempotency-Key` was used with another card. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds, with the same `Idempotency-Key`. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    applyForCreditCard: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description A key you create for this request: 32 lowercase hex characters, such as a UUID without dashes. Sending the same key with the same body again, for at least 24 hours, returns the first result instead of repeating the request.
+                 * @example 0f8fad5bd9cb469fa16570867728950e
+                 */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditCardApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description The Application, pending. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationResponse"];
+                };
+            };
+            /** @description Invalid body or `Idempotency-Key`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A Credit Card Application is already pending, or the `Idempotency-Key` was used with a different body. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5326,16 +7463,16 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The card's 32-character reference.
-                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
                  */
-                cardReference: string;
+                accountNumber: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreditCardRepaymentRequest"];
+                "application/json": components["schemas"]["CreditAccountRepaymentRequest"];
             };
         };
         responses: {
@@ -5345,10 +7482,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreditCardRepaymentResponse"];
+                    "application/json": components["schemas"]["CreditAccountRepaymentResponse"];
                 };
             };
-            /** @description Invalid body or `Idempotency-Key`, the source is a Savings Account, `lockId` was sent for a same-currency Repayment, or the amount is too small to convert. */
+            /** @description Invalid account number, body or `Idempotency-Key`, the source is a Savings Account, `lockId` was sent for a same-currency Repayment, or the amount is too small to convert. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5371,7 +7508,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The customer has no credit card with this reference, or no account with the source number. */
+            /** @description The customer has no Credit Account with this number, or no account with the source number. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5380,7 +7517,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The amount is more than is owed, the credit account is closed, the source is frozen, closed or has too low an Available balance, the FX rate lock is missing, expired, used or has the wrong base currency, or the `Idempotency-Key` was used with a different body. */
+            /** @description The amount is more than is owed, the Credit Account is closed, the source is frozen, closed or has too low an Available balance, the FX rate lock is missing, expired, used or has the wrong base currency, or the `Idempotency-Key` was used with a different body. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5423,16 +7560,16 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The card's 32-character reference.
-                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
                  */
-                cardReference: string;
+                accountNumber: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreditCardPayoutRequest"];
+                "application/json": components["schemas"]["CreditAccountPayoutRequest"];
             };
         };
         responses: {
@@ -5442,10 +7579,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreditCardPayoutResponse"];
+                    "application/json": components["schemas"]["CreditAccountPayoutResponse"];
                 };
             };
-            /** @description Invalid body or `Idempotency-Key`, the destination is a Savings Account, `lockId` was sent for a same-currency Payout, or the amount is too small to convert. */
+            /** @description Invalid account number, body or `Idempotency-Key`, the destination is a Savings Account, `lockId` was sent for a same-currency Payout, or the amount is too small to convert. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5468,7 +7605,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The customer has no credit card with this reference, or no account with the destination number. */
+            /** @description The customer has no Credit Account with this number, or no account with the destination number. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5477,7 +7614,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description There is no credit balance to pay out, the credit account is closed, the destination is closed, the FX rate lock is missing, expired, used or has the wrong base currency, or the `Idempotency-Key` was used with a different body. */
+            /** @description There is no credit balance to pay out, the Credit Account is closed, the destination is closed, the FX rate lock is missing, expired, used or has the wrong base currency, or the `Idempotency-Key` was used with a different body. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5514,10 +7651,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description The card's 32-character reference.
-                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
                  */
-                cardReference: string;
+                accountNumber: string;
             };
             cookie?: never;
         };
@@ -5532,7 +7669,7 @@ export interface operations {
                     "application/json": components["schemas"]["PayoffQuoteResponse"];
                 };
             };
-            /** @description The card reference isn't 32 hexadecimal characters. */
+            /** @description The account number isn't 14 digits. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5555,7 +7692,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The customer has no credit card with this reference. */
+            /** @description The customer has no Credit Account with this number. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5564,7 +7701,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The credit account is closed, or has card payments on hold. */
+            /** @description The Credit Account is closed, or has card payments on hold. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5595,7 +7732,7 @@ export interface operations {
             };
         };
     };
-    close: {
+    applyForCreditLimitIncrease: {
         parameters: {
             query?: never;
             header: {
@@ -5607,29 +7744,29 @@ export interface operations {
             };
             path: {
                 /**
-                 * @description The card's 32-character reference.
-                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
                  */
-                cardReference: string;
+                accountNumber: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreditCardClosingRequest"];
+                "application/json": components["schemas"]["CreditLimitIncreaseRequest"];
             };
         };
         responses: {
-            /** @description The card and its credit account are closed. */
-            200: {
+            /** @description The Application, pending. */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreditCardClosingResponse"];
+                    "application/json": components["schemas"]["ApplicationResponse"];
                 };
             };
-            /** @description Invalid body or `Idempotency-Key`, the payoff account is a Savings Account, `lockId` was sent though nothing is converted, or the amount is too small to convert. */
+            /** @description Invalid body, account number or `Idempotency-Key`, or the requested limit isn't above the current one. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5652,7 +7789,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The customer has no credit card with this reference, or no account with the payoff number. */
+            /** @description The customer has no Credit Account with this number. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5661,7 +7798,104 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The quote is unknown, expired, or the balance changed since it was made; the credit account is closed or has card payments on hold; the payoff account is frozen, closed or has too low an Available balance; the FX rate lock is missing, expired, used or has the wrong base currency; or the `Idempotency-Key` was used with a different body. */
+            /** @description A Credit Limit Increase is already pending for the Credit Account, the Credit Account is closed, or the `Idempotency-Key` was used with a different body. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds, with the same `Idempotency-Key`. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description A key you create for this request: 32 lowercase hex characters, such as a UUID without dashes. Sending the same key with the same body again, for at least 24 hours, returns the first result instead of repeating the request.
+                 * @example 0f8fad5bd9cb469fa16570867728950e
+                 */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /**
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
+                 */
+                accountNumber: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditAccountClosingRequest"];
+            };
+        };
+        responses: {
+            /** @description The Credit Account and its cards are closed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditAccountClosingResponse"];
+                };
+            };
+            /** @description Invalid account number, body or `Idempotency-Key`, the payoff account is a Savings Account, `lockId` was sent though nothing is converted, or the amount is too small to convert. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The customer has no Credit Account with this number, or no account with the payoff number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The quote is unknown, expired, or the amount to pay off changed since it was made; the Credit Account is closed or has card payments on hold; the payoff account is frozen, closed or has too low an Available balance; the FX rate lock is missing, expired, used or has the wrong base currency; or the `Idempotency-Key` was used with a different body. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5862,7 +8096,7 @@ export interface operations {
             };
         };
     };
-    resetPassword: {
+    completePasswordReset: {
         parameters: {
             query?: never;
             header?: never;
@@ -5931,7 +8165,7 @@ export interface operations {
             };
         };
     };
-    requestPasswordReset: {
+    startPasswordReset: {
         parameters: {
             query?: never;
             header?: never;
@@ -6050,6 +8284,485 @@ export interface operations {
                 headers: {
                     /** @description Seconds to wait before retrying. */
                     "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    cancelApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The Application's 32-character reference.
+                 * @example 3c9e1f7a5b2d4e6f8a0c1b3d5e7f9a2b
+                 */
+                applicationReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Application, cancelled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationResponse"];
+                };
+            };
+            /** @description The Application reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The customer has no Application with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The Application is no longer pending: it was decided, cancelled or has expired. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    retryDeadLetters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events were sent again; also when there were none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadLettersRetryResponse"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Kafka didn't answer or didn't take every event. The Dead Letters are kept, so retry later. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    issueToken_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description The body or a parameter is invalid. For field errors, `errors` maps each field to its message. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Wrong email or password, or the Admin is in a Login Lockout. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many sign-in requests from this IP address. `Retry-After` gives the seconds to wait. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    login_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in; the session cookie is set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body or a parameter is invalid. For field errors, `errors` maps each field to its message. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Wrong email or password, or the Admin is in a Login Lockout. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many sign-in requests from this IP address. `Retry-After` gives the seconds to wait. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    declineApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The Application's 32-character reference.
+                 * @example 3c9e1f7a5b2d4e6f8a0c1b3d5e7f9a2b
+                 */
+                applicationReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationDeclineRequest"];
+            };
+        };
+        responses: {
+            /** @description The Application, declined. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminApplicationResponse"];
+                };
+            };
+            /** @description The Application reference isn't 32 hexadecimal characters, or the reason is blank or longer than 500 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No Application has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The Application is no longer pending: it was decided, cancelled or has expired. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approveApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The Application's 32-character reference.
+                 * @example 3c9e1f7a5b2d4e6f8a0c1b3d5e7f9a2b
+                 */
+                applicationReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApplicationApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description The Application, approved, or declined by the bank when a check failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminApplicationResponse"];
+                };
+            };
+            /** @description The Application reference isn't 32 hexadecimal characters, or `creditLimit` is missing for a Credit Card Application or a Credit Limit Increase, sent for a Loan Application, not a positive amount with at most 2 decimals, or, for a Credit Limit Increase, not above the current limit or above the requested one. The Application stays pending. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No Application has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The Application is no longer pending: it was decided, cancelled or has expired. */
+            409: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -6938,6 +9651,99 @@ export interface operations {
             };
         };
     };
+    issueDebitCard: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description A key you create for this request: 32 lowercase hex characters, such as a UUID without dashes. Sending the same key with the same body again, for at least 24 hours, returns the first result instead of repeating the request.
+                 * @example 0f8fad5bd9cb469fa16570867728950e
+                 */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /**
+                 * @description The 14-digit number of the Current Account that funds the card.
+                 * @example 40281937465012
+                 */
+                accountNumber: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The card is issued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitCardIssueResponse"];
+                };
+            };
+            /** @description Invalid account number or `Idempotency-Key`, or the account is a Savings Account. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session cookie requests only: the `X-XSRF-TOKEN` header is missing or doesn't match the `XSRF-TOKEN` cookie. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The customer has no account with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The account is frozen or closed, or the `Idempotency-Key` was used for another account. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Another request on the same data is in progress. Retry after the `Retry-After` seconds, with the same `Idempotency-Key`. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     close_1: {
         parameters: {
             query?: never;
@@ -7004,7 +9810,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The account is frozen or closed, the Payout Account is closed, the account has card payments on hold or waiting for capture or repays an active loan, the FX rate lock is missing, expired, used or has the wrong base currency, or the `Idempotency-Key` was used with a different body. */
+            /** @description The account is frozen or closed, the Payout Account is closed, the account has card payments on hold or waiting for capture, repays an active loan or is used by a pending Loan Application, the FX rate lock is missing, expired, used or has the wrong base currency, or the `Idempotency-Key` was used with a different body. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7401,6 +10207,58 @@ export interface operations {
             };
         };
     };
+    getLoans: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Loans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelLoanSummaryResponse"];
+                };
+            };
+            /** @description The body or a parameter is invalid. For field errors, `errors` maps each field to its message. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     getLoan: {
         parameters: {
             query?: never;
@@ -7775,6 +10633,329 @@ export interface operations {
             };
         };
     };
+    getNotifications: {
+        parameters: {
+            query?: {
+                /** @description When `true`, returns only unread Notifications. */
+                unread?: boolean;
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Notifications. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelNotificationResponse"];
+                };
+            };
+            /** @description The body or a parameter is invalid. For field errors, `errors` maps each field to its message. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getUnreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unread count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getAuditEvents: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Audit Events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelAuditEventResponse"];
+                };
+            };
+            /** @description The body or a parameter is invalid. For field errors, `errors` maps each field to its message. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The statement's 32-character reference.
+                 * @example 5d6e7f8091a2b3c4d5e6f708192a3b4c
+                 */
+                statementReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditStatementResponse"];
+                };
+            };
+            /** @description The statement reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The customer has no Credit Statement with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getStatementLines: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The statement's 32-character reference.
+                 * @example 5d6e7f8091a2b3c4d5e6f708192a3b4c
+                 */
+                statementReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of transactions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelTransactionHistoryItem"];
+                };
+            };
+            /** @description The statement reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The customer has no Credit Statement with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditCards: {
+        parameters: {
+            query?: {
+                /** @description Only cards in these statuses; repeat it for several, as in `?status=FROZEN&status=INACTIVE`. Left out, cards of every status are listed. */
+                status?: components["schemas"]["CardStatus"][];
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of cards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelCreditCardRetrieveResponse"];
+                };
+            };
+            /** @description The body or a parameter is invalid. For field errors, `errors` maps each field to its message. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     getCreditCard: {
         parameters: {
             query?: never;
@@ -7835,6 +11016,154 @@ export interface operations {
             };
         };
     };
+    getCreditCardTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The terms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditCardTermsResponse"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditAccounts: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Credit Accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelCreditAccountResponse"];
+                };
+            };
+            /** @description The body or a parameter is invalid. For field errors, `errors` maps each field to its message. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
+                 */
+                accountNumber: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Credit Account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditAccountResponse"];
+                };
+            };
+            /** @description The account number isn't 14 digits. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The customer has no Credit Account with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     getTransactions: {
         parameters: {
             query?: {
@@ -7860,10 +11189,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description The card's 32-character reference.
-                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
                  */
-                cardReference: string;
+                accountNumber: string;
             };
             cookie?: never;
         };
@@ -7878,7 +11207,7 @@ export interface operations {
                     "application/json": components["schemas"]["PagedModelTransactionHistoryItem"];
                 };
             };
-            /** @description Invalid card reference or filter: a date in the future, or `dateFrom` after `dateTo`. */
+            /** @description Invalid account number or filter: a date in the future, or `dateFrom` after `dateTo`. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7894,7 +11223,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The customer has no credit card with this reference. */
+            /** @description The customer has no Credit Account with this number. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7927,10 +11256,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description The card's 32-character reference.
-                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
                  */
-                cardReference: string;
+                accountNumber: string;
             };
             cookie?: never;
         };
@@ -7945,7 +11274,7 @@ export interface operations {
                     "application/json": components["schemas"]["PagedModelCreditStatementResponse"];
                 };
             };
-            /** @description The card reference isn't 32 hexadecimal characters. */
+            /** @description The account number isn't 14 digits. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7961,7 +11290,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The customer has no credit card with this reference. */
+            /** @description The customer has no Credit Account with this number. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7969,179 +11298,6 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
-            };
-            /** @description An unexpected error occurred. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    getStatement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description The card's 32-character reference.
-                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
-                 */
-                cardReference: string;
-                /**
-                 * @description The statement's 32-character reference.
-                 * @example 5d6e7f8091a2b3c4d5e6f708192a3b4c
-                 */
-                statementReference: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The statement. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditStatementResponse"];
-                };
-            };
-            /** @description A reference isn't 32 hexadecimal characters. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Not signed in: no valid session cookie or bearer token. No body. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The customer has no credit card with this reference, or the card has no statement with this reference. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description An unexpected error occurred. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    getStatementLines: {
-        parameters: {
-            query?: {
-                /** @description Zero-based page index (0..N) */
-                page?: number;
-                /** @description The size of the page to be returned */
-                size?: number;
-                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
-                sort?: string[];
-            };
-            header?: never;
-            path: {
-                /**
-                 * @description The card's 32-character reference.
-                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
-                 */
-                cardReference: string;
-                /**
-                 * @description The statement's 32-character reference.
-                 * @example 5d6e7f8091a2b3c4d5e6f708192a3b4c
-                 */
-                statementReference: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A page of transactions. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PagedModelTransactionHistoryItem"];
-                };
-            };
-            /** @description A reference isn't 32 hexadecimal characters. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Not signed in: no valid session cookie or bearer token. No body. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The customer has no credit card with this reference, or the card has no statement with this reference. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description An unexpected error occurred. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    getCreditCardTerms: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The terms. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditCardTermsResponse"];
-                };
-            };
-            /** @description Not signed in: no valid session cookie or bearer token. No body. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description An unexpected error occurred. */
             500: {
@@ -8243,6 +11399,8 @@ export interface operations {
                 direction?: components["schemas"]["EntryDirection"];
                 /** @description Only Authorizations with this status. */
                 status?: components["schemas"]["CardAuthorizationStatus"];
+                /** @description `true`: only those whose Purchase was refunded. `false`: all others, including those not captured yet. Without it, both. */
+                purchaseRefunded?: boolean;
                 /** @description Zero-based page index (0..N) */
                 page?: number;
                 /** @description The size of the page to be returned */
@@ -8282,6 +11440,66 @@ export interface operations {
                 content?: never;
             };
             /** @description The customer has no Deposit Account or credit account with `accountNumber`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCardAuthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The Authorization's 32-character reference.
+                 * @example 2b4d6f8a0c1e3a5b7d9f1a3c5e7b9d0f
+                 */
+                authorizationReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Authorization; `direction` tells which side it is. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardAuthorizationListItem"];
+                };
+            };
+            /** @description The Authorization reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No Authorization with this reference belongs to the customer. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8404,6 +11622,2076 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getApplications: {
+        parameters: {
+            query?: {
+                /** @description Only Applications of these kinds; repeat it for several. Left out, every kind is listed. */
+                kind?: components["schemas"]["ApplicationKind"][];
+                /** @description Only Applications in these statuses; repeat it for several, as in `?status=PENDING&status=EXPIRED`. Left out, every status is listed. */
+                status?: components["schemas"]["ApplicationStatus"][];
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Applications. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelApplicationResponse"];
+                };
+            };
+            /** @description An unknown `kind` or `status`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The Application's 32-character reference.
+                 * @example 3c9e1f7a5b2d4e6f8a0c1b3d5e7f9a2b
+                 */
+                applicationReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Application. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationResponse"];
+                };
+            };
+            /** @description The Application reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The customer has no Application with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getTransactions_2: {
+        parameters: {
+            query?: {
+                /** @description Only transactions of this type. */
+                type?: components["schemas"]["TransactionType"];
+                /** @description Only transactions in this status. */
+                status?: components["schemas"]["TransactionStatus"];
+                /** @description Only transactions made in this currency. */
+                requestedCurrency?: components["schemas"]["CurrencyCode"];
+                /**
+                 * @description Only transactions at or after this time; not in the future.
+                 * @example 2026-11-01T00:00:00Z
+                 */
+                dateFrom?: string;
+                /**
+                 * @description Only transactions before this time; not in the future.
+                 * @example 2026-12-01T00:00:00Z
+                 */
+                dateTo?: string;
+                /**
+                 * @description Only transactions that touch an account or credit card of this customer.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference?: string;
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of transactions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelBankTransactionSummaryResponse"];
+                };
+            };
+            /** @description Invalid filter: a time in the future, `dateFrom` after `dateTo`, or a malformed customer reference. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has `customerReference`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getTransaction_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The transaction's 32-character reference.
+                 * @example 9b2e4d6f8a0c1e3b5d7f9a2c4e6b8d0f
+                 */
+                transactionReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The transaction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionResponse"];
+                };
+            };
+            /** @description The reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No transaction has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getOutboxStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The waiting events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxStatusResponse"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getMoneySummary: {
+        parameters: {
+            query: {
+                /**
+                 * @description Start of the period, included.
+                 * @example 2026-11-01T00:00:00Z
+                 */
+                from: string;
+                /**
+                 * @description End of the period, not included.
+                 * @example 2026-12-01T00:00:00Z
+                 */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One summary per currency, by currency code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneySummaryResponse"][];
+                };
+            };
+            /** @description `from` or `to` is missing or not a valid time. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The jobs, always in the same order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledJobResponse"][];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getRuns: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The job.
+                 * @example LOAN_COLLECTIONS
+                 */
+                job: components["schemas"]["ScheduledJob"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelJobRunResponse"];
+                };
+            };
+            /** @description An unknown job. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getInternalAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts, by purpose then currency. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalAccountResponse"][];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getInternalAccountEntries: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description What the account is for.
+                 * @example SETTLEMENT
+                 */
+                purpose: "SETTLEMENT" | "INTEREST_INCOME" | "FEE_INCOME" | "INTEREST_EXPENSE" | "FX_CLEARING";
+                /**
+                 * @description The account's currency.
+                 * @example TRY
+                 */
+                currency: components["schemas"]["CurrencyCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of postings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelInternalAccountEntryResponse"];
+                };
+            };
+            /** @description An unknown purpose or currency. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDeadLetters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadLettersResponse"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Kafka didn't answer. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    searchCustomers: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Text to find in the email or full name.
+                 * @example jane
+                 */
+                query?: string;
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of customers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelAdminCustomerResponse"];
+                };
+            };
+            /** @description `query` is longer than 254 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCustomerResponse"];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getTransactions_3: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only lines on this Deposit Account of the customer's.
+                 * @example 40281937465012
+                 */
+                accountNumber?: string;
+                /** @description Only transactions of this type. */
+                type?: components["schemas"]["TransactionType"];
+                /** @description Only money coming in (`CREDIT`) or going out (`DEBIT`). */
+                direction?: components["schemas"]["EntryDirection"];
+                /** @description Only transactions made in this currency. */
+                requestedCurrency?: components["schemas"]["CurrencyCode"];
+                /**
+                 * @description Only transactions at or after this time; not in the future.
+                 * @example 2026-11-01T00:00:00Z
+                 */
+                dateFrom?: string;
+                /**
+                 * @description Only transactions before this time; not in the future.
+                 * @example 2026-12-01T00:00:00Z
+                 */
+                dateTo?: string;
+                /**
+                 * @description Only lines whose `appliedAmount` is at least this.
+                 * @example 10
+                 */
+                appliedMin?: number;
+                /**
+                 * @description Only lines whose `appliedAmount` is at most this.
+                 * @example 500
+                 */
+                appliedMax?: number;
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of lines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelTransactionHistoryItem"];
+                };
+            };
+            /** @description Invalid customer reference, filter or sort. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference, or the customer has no Deposit Account with `accountNumber`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getLoans_1: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Loans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelLoanSummaryResponse"];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getLoan_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+                /**
+                 * @description The Loan's 32-character reference.
+                 * @example 8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b
+                 */
+                loanReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Loan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanResponse"];
+                };
+            };
+            /** @description The customer or Loan reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference, or the customer has no Loan with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getLoanInstallments: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+                /**
+                 * @description The Loan's 32-character reference.
+                 * @example 8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b
+                 */
+                loanReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Installments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelLoanInstallmentResponse"];
+                };
+            };
+            /** @description The customer or Loan reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference, or the customer has no Loan with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDebitCards_1: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of debit cards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelDebitCardRetrieveResponse"];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDebitCard_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+                /**
+                 * @description The card's 32-character reference.
+                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+                 */
+                cardReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The debit card. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitCardRetrieveResponse"];
+                };
+            };
+            /** @description The customer or card reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference, or the customer has no debit card with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+                /**
+                 * @description The statement's 32-character reference.
+                 * @example 5d2b8f0a3c6e9b1d4f7a0c3e6b9d2f5a
+                 */
+                statementReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditStatementResponse"];
+                };
+            };
+            /** @description The customer or statement reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference, or the customer has no Credit Statement with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditStatementLines: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+                /**
+                 * @description The statement's 32-character reference.
+                 * @example 5d2b8f0a3c6e9b1d4f7a0c3e6b9d2f5a
+                 */
+                statementReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of lines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelTransactionHistoryItem"];
+                };
+            };
+            /** @description The customer or statement reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference, or the customer has no Credit Statement with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Credit History. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditHistoryResponse"];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditCards_1: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of credit cards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelCreditCardRetrieveResponse"];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditCard_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+                /**
+                 * @description The card's 32-character reference.
+                 * @example 7c4e2a9b1d3f5e6a8b0c2d4e6f8a0b1c
+                 */
+                cardReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credit card. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditCardRetrieveResponse"];
+                };
+            };
+            /** @description The customer or card reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference, or the customer has no credit card with this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditAccounts_1: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Credit Accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelCreditAccountResponse"];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditAccount_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+                /**
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
+                 */
+                accountNumber: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Credit Account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditAccountResponse"];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters, or the account number isn't 14 digits. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference, or the customer has no Credit Account with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCreditStatements: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+                /**
+                 * @description The Credit Account's 14-digit number.
+                 * @example 50391827364510
+                 */
+                accountNumber: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of statements. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelCreditStatementResponse"];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters, or the account number isn't 14 digits. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference, or the customer has no Credit Account with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getCashFlow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cash flow of each Deposit Account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountCashFlowResponse"][];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"][];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The customer's 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference: string;
+                /**
+                 * @description The account's 14-digit number.
+                 * @example 40281937465012
+                 */
+                accountNumber: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            /** @description The customer reference isn't 32 hexadecimal characters, or the account number isn't 14 digits. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has this reference, or the customer has no account with this number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    searchAuditEvents: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only events by this customer, and Admin views and searches about them.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference?: string;
+                /**
+                 * @description Only events by the Admin with this email.
+                 * @example admin@neobank.test
+                 */
+                adminEmail?: string;
+                /** @description Only events of this type. */
+                eventType?: components["schemas"]["AuditEventType"];
+                /**
+                 * @description Only events at or after this time; not in the future.
+                 * @example 2026-11-01T00:00:00Z
+                 */
+                dateFrom?: string;
+                /**
+                 * @description Only events before this time; not in the future.
+                 * @example 2026-12-01T00:00:00Z
+                 */
+                dateTo?: string;
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Audit Events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelAuditEventResponse"];
+                };
+            };
+            /** @description Invalid filter: a time in the future, `dateFrom` after `dateTo`, or a malformed customer reference. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has `customerReference`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getApplications_1: {
+        parameters: {
+            query?: {
+                /** @description Only Applications of these kinds; repeat it for several. Left out, every kind is listed. */
+                kind?: components["schemas"]["ApplicationKind"][];
+                /** @description Only Applications in these statuses; repeat it for several, as in `?status=APPROVED&status=DECLINED`. Left out, only `PENDING` ones are listed. */
+                status?: components["schemas"]["ApplicationStatus"][];
+                /**
+                 * @description Only the Applications of the customer with this 32-character reference.
+                 * @example 3f9a1c7e5b2d4f6a8c0e1b3d5f7a9c2e
+                 */
+                customerReference?: string;
+                /** @description Zero-based page index (0..N) */
+                page?: number;
+                /** @description The size of the page to be returned */
+                size?: number;
+                /** @description Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+                sort?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Applications. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedModelAdminApplicationResponse"];
+                };
+            };
+            /** @description An unknown `kind` or `status`, or the customer reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer has `customerReference`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getApplication_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The Application's 32-character reference.
+                 * @example 3c9e1f7a5b2d4e6f8a0c1b3d5e7f9a2b
+                 */
+                applicationReference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Application. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminApplicationResponse"];
+                };
+            };
+            /** @description The Application reference isn't 32 hexadecimal characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in: no valid session cookie or bearer token. No body. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No Application has this reference. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
             };
             /** @description An unexpected error occurred. */
             500: {

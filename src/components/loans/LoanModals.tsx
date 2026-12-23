@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
+import { CheckCircle2, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import type { AccountResponse } from '@/api/accounts';
 import {
   loansApi,
+  type ApplicationResponse,
   type LoanPayoffQuoteResponse,
   type LoanResponse,
 } from '@/api/loans';
 import { isApiError } from '@/api/client';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { formatCurrency, formatDateOnly, formatPercent } from '@/lib/format';
 import {
   LOAN_REPAYMENT_SCOPE_DESCRIPTIONS,
   LOAN_REPAYMENT_SCOPE_LABELS,
@@ -37,6 +38,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ExpiryCountdownPill } from '@/components/ExpiryCountdownPill';
 import { FieldError } from '@/components/FieldError';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
+import { StatusBadge } from '@/components/StatusBadge';
 
 /* ─── Apply for Loan Modal ────────────────────────────────────────────────── */
 
@@ -44,12 +46,12 @@ export function ApplyLoanModal({
   accounts,
   open,
   onOpenChange,
-  onCreated,
+  onSubmitted,
 }: {
   accounts: AccountResponse[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreated?: (loan: LoanResponse) => void;
+  onSubmitted?: (application: ApplicationResponse) => void;
 }) {
   const queryClient = useQueryClient();
   const idempotency = useIdempotencyKey();
@@ -63,6 +65,9 @@ export function ApplyLoanModal({
   const [repaymentAccountNumber, setRepaymentAccountNumber] = useState('');
   const [principal, setPrincipal] = useState('');
   const [termMonths, setTermMonths] = useState('12');
+  const [submittedApp, setSubmittedApp] = useState<ApplicationResponse | null>(
+    null,
+  );
 
   const termsQuery = useQuery({
     queryKey: ['loans', 'terms'],
@@ -109,6 +114,7 @@ export function ApplyLoanModal({
         setRepaymentAccountNumber('');
         setPrincipal('');
         setTermMonths('12');
+        setSubmittedApp(null);
         resetIdempotency();
       }
       return;
@@ -208,14 +214,13 @@ export function ApplyLoanModal({
         },
         idempotency.getKey(),
       ),
-    onSuccess: (loan) => {
+    onSuccess: (application) => {
       idempotency.handleSuccess();
-      toast.success('Loan approved and disbursed to your Current account.');
+      toast.success('Loan application submitted for Admin review.');
+      queryClient.invalidateQueries({ queryKey: ['applications'] });
       queryClient.invalidateQueries({ queryKey: ['loans'] });
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      onOpenChange(false);
-      onCreated?.(loan);
+      setSubmittedApp(application);
+      onSubmitted?.(application);
     },
     onError: (err) => idempotency.handleError(err),
   });
@@ -226,13 +231,76 @@ export function ApplyLoanModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Apply for a personal loan</DialogTitle>
-          <DialogDescription>
-            Choose your disbursement and repayment Current accounts (same currency),
-            borrowing amount, and monthly term.
-          </DialogDescription>
-        </DialogHeader>
+        {submittedApp ? (
+          <>
+            <DialogHeader>
+              <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-[rgba(16,185,129,0.14)] text-[#10B981]">
+                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <DialogTitle>Loan application submitted</DialogTitle>
+              <DialogDescription>
+                Your loan application is pending Admin underwriting review. Once
+                approved, funds will be disbursed automatically into your chosen
+                Current account.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2 text-xs tabular-nums">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#94A3B8]">Status</span>
+                <StatusBadge status={submittedApp.status ?? 'PENDING'} />
+              </div>
+              {submittedApp.applicationReference && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#94A3B8]">Reference</span>
+                  <span className="font-medium text-[#F8FAFC]">
+                    {submittedApp.applicationReference}
+                  </span>
+                </div>
+              )}
+              {submittedApp.loan?.principal !== undefined && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#94A3B8]">Requested amount</span>
+                  <span className="font-semibold text-[#F8FAFC]">
+                    {formatCurrency(
+                      submittedApp.loan.principal,
+                      submittedApp.loan.currency,
+                    )}
+                  </span>
+                </div>
+              )}
+              {submittedApp.loan?.termMonths !== undefined && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#94A3B8]">Term</span>
+                  <span className="font-medium text-[#F8FAFC]">
+                    {submittedApp.loan.termMonths} months
+                  </span>
+                </div>
+              )}
+              {submittedApp.expiresAt && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#94A3B8]">Expires</span>
+                  <span className="font-medium text-[#F8FAFC]">
+                    {formatDateOnly(submittedApp.expiresAt.slice(0, 10))}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button onClick={() => onOpenChange(false)}>Done</Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>Apply for a personal loan</DialogTitle>
+              <DialogDescription>
+                Choose your disbursement and repayment Current accounts (same
+                currency), borrowing amount, and monthly term. Applications are
+                reviewed by an administrator before disbursement.
+              </DialogDescription>
+            </DialogHeader>
 
         <form
           onSubmit={(e) => {
@@ -362,9 +430,6 @@ export function ApplyLoanModal({
                 loanTerms?.maxTermMonths !== undefined && (
                   <p className="text-[11px] text-[#94A3B8] tabular-nums">
                     {loanTerms.minTermMonths}–{loanTerms.maxTermMonths} months
-                    {loanTerms.maxActiveLoans !== undefined
-                      ? ` · Max ${loanTerms.maxActiveLoans} active loans`
-                      : ''}
                   </p>
                 )}
               <FieldError message={fieldErrors.termMonths} />
@@ -466,10 +531,16 @@ export function ApplyLoanModal({
                 !principal
               }
             >
-              {mutation.isPending ? 'Submitting...' : 'Apply for loan'}
+              {mutation.isPending
+                ? 'Submitting...'
+                : locked
+                  ? 'Retry application'
+                  : 'Submit application'}
             </Button>
           </DialogFooter>
         </form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

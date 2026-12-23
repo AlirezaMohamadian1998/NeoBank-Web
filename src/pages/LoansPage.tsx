@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronLeft, ChevronRight, Landmark, Plus } from 'lucide-react';
 import { accountsApi } from '@/api/accounts';
@@ -23,7 +23,6 @@ import { LoanStatusIndicator } from '@/components/loans/LoanStatusIndicators';
 const LOANS_PAGE_SIZE = 6;
 
 export function LoansPage() {
-  const navigate = useNavigate();
   const [applyOpen, setApplyOpen] = useState(false);
   const [page, setPage] = useState(0);
 
@@ -222,11 +221,6 @@ export function LoansPage() {
         accounts={accounts}
         open={applyOpen}
         onOpenChange={setApplyOpen}
-        onCreated={(created) => {
-          if (created.loanReference) {
-            navigate(`/loans/${created.loanReference}`);
-          }
-        }}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
+  CheckCircle2,
   CreditCard,
   Plus,
   ShieldCheck,
@@ -13,14 +14,20 @@ import { toast } from 'sonner';
 import { accountsApi } from '@/api/accounts';
 import {
   cardsApi,
+  type ApplicationResponse,
   type CreditCardRetrieveResponse,
   type DebitCardRetrieveResponse,
 } from '@/api/cards';
+import {
+  creditAccountsApi,
+  type CreditAccountResponse,
+} from '@/api/creditAccounts';
 import { isApiError } from '@/api/client';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import {
   CURRENCIES,
   formatCurrency,
+  formatDateOnly,
   formatPercent,
   type CurrencyCode,
 } from '@/lib/format';
@@ -47,6 +54,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
+import { StatusBadge } from '@/components/StatusBadge';
 import {
   CreditCardPanel,
   DebitCardPanel,
@@ -59,10 +67,10 @@ import {
   type NewlyIssuedCard,
 } from '@/components/cards/CardIssuedModal';
 import {
-  CloseCreditCardModal,
   CreditCardPayoutModal,
   CreditCardRepayModal,
   CreditStatementsSheet,
+  ReplaceCreditCardModal,
 } from '@/components/cards/CreditCardModals';
 
 export function CardsPage() {
@@ -70,14 +78,18 @@ export function CardsPage() {
   const queryClient = useQueryClient();
   const prefersReducedMotion = useReducedMotion();
   const debitIssueIdem = useIdempotencyKey();
-  const creditIssueIdem = useIdempotencyKey();
+  const creditApplyIdem = useIdempotencyKey();
 
-  // Issue & activation modals
+  // Issue / apply & activation modals
   const [issueDebitOpen, setIssueDebitOpen] = useState(false);
   const [debitFundingAccount, setDebitFundingAccount] = useState('');
-  const [issueCreditOpen, setIssueCreditOpen] = useState(false);
+  const [applyCreditOpen, setApplyCreditOpen] = useState(false);
   const [creditCurrency, setCreditCurrency] = useState<CurrencyCode>('USD');
-  const [activationCard, setActivationCard] = useState<NewlyIssuedCard | null>(null);
+  const [submittedCreditApp, setSubmittedCreditApp] =
+    useState<ApplicationResponse | null>(null);
+  const [activationCard, setActivationCard] = useState<NewlyIssuedCard | null>(
+    null,
+  );
 
   // Card action modals
   const [limitsTarget, setLimitsTarget] = useState<{
@@ -98,13 +110,20 @@ export function CardsPage() {
 
   const [closeDebitTarget, setCloseDebitTarget] =
     useState<DebitCardRetrieveResponse | null>(null);
+  const [closeCreditCardTarget, setCloseCreditCardTarget] =
+    useState<CreditCardRetrieveResponse | null>(null);
+  const [replaceCreditTarget, setReplaceCreditTarget] = useState<{
+    cardReference: string;
+    lastFourDigits?: string;
+    currency?: string;
+  } | null>(null);
 
-  const [repayCard, setRepayCard] = useState<CreditCardRetrieveResponse | null>(null);
-  const [payoutCard, setPayoutCard] = useState<CreditCardRetrieveResponse | null>(null);
-  const [closeCreditCard, setCloseCreditCard] =
-    useState<CreditCardRetrieveResponse | null>(null);
-  const [statementsCard, setStatementsCard] =
-    useState<CreditCardRetrieveResponse | null>(null);
+  const [repayAccount, setRepayAccount] =
+    useState<CreditAccountResponse | null>(null);
+  const [payoutAccount, setPayoutAccount] =
+    useState<CreditAccountResponse | null>(null);
+  const [statementsAccount, setStatementsAccount] =
+    useState<CreditAccountResponse | null>(null);
 
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
@@ -121,10 +140,15 @@ export function CardsPage() {
     queryFn: () => cardsApi.listCreditCards({ page: 0, size: 100 }),
   });
 
+  const creditAccountsQuery = useQuery({
+    queryKey: ['credit-accounts'],
+    queryFn: () => creditAccountsApi.list({ page: 0, size: 100 }),
+  });
+
   const creditCardTermsQuery = useQuery({
     queryKey: ['credit-cards', 'terms'],
     queryFn: cardsApi.getCreditCardTerms,
-    enabled: issueCreditOpen,
+    enabled: applyCreditOpen,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -138,7 +162,10 @@ export function CardsPage() {
 
   const accounts = accountsQuery.data ?? [];
   const activeCurrentAccounts = useMemo(
-    () => accounts.filter((a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT'),
+    () =>
+      accounts.filter(
+        (a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT',
+      ),
     [accounts],
   );
 
@@ -151,6 +178,16 @@ export function CardsPage() {
     }
     return map;
   }, [accounts]);
+
+  const creditAccountByNumber = useMemo(() => {
+    const map = new Map<string, CreditAccountResponse>();
+    for (const acc of creditAccountsQuery.data?.content ?? []) {
+      if (acc.accountNumber) {
+        map.set(acc.accountNumber, acc);
+      }
+    }
+    return map;
+  }, [creditAccountsQuery.data]);
 
   // Mutations
   const issueDebitMutation = useMutation({
@@ -176,24 +213,19 @@ export function CardsPage() {
     onError: (err) => debitIssueIdem.handleError(err),
   });
 
-  const issueCreditMutation = useMutation({
+  const applyCreditMutation = useMutation({
     mutationFn: () =>
-      cardsApi.issueCreditCard({ currency: creditCurrency }, creditIssueIdem.getKey()),
-    onSuccess: (issued) => {
-      creditIssueIdem.handleSuccess();
-      queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
-      setIssueCreditOpen(false);
-      if (issued.cardReference) {
-        setActivationCard({
-          kind: 'credit',
-          cardReference: issued.cardReference,
-          lastFourDigits: issued.lastFourDigits,
-          expirationYearMonth: issued.expirationYearMonth,
-          currency: creditCurrency,
-        });
-      }
+      cardsApi.applyForCreditCard(
+        { currency: creditCurrency },
+        creditApplyIdem.getKey(),
+      ),
+    onSuccess: (application) => {
+      creditApplyIdem.handleSuccess();
+      queryClient.invalidateQueries({ queryKey: ['applications'] });
+      setSubmittedCreditApp(application);
+      toast.success('Credit card application submitted for review.');
     },
-    onError: (err) => creditIssueIdem.handleError(err),
+    onError: (err) => creditApplyIdem.handleError(err),
   });
 
   const statusMutation = useMutation({
@@ -236,8 +268,12 @@ export function CardsPage() {
       queryClient.invalidateQueries({
         queryKey: [vars.kind === 'debit' ? 'debit-cards' : 'credit-cards'],
       });
+      if (vars.kind === 'credit') {
+        queryClient.invalidateQueries({ queryKey: ['credit-accounts'] });
+      }
       setBlockTarget(null);
       setCloseDebitTarget(null);
+      setCloseCreditCardTarget(null);
     },
     onError: (err) => {
       if (isApiError(err)) toast.error(err.detail);
@@ -270,8 +306,8 @@ export function CardsPage() {
   );
 
   const activeCreditCards = useMemo(
-    () => sortActiveCreditCards(allCreditCards),
-    [allCreditCards],
+    () => sortActiveCreditCards(allCreditCards, creditAccountByNumber),
+    [allCreditCards, creditAccountByNumber],
   );
   const topActiveCredit = activeCreditCards.slice(0, 2);
   const creditFrozenInactiveCount = useMemo(
@@ -309,17 +345,20 @@ export function CardsPage() {
     }
     for (const c of allCreditCards) {
       if (c.status === 'INACTIVE' && c.cardReference) {
+        const acc = c.creditAccountNumber
+          ? creditAccountByNumber.get(c.creditAccountNumber)
+          : undefined;
         list.push({
           kind: 'credit',
           cardReference: c.cardReference,
           lastFourDigits: c.lastFourDigits,
           expirationYearMonth: c.expirationYearMonth,
-          currency: c.currency || 'USD',
+          currency: acc?.currency || c.spendingLimits?.currency || 'USD',
         });
       }
     }
     return list;
-  }, [allDebitCards, allCreditCards, accountByNumber]);
+  }, [allDebitCards, allCreditCards, accountByNumber, creditAccountByNumber]);
 
   const totalCardsCount = allDebitCards.length + allCreditCards.length;
   const totalBlockedClosedCount =
@@ -358,7 +397,11 @@ export function CardsPage() {
             variant="outline"
             size="sm"
             onClick={() => {
-              setDebitFundingAccount(activeCurrentAccounts[0]?.accountNumber ?? '');
+              setDebitFundingAccount(
+                activeCurrentAccounts.length === 1
+                  ? (activeCurrentAccounts[0]?.accountNumber ?? '')
+                  : '',
+              );
               setIssueDebitOpen(true);
             }}
             disabled={activeCurrentAccounts.length === 0}
@@ -366,9 +409,9 @@ export function CardsPage() {
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Issue debit card
           </Button>
-          <Button size="sm" onClick={() => setIssueCreditOpen(true)}>
+          <Button size="sm" onClick={() => setApplyCreditOpen(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Issue credit card
+            Apply for credit card
           </Button>
         </div>
       </div>
@@ -377,7 +420,10 @@ export function CardsPage() {
       {pendingActivationCards.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111827] px-4 py-3 text-sm">
           <div className="flex items-center gap-2.5 text-[#CBD5E1]">
-            <ShieldCheck className="h-4 w-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+            <ShieldCheck
+              className="h-4 w-4 text-[#38BDF8] shrink-0"
+              aria-hidden="true"
+            />
             <span>
               <strong className="font-semibold text-[#F8FAFC] tabular-nums">
                 {pendingActivationCards.length}
@@ -465,7 +511,9 @@ export function CardsPage() {
                   <Button
                     onClick={() => {
                       setDebitFundingAccount(
-                        activeCurrentAccounts[0]?.accountNumber ?? '',
+                        activeCurrentAccounts.length === 1
+                          ? (activeCurrentAccounts[0]?.accountNumber ?? '')
+                          : '',
                       );
                       setIssueDebitOpen(true);
                     }}
@@ -496,14 +544,17 @@ export function CardsPage() {
                       card.spendingLimits?.currency || funding?.currency || 'USD';
                     const isUpdatingThis =
                       statusMutation.isPending &&
-                      statusMutation.variables?.cardReference === card.cardReference;
+                      statusMutation.variables?.cardReference ===
+                        card.cardReference;
 
                     return (
                       <motion.div
                         key={card.cardReference}
                         layout={!prefersReducedMotion}
                         initial={
-                          prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }
+                          prefersReducedMotion
+                            ? false
+                            : { opacity: 0, scale: 0.96 }
                         }
                         animate={{ opacity: 1, scale: 1 }}
                         exit={
@@ -568,8 +619,9 @@ export function CardsPage() {
                 debitClosedCount > 0) && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111827] px-4 py-3 text-sm">
                   <span className="text-xs text-[#94A3B8] tabular-nums">
-                    Showing top {topActiveDebit.length} of {activeDebitCards.length}{' '}
-                    active debit {activeDebitCards.length === 1 ? 'card' : 'cards'}
+                    Showing top {topActiveDebit.length} of{' '}
+                    {activeDebitCards.length} active debit{' '}
+                    {activeDebitCards.length === 1 ? 'card' : 'cards'}
                   </span>
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     {debitFrozenInactiveCount > 0 && (
@@ -615,14 +667,14 @@ export function CardsPage() {
               title="No active credit cards"
               description={
                 allCreditCards.length > 0
-                  ? 'You have no active credit cards right now. Activate an inactive card, manage blocked credit accounts, or issue a new card.'
-                  : 'Issue a NeoBank virtual credit card in USD, EUR, GBP, or TRY with monthly statements.'
+                  ? 'You have no active credit cards right now. Activate an inactive card, manage blocked credit accounts, or apply for a new card.'
+                  : 'Apply for a NeoBank virtual credit card in USD, EUR, GBP, or TRY with monthly statements.'
               }
               action={
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  <Button onClick={() => setIssueCreditOpen(true)}>
+                  <Button onClick={() => setApplyCreditOpen(true)}>
                     <Plus className="h-4 w-4" aria-hidden="true" />
-                    Issue credit card
+                    Apply for credit card
                   </Button>
                   {allCreditCards.length > 0 && (
                     <Button asChild variant="outline">
@@ -639,17 +691,26 @@ export function CardsPage() {
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <AnimatePresence mode="popLayout">
                   {topActiveCredit.map((card) => {
-                    const currency = card.currency || 'USD';
+                    const account = card.creditAccountNumber
+                      ? creditAccountByNumber.get(card.creditAccountNumber)
+                      : undefined;
+                    const currency =
+                      account?.currency ||
+                      card.spendingLimits?.currency ||
+                      'USD';
                     const isUpdatingThis =
                       statusMutation.isPending &&
-                      statusMutation.variables?.cardReference === card.cardReference;
+                      statusMutation.variables?.cardReference ===
+                        card.cardReference;
 
                     return (
                       <motion.div
                         key={card.cardReference}
                         layout={!prefersReducedMotion}
                         initial={
-                          prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }
+                          prefersReducedMotion
+                            ? false
+                            : { opacity: 0, scale: 0.96 }
                         }
                         animate={{ opacity: 1, scale: 1 }}
                         exit={
@@ -661,6 +722,7 @@ export function CardsPage() {
                       >
                         <CreditCardPanel
                           card={card}
+                          account={account}
                           isUpdatingStatus={isUpdatingThis}
                           onActivate={() =>
                             card.cardReference &&
@@ -678,9 +740,11 @@ export function CardsPage() {
                               status: freeze ? 'FROZEN' : 'ACTIVE',
                             })
                           }
-                          onRepay={() => setRepayCard(card)}
-                          onPayout={() => setPayoutCard(card)}
-                          onStatements={() => setStatementsCard(card)}
+                          onRepay={() => account && setRepayAccount(account)}
+                          onPayout={() => account && setPayoutAccount(account)}
+                          onStatements={() =>
+                            account && setStatementsAccount(account)
+                          }
                           onEditLimits={() =>
                             card.cardReference &&
                             setLimitsTarget({
@@ -694,6 +758,14 @@ export function CardsPage() {
                               spentToday: card.spendingLimits?.spentToday,
                             })
                           }
+                          onReplace={() =>
+                            card.cardReference &&
+                            setReplaceCreditTarget({
+                              cardReference: card.cardReference,
+                              lastFourDigits: card.lastFourDigits,
+                              currency,
+                            })
+                          }
                           onBlock={() =>
                             card.cardReference &&
                             setBlockTarget({
@@ -702,7 +774,7 @@ export function CardsPage() {
                               lastFourDigits: card.lastFourDigits,
                             })
                           }
-                          onClose={() => setCloseCreditCard(card)}
+                          onCloseCard={() => setCloseCreditCardTarget(card)}
                         />
                       </motion.div>
                     );
@@ -716,8 +788,9 @@ export function CardsPage() {
                 creditClosedCount > 0) && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111827] px-4 py-3 text-sm">
                   <span className="text-xs text-[#94A3B8] tabular-nums">
-                    Showing top {topActiveCredit.length} of {activeCreditCards.length}{' '}
-                    active credit {activeCreditCards.length === 1 ? 'card' : 'cards'}
+                    Showing top {topActiveCredit.length} of{' '}
+                    {activeCreditCards.length} active credit{' '}
+                    {activeCreditCards.length === 1 ? 'card' : 'cards'}
                   </span>
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     {creditFrozenInactiveCount > 0 && (
@@ -761,8 +834,8 @@ export function CardsPage() {
           <DialogHeader>
             <DialogTitle>Issue a virtual debit card</DialogTitle>
             <DialogDescription>
-              Choose the active Current account that will fund this debit card. You can
-              activate it right away on the next screen.
+              Choose the active Current account that will fund this debit card.
+              You can activate it right away on the next screen.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -771,7 +844,9 @@ export function CardsPage() {
               hasUncertainFailure={debitIssueIdem.hasUncertainFailure}
             />
             <div className="space-y-1.5">
-              <Label htmlFor="issue-debit-account">Funding Current Account</Label>
+              <Label htmlFor="issue-debit-account">
+                Funding Current Account
+              </Label>
               <Select
                 value={debitFundingAccount}
                 onValueChange={setDebitFundingAccount}
@@ -782,7 +857,10 @@ export function CardsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {activeCurrentAccounts.map((acc) => (
-                    <SelectItem key={acc.accountNumber} value={acc.accountNumber!}>
+                    <SelectItem
+                      key={acc.accountNumber}
+                      value={acc.accountNumber!}
+                    >
                       {acc.name ? `${acc.name} · ` : ''}
                       {acc.accountNumber} ({acc.currency})
                     </SelectItem>
@@ -803,131 +881,208 @@ export function CardsPage() {
               disabled={issueDebitMutation.isPending || !debitFundingAccount}
               onClick={() => issueDebitMutation.mutate()}
             >
-              {issueDebitMutation.isPending ? 'Issuing...' : 'Issue debit card'}
+              {issueDebitMutation.isPending
+                ? 'Issuing...'
+                : debitIssueIdem.hasUncertainFailure
+                  ? 'Retry issuance'
+                  : 'Issue debit card'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Issue Credit Card Modal */}
+      {/* Apply for Credit Card Modal (creates PENDING Application) */}
       <Dialog
-        open={issueCreditOpen}
+        open={applyCreditOpen}
         onOpenChange={(open) => {
-          setIssueCreditOpen(open);
-          if (!open) creditIssueIdem.reset();
+          setApplyCreditOpen(open);
+          if (!open) {
+            setSubmittedCreditApp(null);
+            creditApplyIdem.reset();
+          }
         }}
       >
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Issue a virtual credit card</DialogTitle>
-            <DialogDescription>
-              Select your credit card&apos;s billing currency. You can activate it right
-              away on the next screen.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <RetryCountdownAlert
-              error={issueCreditMutation.error}
-              hasUncertainFailure={creditIssueIdem.hasUncertainFailure}
-            />
-            <div className="space-y-1.5">
-              <Label htmlFor="issue-credit-currency">Currency</Label>
-              <Select
-                value={creditCurrency}
-                onValueChange={(v) => setCreditCurrency(v as CurrencyCode)}
-                disabled={creditIssueIdem.hasUncertainFailure}
-              >
-                <SelectTrigger id="issue-credit-currency">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CURRENCIES.map((code) => (
-                    <SelectItem key={code} value={code}>
-                      {CURRENCY_LABELS[code]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {creditCardTermsQuery.isLoading ? (
-              <Skeleton className="h-36 w-full rounded-lg" />
-            ) : creditCardTermsQuery.isError ? (
-              <RetryCountdownAlert error={creditCardTermsQuery.error} />
-            ) : selectedCreditCurrencyTerms ? (
-              <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2 text-xs">
-                <p className="font-semibold uppercase tracking-wider text-[#94A3B8]">
-                  {creditCurrency} credit card terms
-                </p>
-                <div className="space-y-1.5 tabular-nums">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[#94A3B8]">Credit limit</span>
-                    <span className="font-semibold text-[#F8FAFC]">
-                      {formatCurrency(
-                        selectedCreditCurrencyTerms.creditLimit,
-                        creditCurrency,
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[#94A3B8]">Annual interest rate (APR)</span>
-                    <span className="font-medium text-[#F8FAFC]">
-                      {formatPercent(
-                        (selectedCreditCurrencyTerms.annualInterestRate ?? 0) * 100,
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[#94A3B8]">Minimum payment</span>
-                    <span className="font-medium text-[#F8FAFC]">
-                      {formatPercent(
-                        (creditCardTermsQuery.data?.minimumPaymentPercent ?? 0) * 100,
-                      )}{' '}
-                      (min{' '}
-                      {formatCurrency(
-                        selectedCreditCurrencyTerms.minimumPaymentFloor,
-                        creditCurrency,
-                      )}
-                      )
-                    </span>
-                  </div>
-                  {creditCardTermsQuery.data?.paymentDueDays !== undefined && (
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-[#94A3B8]">Payment due</span>
-                      <span className="font-medium text-[#F8FAFC]">
-                        {creditCardTermsQuery.data.paymentDueDays} days after
-                        statement
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[#94A3B8]">Late fee</span>
-                    <span className="font-medium text-[#F8FAFC]">
-                      {formatCurrency(
-                        selectedCreditCurrencyTerms.lateFee,
-                        creditCurrency,
-                      )}
-                    </span>
-                  </div>
+          {submittedCreditApp ? (
+            <>
+              <DialogHeader>
+                <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-[rgba(16,185,129,0.14)] text-[#10B981]">
+                  <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                 </div>
+                <DialogTitle>Credit card application submitted</DialogTitle>
+                <DialogDescription>
+                  Your application is now pending Admin underwriting review.
+                  Once approved, your credit account and card will appear
+                  automatically.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2 text-xs tabular-nums">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#94A3B8]">Status</span>
+                  <StatusBadge status={submittedCreditApp.status ?? 'PENDING'} />
+                </div>
+                {submittedCreditApp.applicationReference && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#94A3B8]">Reference</span>
+                    <span className="font-medium text-[#F8FAFC]">
+                      {submittedCreditApp.applicationReference}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#94A3B8]">Currency</span>
+                  <span className="font-medium text-[#F8FAFC]">
+                    {submittedCreditApp.creditCard?.currency ?? creditCurrency}
+                  </span>
+                </div>
+                {submittedCreditApp.expiresAt && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#94A3B8]">Expires</span>
+                    <span className="font-medium text-[#F8FAFC]">
+                      {formatDateOnly(
+                        submittedCreditApp.expiresAt.slice(0, 10),
+                      )}
+                    </span>
+                  </div>
+                )}
               </div>
-            ) : null}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIssueCreditOpen(false)}
-              disabled={issueCreditMutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={issueCreditMutation.isPending}
-              onClick={() => issueCreditMutation.mutate()}
-            >
-              {issueCreditMutation.isPending ? 'Issuing...' : 'Issue credit card'}
-            </Button>
-          </DialogFooter>
+              <DialogFooter>
+                <Button
+                  onClick={() => {
+                    setApplyCreditOpen(false);
+                    setSubmittedCreditApp(null);
+                  }}
+                >
+                  Done
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>Apply for a virtual credit card</DialogTitle>
+                <DialogDescription>
+                  Select your credit card&apos;s billing currency and review the
+                  published terms. Applications are reviewed by an administrator
+                  before issuance.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <RetryCountdownAlert
+                  error={applyCreditMutation.error}
+                  hasUncertainFailure={creditApplyIdem.hasUncertainFailure}
+                />
+                <div className="space-y-1.5">
+                  <Label htmlFor="issue-credit-currency">Currency</Label>
+                  <Select
+                    value={creditCurrency}
+                    onValueChange={(v) => setCreditCurrency(v as CurrencyCode)}
+                    disabled={creditApplyIdem.hasUncertainFailure}
+                  >
+                    <SelectTrigger id="issue-credit-currency">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CURRENCIES.map((code) => (
+                        <SelectItem key={code} value={code}>
+                          {CURRENCY_LABELS[code]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {creditCardTermsQuery.isLoading ? (
+                  <Skeleton className="h-36 w-full rounded-lg" />
+                ) : creditCardTermsQuery.isError ? (
+                  <RetryCountdownAlert error={creditCardTermsQuery.error} />
+                ) : selectedCreditCurrencyTerms ? (
+                  <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2 text-xs">
+                    <p className="font-semibold uppercase tracking-wider text-[#94A3B8]">
+                      {creditCurrency} credit card terms
+                    </p>
+                    <div className="space-y-1.5 tabular-nums">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#94A3B8]">
+                          Standard credit limit
+                        </span>
+                        <span className="font-semibold text-[#F8FAFC]">
+                          {formatCurrency(
+                            selectedCreditCurrencyTerms.creditLimit,
+                            creditCurrency,
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#94A3B8]">
+                          Annual interest rate (APR)
+                        </span>
+                        <span className="font-medium text-[#F8FAFC]">
+                          {formatPercent(
+                            (selectedCreditCurrencyTerms.annualInterestRate ??
+                              0) * 100,
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#94A3B8]">Minimum payment</span>
+                        <span className="font-medium text-[#F8FAFC]">
+                          {formatPercent(
+                            (creditCardTermsQuery.data?.minimumPaymentPercent ??
+                              0) * 100,
+                          )}{' '}
+                          (min{' '}
+                          {formatCurrency(
+                            selectedCreditCurrencyTerms.minimumPaymentFloor,
+                            creditCurrency,
+                          )}
+                          )
+                        </span>
+                      </div>
+                      {creditCardTermsQuery.data?.paymentDueDays !==
+                        undefined && (
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-[#94A3B8]">Payment due</span>
+                          <span className="font-medium text-[#F8FAFC]">
+                            {creditCardTermsQuery.data.paymentDueDays} days
+                            after statement
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#94A3B8]">Late fee</span>
+                        <span className="font-medium text-[#F8FAFC]">
+                          {formatCurrency(
+                            selectedCreditCurrencyTerms.lateFee,
+                            creditCurrency,
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  onClick={() => setApplyCreditOpen(false)}
+                  disabled={applyCreditMutation.isPending}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  disabled={applyCreditMutation.isPending}
+                  onClick={() => applyCreditMutation.mutate()}
+                >
+                  {applyCreditMutation.isPending
+                    ? 'Submitting...'
+                    : creditApplyIdem.hasUncertainFailure
+                      ? 'Retry application'
+                      : 'Submit application'}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -984,6 +1139,28 @@ export function CardsPage() {
         }}
       />
 
+      {/* Destructive Close Credit Card Modal (card only; credit account stays open) */}
+      <ConfirmModal
+        open={Boolean(closeCreditCardTarget)}
+        onOpenChange={(open) => {
+          if (!open) setCloseCreditCardTarget(null);
+        }}
+        title={`Close credit card ending in ${closeCreditCardTarget?.lastFourDigits ?? ''}?`}
+        description="Closing this card is permanent and cannot be undone. Your credit account and any balance owed stay open (you can request a replacement card or close the full credit account from the Credit Account page)."
+        confirmLabel="Close card permanently"
+        intent="destructive"
+        isPending={statusMutation.isPending}
+        onConfirm={() => {
+          if (closeCreditCardTarget?.cardReference) {
+            statusMutation.mutate({
+              kind: 'credit',
+              cardReference: closeCreditCardTarget.cardReference,
+              status: 'CLOSED',
+            });
+          }
+        }}
+      />
+
       {/* Spending Limits Modal */}
       <SpendingLimitsModal
         kind={limitsTarget?.kind ?? 'debit'}
@@ -999,39 +1176,52 @@ export function CardsPage() {
         }}
       />
 
-      {/* Credit Card Modals */}
-      <CreditCardRepayModal
-        card={repayCard}
-        accounts={accounts}
-        open={Boolean(repayCard)}
+      {/* Replace Credit Card Modal */}
+      <ReplaceCreditCardModal
+        cardReference={replaceCreditTarget?.cardReference ?? null}
+        lastFourDigits={replaceCreditTarget?.lastFourDigits}
+        currency={replaceCreditTarget?.currency}
+        open={Boolean(replaceCreditTarget)}
         onOpenChange={(open) => {
-          if (!open) setRepayCard(null);
+          if (!open) setReplaceCreditTarget(null);
+        }}
+        onReplaced={(created) => {
+          if (created.cardReference) {
+            setActivationCard({
+              kind: 'credit',
+              cardReference: created.cardReference,
+              lastFourDigits: created.lastFourDigits,
+              expirationYearMonth: created.expirationYearMonth,
+              currency: replaceCreditTarget?.currency || 'USD',
+            });
+          }
+        }}
+      />
+
+      {/* Credit Account Modals */}
+      <CreditCardRepayModal
+        account={repayAccount}
+        accounts={accounts}
+        open={Boolean(repayAccount)}
+        onOpenChange={(open) => {
+          if (!open) setRepayAccount(null);
         }}
       />
 
       <CreditCardPayoutModal
-        card={payoutCard}
+        account={payoutAccount}
         accounts={accounts}
-        open={Boolean(payoutCard)}
+        open={Boolean(payoutAccount)}
         onOpenChange={(open) => {
-          if (!open) setPayoutCard(null);
-        }}
-      />
-
-      <CloseCreditCardModal
-        card={closeCreditCard}
-        accounts={accounts}
-        open={Boolean(closeCreditCard)}
-        onOpenChange={(open) => {
-          if (!open) setCloseCreditCard(null);
+          if (!open) setPayoutAccount(null);
         }}
       />
 
       <CreditStatementsSheet
-        card={statementsCard}
-        open={Boolean(statementsCard)}
+        account={statementsAccount}
+        open={Boolean(statementsAccount)}
         onOpenChange={(open) => {
-          if (!open) setStatementsCard(null);
+          if (!open) setStatementsAccount(null);
         }}
       />
     </div>

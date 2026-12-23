@@ -5,6 +5,7 @@ export type LoanSummaryResponse = Schema<'LoanSummaryResponse'>;
 export type PagedLoans = Schema<'PagedModelLoanSummaryResponse'>;
 export type LoanResponse = Schema<'LoanResponse'>;
 export type LoanApplicationRequest = Schema<'LoanApplicationRequest'>;
+export type ApplicationResponse = Schema<'ApplicationResponse'>;
 export type LoanInstallmentResponse = Schema<'LoanInstallmentResponse'>;
 export type PagedInstallments = Schema<'PagedModelLoanInstallmentResponse'>;
 export type LoanRepaymentRequest = Schema<'LoanRepaymentRequest'>;
@@ -40,7 +41,7 @@ export const loansApi = {
     }),
 
   apply: (body: LoanApplicationRequest, idempotencyKey: string) =>
-    apiRequest<LoanResponse>('/api/loans', {
+    apiRequest<ApplicationResponse>('/api/loan-applications', {
       method: 'POST',
       body,
       idempotencyKey,

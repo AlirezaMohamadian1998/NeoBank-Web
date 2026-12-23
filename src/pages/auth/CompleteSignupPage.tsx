@@ -11,6 +11,8 @@ import { Label } from '@/components/ui/label';
 import { FieldError } from '@/components/FieldError';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 
+const FULL_NAME_PATTERN = /^(?:[\p{L}\p{M}'’ -]|\.(?= |$))+$/u;
+
 export function CompleteSignupPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token')?.trim() ?? '';
@@ -18,6 +20,7 @@ export function CompleteSignupPage() {
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [fullNameError, setFullNameError] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [completedEmail, setCompletedEmail] = useState<string | null>(null);
 
@@ -37,7 +40,25 @@ export function CompleteSignupPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFullNameError(null);
     setLocalError(null);
+
+    const trimmedName = fullName.trim();
+    if (!trimmedName) {
+      setFullNameError('Full name is required.');
+      return;
+    }
+    if (trimmedName.length > 120) {
+      setFullNameError('Full name must be at most 120 characters.');
+      return;
+    }
+    if (!FULL_NAME_PATTERN.test(trimmedName)) {
+      setFullNameError(
+        'Use letters, spaces, apostrophes, hyphens, or dots followed by a space (no numbers, URLs, or symbols).',
+      );
+      return;
+    }
+
     if (password.length < 12) {
       setLocalError('Password must be at least 12 characters.');
       return;
@@ -123,11 +144,14 @@ export function CompleteSignupPage() {
             autoComplete="name"
             placeholder="Jane Doe"
             value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            aria-invalid={Boolean(fieldErrors.fullName)}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              if (fullNameError) setFullNameError(null);
+            }}
+            aria-invalid={Boolean(fullNameError || fieldErrors.fullName)}
             required
           />
-          <FieldError message={fieldErrors.fullName} />
+          <FieldError message={fullNameError ?? fieldErrors.fullName} />
         </div>
 
         <div className="space-y-1.5">

@@ -12,6 +12,10 @@ import {
   cardsApi,
   type MerchantCardAuthorizationResponse,
 } from '@/api/cards';
+import {
+  creditAccountsApi,
+  type CreditAccountResponse,
+} from '@/api/creditAccounts';
 import { formatCurrency, formatShortDate, formatTimestamp } from '@/lib/format';
 import {
   getAccountStatusDotClass,
@@ -46,6 +50,7 @@ export function MerchantPage() {
   const [merchantStatus, setMerchantStatus] = useState<string>('ALL');
   const [merchantAccountFilter, setMerchantAccountFilter] =
     useState<string>('ALL');
+  const [refundedFilter, setRefundedFilter] = useState<string>('ALL');
   const [page, setPage] = useState(0);
 
   const [simulatePurchaseOpen, setSimulatePurchaseOpen] = useState(false);
@@ -71,12 +76,18 @@ export function MerchantPage() {
     queryFn: () => cardsApi.listCreditCards({ page: 0, size: 100 }),
   });
 
+  const creditAccountsQuery = useQuery({
+    queryKey: ['credit-accounts'],
+    queryFn: () => creditAccountsApi.list({ page: 0, size: 100 }),
+  });
+
   const merchantAuthorizationsQuery = useQuery({
     queryKey: [
       'card-authorizations',
       'CREDIT',
       merchantStatus,
       merchantAccountFilter,
+      refundedFilter,
       page,
     ],
     queryFn: () =>
@@ -85,6 +96,10 @@ export function MerchantPage() {
         status: merchantStatus === 'ALL' ? undefined : merchantStatus,
         accountNumber:
           merchantAccountFilter === 'ALL' ? undefined : merchantAccountFilter,
+        purchaseRefunded:
+          refundedFilter === 'ALL'
+            ? undefined
+            : refundedFilter === 'REFUNDED',
         page,
         size: PAGE_SIZE,
       }),
@@ -105,6 +120,14 @@ export function MerchantPage() {
     }
     return map;
   }, [accounts]);
+
+  const creditAccountByNumber = useMemo(() => {
+    const map = new Map<string, CreditAccountResponse>();
+    for (const acc of creditAccountsQuery.data?.content ?? []) {
+      if (acc.accountNumber) map.set(acc.accountNumber, acc);
+    }
+    return map;
+  }, [creditAccountsQuery.data]);
 
   const activeCardOptions = useMemo<ActiveCardOption[]>(() => {
     const options: ActiveCardOption[] = [];
@@ -127,17 +150,29 @@ export function MerchantPage() {
     }
     for (const c of creditCardsQuery.data?.content ?? []) {
       if (c.status !== 'ACTIVE' || !c.cardReference) continue;
-      const currency = c.currency || 'USD';
+      const creditAcc = c.creditAccountNumber
+        ? creditAccountByNumber.get(c.creditAccountNumber)
+        : undefined;
+      const currency =
+        creditAcc?.currency || c.spendingLimits?.currency || 'USD';
       options.push({
         cardReference: c.cardReference,
         kind: 'credit',
         lastFourDigits: c.lastFourDigits ?? '••••',
         currency,
-        availableLabel: `Available credit ${formatCurrency(c.availableCredit, currency)}`,
+        availableLabel:
+          creditAcc?.availableCredit !== undefined
+            ? `Available credit ${formatCurrency(creditAcc.availableCredit, currency)}`
+            : currency,
       });
     }
     return options;
-  }, [debitCardsQuery.data, creditCardsQuery.data, accountByNumber]);
+  }, [
+    debitCardsQuery.data,
+    creditCardsQuery.data,
+    accountByNumber,
+    creditAccountByNumber,
+  ]);
 
   const merchantAuthorizations = (merchantAuthorizationsQuery.data?.content ??
     []) as MerchantCardAuthorizationResponse[];
@@ -202,6 +237,23 @@ export function MerchantPage() {
             <SelectItem value="CAPTURED">Captured</SelectItem>
             <SelectItem value="RELEASED">Released</SelectItem>
             <SelectItem value="EXPIRED">Expired</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={refundedFilter}
+          onValueChange={(v) => {
+            setRefundedFilter(v);
+            setPage(0);
+          }}
+        >
+          <SelectTrigger className="w-[170px]">
+            <SelectValue placeholder="Refund status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All sales</SelectItem>
+            <SelectItem value="NOT_REFUNDED">Not refunded</SelectItem>
+            <SelectItem value="REFUNDED">Refunded</SelectItem>
           </SelectContent>
         </Select>
 
@@ -318,6 +370,9 @@ export function MerchantPage() {
                         {item.merchantName || 'Merchant sale'}
                       </span>
                       <StatusBadge status={item.status} />
+                      {item.purchaseRefunded && (
+                        <StatusBadge status="REFUNDED" />
+                      )}
                       <span className="text-xs text-[#94A3B8] tabular-nums">
                         Card •••• {item.cardLastFourDigits}
                       </span>
@@ -376,16 +431,19 @@ export function MerchantPage() {
                       </div>
                     )}
 
-                    {isCaptured && item.purchaseReference && canMutateRow && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setRefundTarget(item)}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Refund
-                      </Button>
-                    )}
+                    {isCaptured &&
+                      item.purchaseReference &&
+                      !item.purchaseRefunded &&
+                      canMutateRow && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setRefundTarget(item)}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                          Refund
+                        </Button>
+                      )}
                   </div>
                 </div>
               );

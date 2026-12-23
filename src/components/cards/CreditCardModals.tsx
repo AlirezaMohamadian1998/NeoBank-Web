@@ -8,11 +8,12 @@ import {
   type FxRateLockResponse,
 } from '@/api/accounts';
 import {
-  cardsApi,
-  type CreditCardRetrieveResponse,
+  creditAccountsApi,
+  type CreditAccountResponse,
   type CreditStatementResponse,
   type PayoffQuoteResponse,
-} from '@/api/cards';
+} from '@/api/creditAccounts';
+import { cardsApi, type CreditCardRetrieveResponse } from '@/api/cards';
 import { isApiError } from '@/api/client';
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey';
 import { formatCurrency, formatDateOnly } from '@/lib/format';
@@ -46,17 +47,18 @@ import { ExpiryCountdownPill } from '@/components/ExpiryCountdownPill';
 import { FieldError } from '@/components/FieldError';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 import { EmptyState } from '@/components/EmptyState';
+import { StatusBadge } from '@/components/StatusBadge';
 import { TransactionRow } from '@/components/TransactionRow';
 
-/* ─── Credit Card Repayment Modal ──────────────────────────────────────────── */
+/* ─── Credit Account Repayment Modal ───────────────────────────────────────── */
 
 export function CreditCardRepayModal({
-  card,
+  account,
   accounts,
   open,
   onOpenChange,
 }: {
-  card: CreditCardRetrieveResponse | null;
+  account: CreditAccountResponse | null;
   accounts: AccountResponse[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -65,7 +67,10 @@ export function CreditCardRepayModal({
   const idempotency = useIdempotencyKey();
 
   const activeCurrentAccounts = useMemo(
-    () => accounts.filter((a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT'),
+    () =>
+      accounts.filter(
+        (a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT',
+      ),
     [accounts],
   );
 
@@ -78,9 +83,9 @@ export function CreditCardRepayModal({
     (a) => a.accountNumber === sourceAccountNumber,
   );
   const needsFx = Boolean(
-    card?.currency &&
+    account?.currency &&
       selectedSource?.currency &&
-      card.currency !== selectedSource.currency,
+      account.currency !== selectedSource.currency,
   );
 
   const fxMutation = useMutation({
@@ -115,27 +120,33 @@ export function CreditCardRepayModal({
           ? (activeCurrentAccounts[0]?.accountNumber ?? '')
           : '',
       );
-      if ((card?.balance ?? 0) > 0) {
-        setAmount(String(card?.balance));
+      if ((account?.balance ?? 0) > 0) {
+        setAmount(String(account?.balance));
       }
     }
-  }, [open, card?.currency, card?.balance, activeCurrentAccounts, resetIdempotency]);
+  }, [
+    open,
+    account?.currency,
+    account?.balance,
+    activeCurrentAccounts,
+    resetIdempotency,
+  ]);
 
   useEffect(() => {
-    if (!open || !needsFx || !card?.currency) {
+    if (!open || !needsFx || !account?.currency) {
       setFxLock(null);
       setFxExpired(false);
       return;
     }
-    fxMutation.mutate(card.currency);
+    fxMutation.mutate(account.currency);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, needsFx, card?.currency, sourceAccountNumber]);
+  }, [open, needsFx, account?.currency, sourceAccountNumber]);
 
   const mutation = useMutation({
     mutationFn: () => {
-      if (!card?.cardReference) throw new Error('No card selected');
-      return cardsApi.repayCreditCard(
-        card.cardReference,
+      if (!account?.accountNumber) throw new Error('No credit account selected');
+      return creditAccountsApi.repay(
+        account.accountNumber,
         {
           sourceAccountNumber,
           amount: Number(amount),
@@ -146,7 +157,8 @@ export function CreditCardRepayModal({
     },
     onSuccess: () => {
       idempotency.handleSuccess();
-      toast.success('Credit card repayment posted.');
+      toast.success('Credit account repayment posted.');
+      queryClient.invalidateQueries({ queryKey: ['credit-accounts'] });
       queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
@@ -162,11 +174,13 @@ export function CreditCardRepayModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Repay credit card · •••• {card?.lastFourDigits}</DialogTitle>
+          <DialogTitle>
+            Repay credit account · {account?.accountNumber}
+          </DialogTitle>
           <DialogDescription>
             Current amount owed:{' '}
             <span className="font-medium text-[#F8FAFC] tabular-nums">
-              {formatCurrency(Math.max(0, card?.balance ?? 0), card?.currency)}
+              {formatCurrency(Math.max(0, account?.balance ?? 0), account?.currency)}
             </span>
           </DialogDescription>
         </DialogHeader>
@@ -207,7 +221,7 @@ export function CreditCardRepayModal({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="cc-repay-amount">Amount ({card?.currency})</Label>
+            <Label htmlFor="cc-repay-amount">Amount ({account?.currency})</Label>
             <Input
               id="cc-repay-amount"
               type="number"
@@ -227,7 +241,7 @@ export function CreditCardRepayModal({
             <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#94A3B8]">
-                  FX rate lock ({card?.currency} → {selectedSource?.currency})
+                  FX rate lock ({account?.currency} → {selectedSource?.currency})
                 </span>
                 {fxLock?.expiresAt && (
                   <ExpiryCountdownPill
@@ -240,7 +254,7 @@ export function CreditCardRepayModal({
               {fxLock?.rates && selectedSource?.currency && (
                 <div className="flex items-center justify-between text-xs text-[#94A3B8] tabular-nums">
                   <span>
-                    1 {card?.currency} ={' '}
+                    1 {account?.currency} ={' '}
                     {fxLock.rates[selectedSource.currency]?.toFixed(4)}{' '}
                     {selectedSource.currency}
                   </span>
@@ -249,7 +263,9 @@ export function CreditCardRepayModal({
                     variant="ghost"
                     size="sm"
                     className="h-7 px-2 text-xs"
-                    onClick={() => card?.currency && fxMutation.mutate(card.currency)}
+                    onClick={() =>
+                      account?.currency && fxMutation.mutate(account.currency)
+                    }
                     disabled={fxMutation.isPending || locked}
                   >
                     <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -276,7 +292,9 @@ export function CreditCardRepayModal({
                 mutation.isPending ||
                 !sourceAccountNumber ||
                 !amount ||
-                (!locked && needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+                (!locked &&
+                  needsFx &&
+                  (!fxLock || fxExpired || fxMutation.isPending))
               }
             >
               {mutation.isPending
@@ -292,15 +310,15 @@ export function CreditCardRepayModal({
   );
 }
 
-/* ─── Credit Card Payout Modal (when balance < 0) ─────────────────────────── */
+/* ─── Credit Account Payout Modal (when balance < 0) ──────────────────────── */
 
 export function CreditCardPayoutModal({
-  card,
+  account,
   accounts,
   open,
   onOpenChange,
 }: {
-  card: CreditCardRetrieveResponse | null;
+  account: CreditAccountResponse | null;
   accounts: AccountResponse[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -309,7 +327,10 @@ export function CreditCardPayoutModal({
   const idempotency = useIdempotencyKey();
 
   const activeCurrentAccounts = useMemo(
-    () => accounts.filter((a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT'),
+    () =>
+      accounts.filter(
+        (a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT',
+      ),
     [accounts],
   );
 
@@ -321,9 +342,9 @@ export function CreditCardPayoutModal({
     (a) => a.accountNumber === destinationAccountNumber,
   );
   const needsFx = Boolean(
-    card?.currency &&
+    account?.currency &&
       selectedDest?.currency &&
-      card.currency !== selectedDest.currency,
+      account.currency !== selectedDest.currency,
   );
 
   const fxMutation = useMutation({
@@ -358,23 +379,23 @@ export function CreditCardPayoutModal({
           : '',
       );
     }
-  }, [open, card?.currency, activeCurrentAccounts, resetIdempotency]);
+  }, [open, account?.currency, activeCurrentAccounts, resetIdempotency]);
 
   useEffect(() => {
-    if (!open || !needsFx || !card?.currency) {
+    if (!open || !needsFx || !account?.currency) {
       setFxLock(null);
       setFxExpired(false);
       return;
     }
-    fxMutation.mutate(card.currency);
+    fxMutation.mutate(account.currency);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, needsFx, card?.currency, destinationAccountNumber]);
+  }, [open, needsFx, account?.currency, destinationAccountNumber]);
 
   const mutation = useMutation({
     mutationFn: () => {
-      if (!card?.cardReference) throw new Error('No card selected');
-      return cardsApi.payoutCreditCard(
-        card.cardReference,
+      if (!account?.accountNumber) throw new Error('No credit account selected');
+      return creditAccountsApi.payout(
+        account.accountNumber,
         {
           destinationAccountNumber,
           lockId: needsFx ? fxLock?.lockId : undefined,
@@ -385,6 +406,7 @@ export function CreditCardPayoutModal({
     onSuccess: () => {
       idempotency.handleSuccess();
       toast.success('Credit balance paid out to your Current account.');
+      queryClient.invalidateQueries({ queryKey: ['credit-accounts'] });
       queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
@@ -395,17 +417,19 @@ export function CreditCardPayoutModal({
 
   const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
   const locked = idempotency.hasUncertainFailure;
-  const creditBalance = Math.abs(Math.min(0, card?.balance ?? 0));
+  const creditBalance = Math.abs(Math.min(0, account?.balance ?? 0));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Withdraw credit balance · •••• {card?.lastFourDigits}</DialogTitle>
+          <DialogTitle>
+            Withdraw credit balance · {account?.accountNumber}
+          </DialogTitle>
           <DialogDescription>
             Transfer your{' '}
             <span className="font-medium text-[#10B981] tabular-nums">
-              {formatCurrency(creditBalance, card?.currency)}
+              {formatCurrency(creditBalance, account?.currency)}
             </span>{' '}
             credit balance into one of your active Current accounts.
           </DialogDescription>
@@ -450,7 +474,7 @@ export function CreditCardPayoutModal({
             <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#94A3B8]">
-                  FX rate lock ({card?.currency} → {selectedDest?.currency})
+                  FX rate lock ({account?.currency} → {selectedDest?.currency})
                 </span>
                 {fxLock?.expiresAt && (
                   <ExpiryCountdownPill
@@ -478,7 +502,9 @@ export function CreditCardPayoutModal({
               disabled={
                 mutation.isPending ||
                 !destinationAccountNumber ||
-                (!locked && needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+                (!locked &&
+                  needsFx &&
+                  (!fxLock || fxExpired || fxMutation.isPending))
               }
             >
               {mutation.isPending
@@ -494,15 +520,220 @@ export function CreditCardPayoutModal({
   );
 }
 
-/* ─── Credit Card Payoff Quote & Close Modal (Destructive) ─────────────────── */
+/* ─── Lower Credit Limit Modal ─────────────────────────────────────────────── */
+
+export function LowerCreditLimitModal({
+  account,
+  open,
+  onOpenChange,
+}: {
+  account: CreditAccountResponse | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [creditLimit, setCreditLimit] = useState('');
+
+  useEffect(() => {
+    if (!open) {
+      setCreditLimit('');
+    }
+  }, [open]);
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      if (!account?.accountNumber) throw new Error('No credit account selected');
+      return creditAccountsApi.lowerCreditLimit(account.accountNumber, {
+        creditLimit: Number(creditLimit),
+      });
+    },
+    onSuccess: () => {
+      toast.success('Credit limit lowered.');
+      queryClient.invalidateQueries({ queryKey: ['credit-accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
+      onOpenChange(false);
+    },
+  });
+
+  const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
+  const parsedLimit = Number(creditLimit);
+  const currentLimit = account?.creditLimit ?? 0;
+  const isInvalid =
+    !creditLimit ||
+    !Number.isFinite(parsedLimit) ||
+    parsedLimit <= 0 ||
+    parsedLimit >= currentLimit;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Lower credit limit</DialogTitle>
+          <DialogDescription>
+            Reduce the credit limit on account{' '}
+            <span className="font-medium text-[#F8FAFC] tabular-nums">
+              {account?.accountNumber}
+            </span>{' '}
+            below your current limit of{' '}
+            <span className="font-medium text-[#F8FAFC] tabular-nums">
+              {formatCurrency(currentLimit, account?.currency)}
+            </span>
+            . This takes effect immediately.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            mutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <RetryCountdownAlert error={mutation.error} />
+
+          <div className="space-y-1.5">
+            <Label htmlFor="lower-credit-limit">
+              New credit limit ({account?.currency})
+            </Label>
+            <Input
+              id="lower-credit-limit"
+              type="number"
+              step="0.01"
+              min="1"
+              max={currentLimit > 0 ? currentLimit - 0.01 : undefined}
+              placeholder="Enter a lower limit"
+              className="tabular-nums"
+              value={creditLimit}
+              onChange={(e) => setCreditLimit(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.creditLimit)}
+              required
+            />
+            <FieldError message={fieldErrors.creditLimit} />
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={mutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending || isInvalid}>
+              {mutation.isPending ? 'Updating...' : 'Lower limit'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─── Replace Credit Card Modal (Idempotent) ───────────────────────────────── */
+
+export function ReplaceCreditCardModal({
+  cardReference,
+  lastFourDigits,
+  currency,
+  open,
+  onOpenChange,
+  onReplaced,
+}: {
+  cardReference: string | null;
+  lastFourDigits?: string;
+  currency?: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onReplaced?: (newCard: CreditCardRetrieveResponse) => void;
+}) {
+  const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
+  const wasOpenRef = useRef(false);
+  const { reset: resetIdempotency } = idempotency;
+
+  useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!open && wasOpen) {
+      resetIdempotency();
+    }
+  }, [open, resetIdempotency]);
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      if (!cardReference) throw new Error('No card selected');
+      return cardsApi.replaceCreditCard(cardReference, idempotency.getKey());
+    },
+    onSuccess: (created) => {
+      idempotency.handleSuccess();
+      toast.success('Replacement credit card issued.');
+      queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
+      queryClient.invalidateQueries({ queryKey: ['credit-accounts'] });
+      onOpenChange(false);
+      onReplaced?.(created);
+    },
+    onError: (err) => idempotency.handleError(err),
+  });
+
+  const locked = idempotency.hasUncertainFailure;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            Replace credit card · •••• {lastFourDigits ?? '••••'}
+          </DialogTitle>
+          <DialogDescription>
+            Issue a new virtual {currency || ''} credit card linked to the same
+            credit account, credit limit, and balance. You can activate the
+            replacement card right away.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <RetryCountdownAlert
+            error={mutation.error}
+            hasUncertainFailure={locked}
+          />
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={mutation.isPending}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            onClick={() => mutation.mutate()}
+            disabled={mutation.isPending || !cardReference}
+          >
+            {mutation.isPending
+              ? 'Issuing replacement...'
+              : locked
+                ? 'Retry replacement'
+                : 'Issue replacement card'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─── Credit Account Payoff Quote & Close Modal (Destructive) ─────────────── */
 
 export function CloseCreditCardModal({
-  card,
+  account,
   accounts,
   open,
   onOpenChange,
 }: {
-  card: CreditCardRetrieveResponse | null;
+  account: CreditAccountResponse | null;
   accounts: AccountResponse[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -511,7 +742,10 @@ export function CloseCreditCardModal({
   const idempotency = useIdempotencyKey();
 
   const activeCurrentAccounts = useMemo(
-    () => accounts.filter((a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT'),
+    () =>
+      accounts.filter(
+        (a) => a.status === 'ACTIVE' && a.accountType === 'CURRENT',
+      ),
     [accounts],
   );
 
@@ -525,14 +759,14 @@ export function CloseCreditCardModal({
     (a) => a.accountNumber === payoffAccountNumber,
   );
   const needsFx = Boolean(
-    card?.currency &&
+    account?.currency &&
       selectedAccount?.currency &&
-      card.currency !== selectedAccount.currency,
+      account.currency !== selectedAccount.currency,
   );
 
   const quoteMutation = useMutation({
-    mutationFn: (cardReference: string) =>
-      cardsApi.createCreditCardPayoffQuote(cardReference),
+    mutationFn: (accountNumber: string) =>
+      creditAccountsApi.createPayoffQuote(accountNumber),
     onSuccess: (data) => {
       setQuote(data);
       setQuoteExpired(false);
@@ -548,7 +782,7 @@ export function CloseCreditCardModal({
   });
 
   useEffect(() => {
-    if (!open || !card?.cardReference) {
+    if (!open || !account?.accountNumber) {
       setPayoffAccountNumber('');
       setQuote(null);
       setQuoteExpired(false);
@@ -562,27 +796,27 @@ export function CloseCreditCardModal({
         ? (activeCurrentAccounts[0]?.accountNumber ?? '')
         : '',
     );
-    quoteMutation.mutate(card.cardReference);
+    quoteMutation.mutate(account.accountNumber);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, card?.cardReference]);
+  }, [open, account?.accountNumber]);
 
   useEffect(() => {
-    if (!open || !needsFx || !card?.currency) {
+    if (!open || !needsFx || !account?.currency) {
       setFxLock(null);
       setFxExpired(false);
       return;
     }
-    fxMutation.mutate(card.currency);
+    fxMutation.mutate(account.currency);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, needsFx, card?.currency, payoffAccountNumber]);
+  }, [open, needsFx, account?.currency, payoffAccountNumber]);
 
   const closeMutation = useMutation({
     mutationFn: () => {
-      if (!card?.cardReference || !quote?.quoteId) {
+      if (!account?.accountNumber || !quote?.quoteId) {
         throw new Error('Missing payoff quote');
       }
-      return cardsApi.closeCreditCard(
-        card.cardReference,
+      return creditAccountsApi.close(
+        account.accountNumber,
         {
           quoteId: quote.quoteId,
           payoffAccountNumber,
@@ -593,7 +827,8 @@ export function CloseCreditCardModal({
     },
     onSuccess: () => {
       idempotency.handleSuccess();
-      toast.success('Credit card paid off and closed.');
+      toast.success('Credit account paid off and closed.');
+      queryClient.invalidateQueries({ queryKey: ['credit-accounts'] });
       queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
@@ -611,10 +846,13 @@ export function CloseCreditCardModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Close credit card · •••• {card?.lastFourDigits}</DialogTitle>
+          <DialogTitle>
+            Close credit account · {account?.accountNumber}
+          </DialogTitle>
           <DialogDescription>
-            Closing this credit card is permanent. Any balance owed plus accrued interest
-            will be settled from the Current account below.
+            Closing this credit account is permanent and also closes all linked
+            cards. Any balance owed plus accrued interest will be settled from the
+            Current account below.
           </DialogDescription>
         </DialogHeader>
 
@@ -666,19 +904,24 @@ export function CloseCreditCardModal({
                   </span>
                   <span
                     className={
-                      (quote.payoffAmount ?? 0) < 0 ? 'text-[#10B981]' : 'text-[#F8FAFC]'
+                      (quote.payoffAmount ?? 0) < 0
+                        ? 'text-[#10B981]'
+                        : 'text-[#F8FAFC]'
                     }
                   >
-                    {formatCurrency(Math.abs(quote.payoffAmount ?? 0), quote.currency)}
+                    {formatCurrency(
+                      Math.abs(quote.payoffAmount ?? 0),
+                      quote.currency,
+                    )}
                   </span>
                 </div>
               </div>
-              {quoteExpired && card?.cardReference && (
+              {quoteExpired && account?.accountNumber && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => quoteMutation.mutate(card.cardReference!)}
+                  onClick={() => quoteMutation.mutate(account.accountNumber!)}
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Refresh payoff quote
@@ -718,7 +961,7 @@ export function CloseCreditCardModal({
             <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#94A3B8]">
-                  FX rate lock ({card?.currency} → {selectedAccount?.currency})
+                  FX rate lock ({account?.currency} → {selectedAccount?.currency})
                 </span>
                 {fxLock?.expiresAt && (
                   <ExpiryCountdownPill
@@ -749,14 +992,16 @@ export function CloseCreditCardModal({
                 !quote ||
                 (!locked && quoteExpired) ||
                 !payoffAccountNumber ||
-                (!locked && needsFx && (!fxLock || fxExpired || fxMutation.isPending))
+                (!locked &&
+                  needsFx &&
+                  (!fxLock || fxExpired || fxMutation.isPending))
               }
             >
               {closeMutation.isPending
                 ? 'Closing...'
                 : locked
                   ? 'Retry closing'
-                  : 'Pay off & close card'}
+                  : 'Pay off & close account'}
             </Button>
           </DialogFooter>
         </form>
@@ -765,14 +1010,14 @@ export function CloseCreditCardModal({
   );
 }
 
-/* ─── Credit Card Statements & Statement Lines Sheet ───────────────────────── */
+/* ─── Credit Account Statements & Statement Lines Sheet ───────────────────── */
 
 export function CreditStatementsSheet({
-  card,
+  account,
   open,
   onOpenChange,
 }: {
-  card: CreditCardRetrieveResponse | null;
+  account: CreditAccountResponse | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -784,30 +1029,27 @@ export function CreditStatementsSheet({
   }, [open]);
 
   const statementsQuery = useQuery({
-    queryKey: ['credit-cards', card?.cardReference, 'statements'],
+    queryKey: ['credit-accounts', account?.accountNumber, 'statements'],
     queryFn: () =>
-      cardsApi.listCreditStatements(card!.cardReference!, { page: 0, size: 20 }),
-    enabled: open && Boolean(card?.cardReference),
+      creditAccountsApi.listStatements(account!.accountNumber!, {
+        page: 0,
+        size: 20,
+      }),
+    enabled: open && Boolean(account?.accountNumber),
   });
 
   const linesQuery = useQuery({
     queryKey: [
-      'credit-cards',
-      card?.cardReference,
-      'statements',
+      'credit-statements',
       selectedStatement?.statementReference,
       'lines',
     ],
     queryFn: () =>
-      cardsApi.listCreditStatementLines(
-        card!.cardReference!,
+      creditAccountsApi.listStatementLines(
         selectedStatement!.statementReference!,
         { page: 0, size: 50 },
       ),
-    enabled:
-      open &&
-      Boolean(card?.cardReference) &&
-      Boolean(selectedStatement?.statementReference),
+    enabled: open && Boolean(selectedStatement?.statementReference),
   });
 
   const statements = statementsQuery.data?.content ?? [];
@@ -816,26 +1058,29 @@ export function CreditStatementsSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="max-w-xl overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>
-            Statements · •••• {card?.lastFourDigits}
-          </SheetTitle>
+          <SheetTitle>Statements · {account?.accountNumber}</SheetTitle>
           <SheetDescription>
             {selectedStatement
               ? `Statement period ${formatDateOnly(selectedStatement.periodStart)} – ${formatDateOnly(selectedStatement.statementDate)}`
-              : 'Monthly statements and itemized charges for this credit card.'}
+              : 'Monthly statements and itemized charges for this credit account.'}
           </SheetDescription>
         </SheetHeader>
 
         <div className="p-6 space-y-4">
           {selectedStatement ? (
             <div className="space-y-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSelectedStatement(null)}
-              >
-                ← All statements
-              </Button>
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedStatement(null)}
+                >
+                  ← All statements
+                </Button>
+                {selectedStatement.paymentOutcome && (
+                  <StatusBadge status={selectedStatement.paymentOutcome} />
+                )}
+              </div>
 
               <div className="grid grid-cols-2 gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-4 text-xs tabular-nums">
                 <div>
@@ -852,6 +1097,15 @@ export function CreditStatementsSheet({
                   <p className="mt-0.5 text-base font-semibold text-[#F8FAFC]">
                     {formatCurrency(
                       selectedStatement.minimumPayment,
+                      selectedStatement.currency,
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#94A3B8]">Payments toward statement</p>
+                  <p className="mt-0.5 font-medium text-[#10B981]">
+                    {formatCurrency(
+                      selectedStatement.paymentsTowardStatement ?? 0,
                       selectedStatement.currency,
                     )}
                   </p>
@@ -880,7 +1134,7 @@ export function CreditStatementsSheet({
                     )}
                   </p>
                 </div>
-                <div>
+                <div className="col-span-2">
                   <p className="text-[#94A3B8]">Interest &amp; late fees</p>
                   <p className="mt-0.5 font-medium text-[#F8FAFC]">
                     {formatCurrency(
@@ -943,19 +1197,36 @@ export function CreditStatementsSheet({
                   className="w-full cursor-pointer rounded-xl border border-white/[0.08] bg-[#111827] p-4 text-left transition-colors hover:bg-[#161F31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-semibold text-[#F8FAFC]">
-                        {formatDateOnly(stmt.periodStart)} –{' '}
-                        {formatDateOnly(stmt.statementDate)}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#94A3B8]">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-[#F8FAFC]">
+                          {formatDateOnly(stmt.periodStart)} –{' '}
+                          {formatDateOnly(stmt.statementDate)}
+                        </p>
+                        {stmt.paymentOutcome && (
+                          <StatusBadge status={stmt.paymentOutcome} />
+                        )}
+                      </div>
+                      <p className="text-xs text-[#94A3B8] tabular-nums">
                         Due {formatDateOnly(stmt.dueDate)} · Min{' '}
-                        <span className="tabular-nums font-medium text-[#F8FAFC]">
+                        <span className="font-medium text-[#F8FAFC]">
                           {formatCurrency(stmt.minimumPayment, stmt.currency)}
                         </span>
+                        {(stmt.paymentsTowardStatement ?? 0) > 0 && (
+                          <>
+                            {' '}
+                            · Paid{' '}
+                            <span className="font-medium text-[#10B981]">
+                              {formatCurrency(
+                                stmt.paymentsTowardStatement,
+                                stmt.currency,
+                              )}
+                            </span>
+                          </>
+                        )}
                       </p>
                     </div>
-                    <div className="text-right tabular-nums">
+                    <div className="text-right tabular-nums shrink-0">
                       <p className="text-sm font-semibold text-[#F8FAFC]">
                         {formatCurrency(stmt.closingBalance, stmt.currency)}
                       </p>

@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  CheckCircle2,
   Clock,
   Lock,
   Snowflake,
@@ -30,11 +31,28 @@ export function StatusBadge({ status, showSteady = false, className }: StatusBad
   const icon =
     status === 'FROZEN' ? (
       <Snowflake className="h-3 w-3" aria-hidden="true" />
-    ) : status === 'BLOCKED' || status === 'OVERDUE' ? (
+    ) : status === 'APPROVED' ||
+      status === 'PAID_IN_FULL' ||
+      status === 'SUCCEEDED' ? (
+      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+    ) : status === 'BLOCKED' ||
+      status === 'OVERDUE' ||
+      status === 'DECLINED' ||
+      status === 'MISSED' ||
+      status === 'FAILED' ? (
       <AlertCircle className="h-3 w-3" aria-hidden="true" />
-    ) : status === 'PENDING' || status === 'AUTHORIZED' || status === 'DUE' ? (
+    ) : status === 'PENDING' ||
+      status === 'AUTHORIZED' ||
+      status === 'DUE' ||
+      status === 'OPEN' ||
+      status === 'PARTIALLY_PAID' ||
+      status === 'RUNNING' ||
+      status === 'COMPLETED_WITH_FAILURES' ? (
       <Clock className="h-3 w-3" aria-hidden="true" />
-    ) : status === 'CLOSED' || status === 'EXPIRED' ? (
+    ) : status === 'CLOSED' ||
+      status === 'EXPIRED' ||
+      status === 'CANCELLED' ||
+      status === 'INTERRUPTED' ? (
       <XCircle className="h-3 w-3" aria-hidden="true" />
     ) : status === 'INACTIVE' ? (
       <Lock className="h-3 w-3" aria-hidden="true" />
