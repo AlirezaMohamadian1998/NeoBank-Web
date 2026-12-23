@@ -85,6 +85,7 @@ export function AdminCustomersPage() {
           />
           <Input
             type="search"
+            aria-label="Search customers by name, email, or reference"
             placeholder="Search by full name, email, or reference..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}

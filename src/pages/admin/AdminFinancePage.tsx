@@ -355,8 +355,18 @@ export function AdminFinancePage() {
                       }}
                       className="cursor-pointer transition-colors hover:bg-white/[0.04]"
                     >
-                      <TableCell className="font-medium text-[#F8FAFC]">
-                        {getInternalAccountPurposeLabel(acc.purpose)}
+                      <TableCell>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedInternal(acc);
+                            setEntriesPage(0);
+                          }}
+                          className="cursor-pointer rounded-sm text-left font-medium text-[#F8FAFC] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111827]"
+                        >
+                          {getInternalAccountPurposeLabel(acc.purpose)}
+                        </button>
                       </TableCell>
                       <TableCell className="text-xs text-[#94A3B8]">
                         {acc.currency}
@@ -521,8 +531,19 @@ export function AdminFinancePage() {
                         }
                         className="cursor-pointer transition-colors hover:bg-white/[0.04]"
                       >
-                        <TableCell className="font-medium text-[#F8FAFC]">
-                          {getTransactionTypeLabel(tx.transactionType)}
+                        <TableCell>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (tx.transactionReference) {
+                                setSelectedTxRef(tx.transactionReference);
+                              }
+                            }}
+                            className="cursor-pointer rounded-sm text-left font-medium text-[#F8FAFC] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111827]"
+                          >
+                            {getTransactionTypeLabel(tx.transactionType)}
+                          </button>
                         </TableCell>
                         <TableCell className="font-mono text-xs text-[#94A3B8]">
                           {tx.transactionReference?.slice(0, 14)}

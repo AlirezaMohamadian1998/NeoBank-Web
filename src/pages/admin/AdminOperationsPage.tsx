@@ -487,8 +487,18 @@ export function AdminOperationsPage() {
                     }}
                     className="cursor-pointer transition-colors hover:bg-white/[0.04]"
                   >
-                    <TableCell className="font-medium text-[#F8FAFC]">
-                      {getScheduledJobLabel(job.job)}
+                    <TableCell>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedJob(job);
+                          setRunsPage(0);
+                        }}
+                        className="cursor-pointer rounded-sm text-left font-medium text-[#F8FAFC] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111827]"
+                      >
+                        {getScheduledJobLabel(job.job)}
+                      </button>
                     </TableCell>
                     <TableCell>
                       {job.lastRun?.outcome ? (

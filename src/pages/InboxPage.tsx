@@ -236,12 +236,15 @@ export function InboxPage() {
               return (
                 <div
                   key={item.notificationReference}
-                  onClick={() => handleOpenNotification(item)}
-                  className={`flex cursor-pointer flex-col gap-3 p-4 transition-colors hover:bg-white/[0.04] sm:flex-row sm:items-start sm:justify-between ${
+                  className={`flex flex-col gap-3 p-4 transition-colors hover:bg-white/[0.04] sm:flex-row sm:items-start sm:justify-between ${
                     isUnread ? 'bg-[#161F31]/55' : ''
                   }`}
                 >
-                  <div className="flex items-start gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenNotification(item)}
+                    className="flex flex-1 min-w-0 cursor-pointer items-start gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111827]"
+                  >
                     <div className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#161F31] text-[#CBD5E1]">
                       {getKindIcon(item.kind)}
                       {isUnread && (
@@ -283,7 +286,7 @@ export function InboxPage() {
                         )}
                       </div>
                     </div>
-                  </div>
+                  </button>
 
                   {isUnread && item.notificationReference && (
                     <div className="shrink-0 sm:ml-4">
@@ -292,8 +295,7 @@ export function InboxPage() {
                         size="sm"
                         variant="ghost"
                         className="h-8 px-2.5 text-xs text-[#94A3B8] hover:text-[#F8FAFC]"
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        onClick={() => {
                           markReadMutation.mutate(item.notificationReference!);
                         }}
                       >
