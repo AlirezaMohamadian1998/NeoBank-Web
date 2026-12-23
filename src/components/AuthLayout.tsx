@@ -22,6 +22,11 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
           </Link>
         </div>
 
+        <p className="rounded-lg border border-[#FBBF24]/25 bg-[rgba(251,191,36,0.10)] px-4 py-3 text-center text-sm leading-relaxed text-[#FBBF24]">
+          <strong className="font-semibold">Demo project, not a real bank.</strong>{' '}
+          Don't use a password you use anywhere else.
+        </p>
+
         <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-6 sm:p-8 shadow-xl">
           <div className="mb-6 space-y-1.5">
             <h1 className="text-xl font-semibold tracking-tight text-[#F8FAFC]">
