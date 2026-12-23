@@ -948,12 +948,22 @@ export function CardsPage() {
               </div>
               <DialogFooter>
                 <Button
+                  variant="outline"
                   onClick={() => {
                     setApplyCreditOpen(false);
                     setSubmittedCreditApp(null);
                   }}
                 >
-                  Done
+                  Close
+                </Button>
+                <Button
+                  asChild
+                  onClick={() => {
+                    setApplyCreditOpen(false);
+                    setSubmittedCreditApp(null);
+                  }}
+                >
+                  <Link to="/applications">View in Applications</Link>
                 </Button>
               </DialogFooter>
             </>

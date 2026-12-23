@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   ArrowLeftRight,
+  ClipboardList,
   CreditCard,
   Landmark,
   LayoutDashboard,
@@ -23,6 +24,7 @@ const NAV_ITEMS = [
   { to: '/accounts', label: 'Accounts', icon: Wallet, end: false },
   { to: '/cards', label: 'Cards', icon: CreditCard, end: false },
   { to: '/loans', label: 'Loans', icon: Landmark, end: false },
+  { to: '/applications', label: 'Applications', icon: ClipboardList, end: false },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight, end: false },
 ] as const;
 

@@ -11,6 +11,7 @@ import {
   FileText,
   RefreshCw,
   Trash2,
+  TrendingUp,
 } from 'lucide-react';
 import { accountsApi } from '@/api/accounts';
 import {
@@ -49,6 +50,7 @@ import {
   CreditCardRepayModal,
   LowerCreditLimitModal,
   ReplaceCreditCardModal,
+  RequestCreditLimitIncreaseModal,
 } from '@/components/cards/CreditCardModals';
 
 const PAGE_SIZE = 20;
@@ -70,6 +72,7 @@ export function CreditAccountPage() {
   const [repayOpen, setRepayOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [lowerLimitOpen, setLowerLimitOpen] = useState(false);
+  const [increaseLimitOpen, setIncreaseLimitOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [replaceTarget, setReplaceTarget] =
     useState<CreditAccountCardResponse | null>(null);
@@ -206,6 +209,13 @@ export function CreditAccountPage() {
                     Payout credit balance
                   </Button>
                 )}
+                <Button
+                  variant="outline"
+                  onClick={() => setIncreaseLimitOpen(true)}
+                >
+                  <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                  Request limit increase
+                </Button>
                 <Button
                   variant="outline"
                   onClick={() => setLowerLimitOpen(true)}
@@ -636,6 +646,12 @@ export function CreditAccountPage() {
             account={creditAccount}
             open={lowerLimitOpen}
             onOpenChange={setLowerLimitOpen}
+          />
+
+          <RequestCreditLimitIncreaseModal
+            account={creditAccount}
+            open={increaseLimitOpen}
+            onOpenChange={setIncreaseLimitOpen}
           />
 
           <CloseCreditCardModal

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -288,7 +289,12 @@ export function ApplyLoanModal({
             </div>
 
             <DialogFooter>
-              <Button onClick={() => onOpenChange(false)}>Done</Button>
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                Close
+              </Button>
+              <Button asChild onClick={() => onOpenChange(false)}>
+                <Link to="/applications">View in Applications</Link>
+              </Button>
             </DialogFooter>
           </>
         ) : (

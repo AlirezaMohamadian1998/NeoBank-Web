@@ -17,6 +17,7 @@ import { CardsPage } from '@/pages/CardsPage';
 import { AllCardsPage } from '@/pages/AllCardsPage';
 import { LoansPage } from '@/pages/LoansPage';
 import { LoanDetailPage } from '@/pages/LoanDetailPage';
+import { ApplicationsPage } from '@/pages/ApplicationsPage';
 import { TransactionsPage } from '@/pages/TransactionsPage';
 import { MerchantPage } from '@/pages/MerchantPage';
 import { SecurityPage } from '@/pages/SecurityPage';
@@ -60,6 +61,7 @@ export function App() {
                 <Route path="/cards/all" element={<AllCardsPage />} />
                 <Route path="/loans" element={<LoansPage />} />
                 <Route path="/loans/:loanReference" element={<LoanDetailPage />} />
+                <Route path="/applications" element={<ApplicationsPage />} />
                 <Route path="/transactions" element={<TransactionsPage />} />
                 <Route path="/merchant" element={<MerchantPage />} />
                 <Route path="/security" element={<SecurityPage />} />
