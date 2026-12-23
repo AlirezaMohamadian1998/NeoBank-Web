@@ -557,7 +557,22 @@ export function MoneyMovementModal({
                     </Button>
                   </div>
                 </div>
-              ) : null}
+              ) : (
+                <div className="flex items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                  <span>Could not lock exchange rate.</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => fxMutation.mutate(currency)}
+                    disabled={fxMutation.isPending || locked}
+                    className="h-7 px-2 text-xs"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Retry rate lock
+                  </Button>
+                </div>
+              )}
               <FieldError message={fieldErrors.lockId} />
             </div>
           )}

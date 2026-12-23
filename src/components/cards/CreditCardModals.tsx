@@ -256,7 +256,9 @@ export function CreditCardRepayModal({
                   />
                 )}
               </div>
-              {fxLock?.rates && selectedSource?.currency && (
+              {fxMutation.isPending ? (
+                <p className="text-xs text-[#94A3B8]">Locking FX rate...</p>
+              ) : fxLock?.rates && selectedSource?.currency ? (
                 <div className="flex items-center justify-between text-xs text-[#94A3B8] tabular-nums">
                   <span>
                     1 {account?.currency} ={' '}
@@ -275,6 +277,23 @@ export function CreditCardRepayModal({
                   >
                     <RefreshCw className="h-3 w-3" aria-hidden="true" />
                     Refresh
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                  <span>Could not lock exchange rate.</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() =>
+                      account?.currency && fxMutation.mutate(account.currency)
+                    }
+                    disabled={fxMutation.isPending || locked}
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Retry rate lock
                   </Button>
                 </div>
               )}
@@ -489,6 +508,47 @@ export function CreditCardPayoutModal({
                   />
                 )}
               </div>
+              {fxMutation.isPending ? (
+                <p className="text-xs text-[#94A3B8]">Locking FX rate...</p>
+              ) : fxLock?.rates && selectedDest?.currency ? (
+                <div className="flex items-center justify-between text-xs text-[#94A3B8] tabular-nums">
+                  <span>
+                    1 {account?.currency} ={' '}
+                    {fxLock.rates[selectedDest.currency]?.toFixed(4)}{' '}
+                    {selectedDest.currency}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() =>
+                      account?.currency && fxMutation.mutate(account.currency)
+                    }
+                    disabled={fxMutation.isPending || locked}
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Refresh
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                  <span>Could not lock exchange rate.</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() =>
+                      account?.currency && fxMutation.mutate(account.currency)
+                    }
+                    disabled={fxMutation.isPending || locked}
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Retry rate lock
+                  </Button>
+                </div>
+              )}
               <FieldError message={fieldErrors.lockId} />
             </div>
           )}
@@ -1137,13 +1197,31 @@ export function CloseCreditCardModal({
                   variant="outline"
                   size="sm"
                   onClick={() => quoteMutation.mutate(account.accountNumber!)}
+                  disabled={quoteMutation.isPending || locked}
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Refresh payoff quote
                 </Button>
               )}
             </div>
-          ) : null}
+          ) : (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-3.5 text-xs text-[#94A3B8]">
+              <span>Could not load payoff quote.</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  account?.accountNumber &&
+                  quoteMutation.mutate(account.accountNumber)
+                }
+                disabled={quoteMutation.isPending || locked || !account?.accountNumber}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry quote
+              </Button>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="cc-close-account">
@@ -1173,7 +1251,7 @@ export function CloseCreditCardModal({
           </div>
 
           {needsFx && (
-            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3 space-y-1.5">
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#94A3B8]">
                   FX rate lock ({account?.currency} → {selectedAccount?.currency})
@@ -1186,6 +1264,47 @@ export function CloseCreditCardModal({
                   />
                 )}
               </div>
+              {fxMutation.isPending ? (
+                <p className="text-xs text-[#94A3B8]">Locking FX rate...</p>
+              ) : fxLock?.rates && selectedAccount?.currency ? (
+                <div className="flex items-center justify-between text-xs text-[#94A3B8] tabular-nums">
+                  <span>
+                    1 {account?.currency} ={' '}
+                    {fxLock.rates[selectedAccount.currency]?.toFixed(4)}{' '}
+                    {selectedAccount.currency}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() =>
+                      account?.currency && fxMutation.mutate(account.currency)
+                    }
+                    disabled={fxMutation.isPending || locked}
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Refresh
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                  <span>Could not lock exchange rate.</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() =>
+                      account?.currency && fxMutation.mutate(account.currency)
+                    }
+                    disabled={fxMutation.isPending || locked}
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Retry rate lock
+                  </Button>
+                </div>
+              )}
               <FieldError message={fieldErrors.lockId} />
             </div>
           )}

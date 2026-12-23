@@ -1028,13 +1028,30 @@ export function LoanPayoffModal({
                   variant="outline"
                   size="sm"
                   onClick={() => quoteMutation.mutate(loan.loanReference!)}
+                  disabled={quoteMutation.isPending || locked}
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Refresh payoff quote
                 </Button>
               )}
             </div>
-          ) : null}
+          ) : (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-3.5 text-xs text-[#94A3B8]">
+              <span>Could not load payoff quote.</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  loan?.loanReference && quoteMutation.mutate(loan.loanReference)
+                }
+                disabled={quoteMutation.isPending || locked || !loan?.loanReference}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry quote
+              </Button>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="loan-payoff-account">Pay from Current Account</Label>

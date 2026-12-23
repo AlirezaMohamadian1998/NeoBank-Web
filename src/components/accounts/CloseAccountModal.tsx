@@ -265,13 +265,28 @@ export function CloseAccountModal({
                     variant="ghost"
                     size="sm"
                     onClick={() => account?.currency && fxMutation.mutate(account.currency)}
-                    disabled={fxMutation.isPending}
+                    disabled={fxMutation.isPending || idempotency.hasUncertainFailure}
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     Refresh
                   </Button>
                 </div>
-              ) : null}
+              ) : (
+                <div className="flex items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                  <span>Could not lock exchange rate.</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => account?.currency && fxMutation.mutate(account.currency)}
+                    disabled={fxMutation.isPending || idempotency.hasUncertainFailure}
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Retry rate lock
+                  </Button>
+                </div>
+              )}
               <FieldError message={fieldErrors.lockId} />
             </div>
           )}
