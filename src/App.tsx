@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
@@ -13,15 +14,8 @@ import {
 } from '@/auth/RouteGuards';
 import { AppShell } from '@/components/AppShell';
 import { DocumentTitle } from '@/components/DocumentTitle';
-import { AdminShell } from '@/components/admin/AdminShell';
-import { AdminLoginPage } from '@/pages/admin/AdminLoginPage';
-import { AdminApplicationsPage } from '@/pages/admin/AdminApplicationsPage';
-import { AdminApplicationDetailPage } from '@/pages/admin/AdminApplicationDetailPage';
-import { AdminCustomersPage } from '@/pages/admin/AdminCustomersPage';
-import { AdminCustomerDetailPage } from '@/pages/admin/AdminCustomerDetailPage';
-import { AdminFinancePage } from '@/pages/admin/AdminFinancePage';
-import { AdminAuditLogPage } from '@/pages/admin/AdminAuditLogPage';
-import { AdminOperationsPage } from '@/pages/admin/AdminOperationsPage';
+import { NeoBankLogo } from '@/components/NeoBankLogo';
+import { Skeleton } from '@/components/ui/skeleton';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { SignupPage } from '@/pages/auth/SignupPage';
@@ -40,6 +34,67 @@ import { TransactionsPage } from '@/pages/TransactionsPage';
 import { InboxPage } from '@/pages/InboxPage';
 import { MerchantPage } from '@/pages/MerchantPage';
 import { SecurityPage } from '@/pages/SecurityPage';
+
+// Lazy-load Admin Console & all Admin pages so the initial customer/landing bundle stays lean
+const AdminShell = lazy(() =>
+  import('@/components/admin/AdminShell').then((m) => ({
+    default: m.AdminShell,
+  })),
+);
+const AdminLoginPage = lazy(() =>
+  import('@/pages/admin/AdminLoginPage').then((m) => ({
+    default: m.AdminLoginPage,
+  })),
+);
+const AdminApplicationsPage = lazy(() =>
+  import('@/pages/admin/AdminApplicationsPage').then((m) => ({
+    default: m.AdminApplicationsPage,
+  })),
+);
+const AdminApplicationDetailPage = lazy(() =>
+  import('@/pages/admin/AdminApplicationDetailPage').then((m) => ({
+    default: m.AdminApplicationDetailPage,
+  })),
+);
+const AdminCustomersPage = lazy(() =>
+  import('@/pages/admin/AdminCustomersPage').then((m) => ({
+    default: m.AdminCustomersPage,
+  })),
+);
+const AdminCustomerDetailPage = lazy(() =>
+  import('@/pages/admin/AdminCustomerDetailPage').then((m) => ({
+    default: m.AdminCustomerDetailPage,
+  })),
+);
+const AdminFinancePage = lazy(() =>
+  import('@/pages/admin/AdminFinancePage').then((m) => ({
+    default: m.AdminFinancePage,
+  })),
+);
+const AdminAuditLogPage = lazy(() =>
+  import('@/pages/admin/AdminAuditLogPage').then((m) => ({
+    default: m.AdminAuditLogPage,
+  })),
+);
+const AdminOperationsPage = lazy(() =>
+  import('@/pages/admin/AdminOperationsPage').then((m) => ({
+    default: m.AdminOperationsPage,
+  })),
+);
+
+function AdminChunkFallback() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#090D16] p-6">
+      <div className="w-full max-w-sm space-y-4 text-center">
+        <NeoBankLogo className="justify-center" />
+        <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#111827] p-6 shadow-xs">
+          <Skeleton className="h-4 w-3/4 mx-auto" />
+          <Skeleton className="h-4 w-1/2 mx-auto" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -103,11 +158,25 @@ export function App() {
 
             <Route element={<AdminOriginGuard />}>
               <Route element={<AdminPublicOnlyRoute />}>
-                <Route path="/admin/login" element={<AdminLoginPage />} />
+                <Route
+                  path="/admin/login"
+                  element={
+                    <Suspense fallback={<AdminChunkFallback />}>
+                      <AdminLoginPage />
+                    </Suspense>
+                  }
+                />
               </Route>
 
               <Route element={<AdminProtectedRoute />}>
-                <Route path="/admin" element={<AdminShell />}>
+                <Route
+                  path="/admin"
+                  element={
+                    <Suspense fallback={<AdminChunkFallback />}>
+                      <AdminShell />
+                    </Suspense>
+                  }
+                >
                   <Route
                     index
                     element={<Navigate to="/admin/applications" replace />}

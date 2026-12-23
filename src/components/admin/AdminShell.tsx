@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   Activity,
@@ -21,6 +21,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { customerUrl, isExternalUrl } from '@/lib/origins';
 import { cn } from '@/lib/utils';
 
@@ -181,7 +182,17 @@ export function AdminShell() {
 
       <div className="min-w-0 md:pl-[240px]">
         <main className="mx-auto max-w-6xl min-w-0 p-4 sm:p-6">
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="space-y-4">
+                <Skeleton className="h-9 w-56 rounded-lg" />
+                <Skeleton className="h-32 w-full rounded-xl" />
+                <Skeleton className="h-48 w-full rounded-xl" />
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>
