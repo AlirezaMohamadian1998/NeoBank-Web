@@ -361,7 +361,8 @@ export function MerchantPage() {
             {merchantAuthorizations.map((item) => {
               const isAuthorized = item.status === 'AUTHORIZED';
               const isCaptured = item.status === 'CAPTURED';
-              const isReleased = item.status === 'RELEASED';
+              const isUnsettledEnd =
+                item.status === 'RELEASED' || item.status === 'EXPIRED';
               const rowAccount = item.merchantAccountNumber
                 ? accountByNumber.get(item.merchantAccountNumber)
                 : undefined;
@@ -421,10 +422,10 @@ export function MerchantPage() {
                   <div className="flex flex-wrap items-center gap-3 sm:justify-end">
                     <p
                       className={`text-sm font-semibold tabular-nums ${
-                        isReleased ? 'text-[#94A3B8]' : 'text-[#10B981]'
+                        isUnsettledEnd ? 'text-[#94A3B8]' : 'text-[#10B981]'
                       }`}
                     >
-                      {isReleased ? '' : '+'}
+                      {isUnsettledEnd ? '' : '+'}
                       {formatCurrency(item.amount, item.currency)}
                     </p>
 

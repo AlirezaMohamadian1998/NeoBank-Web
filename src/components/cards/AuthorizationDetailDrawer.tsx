@@ -48,7 +48,8 @@ export function AuthorizationDetailDrawer({
   const debitItem = item as CardAuthorizationResponse | undefined;
   const merchantItem = item as MerchantCardAuthorizationResponse | undefined;
   const isCredit = item?.direction === 'CREDIT';
-  const isReleased = item?.status === 'RELEASED';
+  const isUnsettledEnd =
+    item?.status === 'RELEASED' || item?.status === 'EXPIRED';
   const hasHeldConversion =
     !isCredit &&
     debitItem?.heldAmount !== undefined &&
@@ -106,14 +107,14 @@ export function AuthorizationDetailDrawer({
 
                   <p
                     className={`text-2xl font-semibold tracking-tight tabular-nums ${
-                      isReleased
+                      isUnsettledEnd
                         ? 'text-[#94A3B8]'
                         : isCredit
                           ? 'text-[#10B981]'
                           : 'text-[#F8FAFC]'
                     }`}
                   >
-                    {isReleased ? '' : isCredit ? '+' : '−'}
+                    {isUnsettledEnd ? '' : isCredit ? '+' : '−'}
                     {formatCurrency(
                       isCredit
                         ? item.amount
