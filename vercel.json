@@ -1,13 +1,21 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    {
+      "src": "/(api|actuator)/(.*)",
+      "dest": "https://neobank-wfsg.onrender.com/$1/$2",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": { "key": "x-proxy-secret" },
+          "args": "$PROXY_SECRET",
+          "env": ["PROXY_SECRET"]
+        }
+      ]
+    }
+  ],
   "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://neobank-wfsg.onrender.com/api/:path*"
-    },
-    {
-      "source": "/actuator/:path*",
-      "destination": "https://neobank-wfsg.onrender.com/actuator/:path*"
-    },
     {
       "source": "/(.*)",
       "destination": "/index.html"
