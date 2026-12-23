@@ -206,12 +206,15 @@ export function LoanDetailPage() {
                 </div>
               </CardHeader>
               <CardContent className="p-3.5 pt-0 sm:p-6 sm:pt-0">
-                <p className="text-sm font-semibold text-[#F8FAFC] tabular-nums break-all">
+                <p className="text-xs sm:text-sm font-semibold text-[#F8FAFC] tabular-nums whitespace-nowrap">
                   {loan.repaymentAccountNumber}
                 </p>
-                <p className="mt-1 text-xs text-[#94A3B8] tabular-nums break-all">
-                  Disbursed to {loan.disbursementAccountNumber}
-                </p>
+                <div className="mt-1 text-xs text-[#94A3B8]">
+                  <span className="block">Disbursed to</span>
+                  <span className="block tabular-nums whitespace-nowrap">
+                    {loan.disbursementAccountNumber}
+                  </span>
+                </div>
               </CardContent>
             </Card>
           </div>
