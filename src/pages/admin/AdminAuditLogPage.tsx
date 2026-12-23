@@ -111,7 +111,7 @@ export function AdminAuditLogPage() {
             }}
             className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-6"
           >
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <Label
                 htmlFor="audit-filter-customer"
                 className="text-xs text-[#94A3B8]"
@@ -125,7 +125,7 @@ export function AdminAuditLogPage() {
                 onChange={(e) => setCustomerRefInput(e.target.value)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <Label
                 htmlFor="audit-filter-admin"
                 className="text-xs text-[#94A3B8]"
@@ -139,7 +139,7 @@ export function AdminAuditLogPage() {
                 onChange={(e) => setAdminEmailInput(e.target.value)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <Label
                 htmlFor="audit-filter-event"
                 className="text-xs text-[#94A3B8]"
@@ -166,7 +166,7 @@ export function AdminAuditLogPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <Label
                 htmlFor="audit-filter-from"
                 className="text-xs text-[#94A3B8]"
@@ -183,7 +183,7 @@ export function AdminAuditLogPage() {
                 }}
               />
             </div>
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <Label
                 htmlFor="audit-filter-to"
                 className="text-xs text-[#94A3B8]"
