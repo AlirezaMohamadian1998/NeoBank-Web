@@ -17,6 +17,29 @@ import { Button } from '@/components/ui/button';
 const WARNING_THRESHOLD_MS = 14 * 60 * 1000; // 14 minutes
 const SESSION_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes
 
+function getActivityStorageKey(role: 'customer' | 'admin'): string {
+  return `neobank_last_activity_${role}`;
+}
+
+function readSharedLastActivity(key: string): number | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSharedLastActivity(key: string, timestamp: number): void {
+  try {
+    window.localStorage.setItem(key, String(timestamp));
+  } catch {
+    // localStorage unavailable — fall back to per-tab tracking
+  }
+}
+
 function formatCountdown(totalSeconds: number): string {
   const clamped = Math.max(0, totalSeconds);
   const minutes = Math.floor(clamped / 60);
@@ -33,6 +56,7 @@ export function SessionTimeoutWarning({
   role,
   onSignOut,
 }: SessionTimeoutWarningProps) {
+  const storageKey = getActivityStorageKey(role);
   const lastActivityAtRef = useRef<number>(Date.now());
   const warningTimerRef = useRef<number | null>(null);
   const countdownIntervalRef = useRef<number | null>(null);
@@ -53,6 +77,23 @@ export function SessionTimeoutWarning({
     }
   }, []);
 
+  const readLatestActivity = useCallback(() => {
+    const shared = readSharedLastActivity(storageKey);
+    if (shared !== null && shared > lastActivityAtRef.current) {
+      lastActivityAtRef.current = shared;
+    }
+    return lastActivityAtRef.current;
+  }, [storageKey]);
+
+  const recordActivity = useCallback(
+    (timestamp = Date.now()) => {
+      const latest = Math.max(readLatestActivity(), timestamp);
+      lastActivityAtRef.current = latest;
+      writeSharedLastActivity(storageKey, latest);
+    },
+    [readLatestActivity, storageKey],
+  );
+
   const triggerExpiry = useCallback(() => {
     if (hasExpiredRef.current) return;
     hasExpiredRef.current = true;
@@ -65,7 +106,9 @@ export function SessionTimeoutWarning({
   const syncTimeoutState = useCallback(() => {
     if (hasExpiredRef.current) return;
 
-    const elapsed = Date.now() - lastActivityAtRef.current;
+    // Always re-read shared activity before warning or signing out
+    const latestActivity = readLatestActivity();
+    const elapsed = Date.now() - latestActivity;
 
     if (elapsed >= SESSION_TIMEOUT_MS) {
       triggerExpiry();
@@ -92,7 +135,12 @@ export function SessionTimeoutWarning({
 
       if (countdownIntervalRef.current === null) {
         countdownIntervalRef.current = window.setInterval(() => {
-          const currentElapsed = Date.now() - lastActivityAtRef.current;
+          const refreshedActivity = readLatestActivity();
+          const currentElapsed = Date.now() - refreshedActivity;
+          if (currentElapsed < WARNING_THRESHOLD_MS) {
+            syncTimeoutState();
+            return;
+          }
           if (currentElapsed >= SESSION_TIMEOUT_MS) {
             triggerExpiry();
             return;
@@ -107,7 +155,7 @@ export function SessionTimeoutWarning({
       return;
     }
 
-    // Still within the active 14-minute window — schedule a single timeout (no polling)
+    // Still within the active 14-minute window — close warning & schedule one timeout
     if (countdownIntervalRef.current !== null) {
       window.clearInterval(countdownIntervalRef.current);
       countdownIntervalRef.current = null;
@@ -121,16 +169,16 @@ export function SessionTimeoutWarning({
       warningTimerRef.current = null;
       syncTimeoutState();
     }, WARNING_THRESHOLD_MS - elapsed);
-  }, [triggerExpiry]);
+  }, [readLatestActivity, triggerExpiry]);
 
   useEffect(() => {
-    lastActivityAtRef.current = Date.now();
     hasExpiredRef.current = false;
+    recordActivity(Date.now());
     syncTimeoutState();
 
     const unsubscribe = onApiActivity(() => {
       if (hasExpiredRef.current) return;
-      lastActivityAtRef.current = Date.now();
+      recordActivity(Date.now());
       syncTimeoutState();
     });
 
@@ -140,14 +188,25 @@ export function SessionTimeoutWarning({
       }
     };
 
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== storageKey || !event.newValue) return;
+      const parsed = Number(event.newValue);
+      if (Number.isFinite(parsed) && parsed > lastActivityAtRef.current) {
+        lastActivityAtRef.current = parsed;
+        syncTimeoutState();
+      }
+    };
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('storage', handleStorage);
 
     return () => {
       unsubscribe();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('storage', handleStorage);
       clearTimers();
     };
-  }, [syncTimeoutState, clearTimers]);
+  }, [storageKey, recordActivity, syncTimeoutState, clearTimers]);
 
   const handleStaySignedIn = async () => {
     setIsExtending(true);
@@ -158,8 +217,8 @@ export function SessionTimeoutWarning({
       } else {
         await authApi.getMe();
       }
-      lastActivityAtRef.current = Date.now();
       hasExpiredRef.current = false;
+      recordActivity(Date.now());
       syncTimeoutState();
     } catch (err) {
       if (isApiError(err) && err.status === 401) {
