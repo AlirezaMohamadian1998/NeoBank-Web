@@ -48,10 +48,20 @@ export function AuthorizationDetailDrawer({
   const debitItem = item as CardAuthorizationResponse | undefined;
   const merchantItem = item as MerchantCardAuthorizationResponse | undefined;
   const isCredit = item?.direction === 'CREDIT';
+  const isCaptured = item?.status === 'CAPTURED';
   const isUnsettledEnd =
     item?.status === 'RELEASED' || item?.status === 'EXPIRED';
+  const hasCapturedAmount =
+    isCaptured &&
+    item?.capturedAmount !== undefined &&
+    item?.capturedAmount !== null;
+  const isPartialCapture =
+    hasCapturedAmount &&
+    item?.amount !== undefined &&
+    item.capturedAmount! < item.amount;
   const hasHeldConversion =
     !isCredit &&
+    !isCaptured &&
     debitItem?.heldAmount !== undefined &&
     debitItem?.heldCurrency &&
     debitItem.heldCurrency !== item?.currency;
@@ -119,23 +129,31 @@ export function AuthorizationDetailDrawer({
                     }`}
                   >
                     {isUnsettledEnd ? '' : isCredit ? '+' : '−'}
-                    {formatCurrency(
-                      isCredit
-                        ? item.amount
-                        : (debitItem?.heldAmount ?? item.amount),
-                      isCredit
-                        ? item.currency
-                        : (debitItem?.heldCurrency ?? item.currency),
-                    )}
+                    {hasCapturedAmount
+                      ? formatCurrency(item.capturedAmount, item.currency)
+                      : formatCurrency(
+                          isCredit
+                            ? item.amount
+                            : (debitItem?.heldAmount ?? item.amount),
+                          isCredit
+                            ? item.currency
+                            : (debitItem?.heldCurrency ?? item.currency),
+                        )}
                   </p>
 
-                  {hasHeldConversion && (
+                  {isPartialCapture ? (
                     <p className="text-xs text-[#94A3B8] tabular-nums">
-                      Requested amount:{' '}
-                      <span className="font-medium text-[#F8FAFC]">
-                        {formatCurrency(item.amount, item.currency)}
-                      </span>
+                      of {formatCurrency(item.amount, item.currency)} authorized
                     </p>
+                  ) : (
+                    hasHeldConversion && (
+                      <p className="text-xs text-[#94A3B8] tabular-nums">
+                        Requested amount:{' '}
+                        <span className="font-medium text-[#F8FAFC]">
+                          {formatCurrency(item.amount, item.currency)}
+                        </span>
+                      </p>
+                    )
                   )}
 
                   {item.status === 'AUTHORIZED' && item.expiresAt && (

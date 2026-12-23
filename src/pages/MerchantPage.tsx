@@ -367,6 +367,12 @@ export function MerchantPage() {
               const isCaptured = item.status === 'CAPTURED';
               const isUnsettledEnd =
                 item.status === 'RELEASED' || item.status === 'EXPIRED';
+              const hasCapturedAmount =
+                isCaptured && item.capturedAmount !== undefined;
+              const isPartialCapture =
+                hasCapturedAmount &&
+                item.amount !== undefined &&
+                item.capturedAmount! < item.amount;
               const rowAccount = item.merchantAccountNumber
                 ? accountByNumber.get(item.merchantAccountNumber)
                 : undefined;
@@ -414,24 +420,28 @@ export function MerchantPage() {
                           Authorization expires {formatShortDate(item.expiresAt)}
                         </span>
                       )}
-                      {isCaptured && item.capturedAmount !== undefined && (
-                        <span>
-                          Captured{' '}
-                          {formatCurrency(item.capturedAmount, item.currency)}
-                        </span>
-                      )}
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-                    <p
-                      className={`text-sm font-semibold tabular-nums ${
-                        isUnsettledEnd ? 'text-[#94A3B8]' : 'text-[#10B981]'
-                      }`}
-                    >
-                      {isUnsettledEnd ? '' : '+'}
-                      {formatCurrency(item.amount, item.currency)}
-                    </p>
+                    <div className="text-left sm:text-right tabular-nums">
+                      <p
+                        className={`text-sm font-semibold ${
+                          isUnsettledEnd ? 'text-[#94A3B8]' : 'text-[#10B981]'
+                        }`}
+                      >
+                        {isUnsettledEnd ? '' : '+'}
+                        {formatCurrency(
+                          hasCapturedAmount ? item.capturedAmount : item.amount,
+                          item.currency,
+                        )}
+                      </p>
+                      {isPartialCapture && (
+                        <p className="text-xs text-[#94A3B8]">
+                          of {formatCurrency(item.amount, item.currency)} authorized
+                        </p>
+                      )}
+                    </div>
 
                     {isAuthorized && canMutateRow && (
                       <div className="flex items-center gap-2">

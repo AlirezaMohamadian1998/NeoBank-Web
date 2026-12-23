@@ -748,7 +748,14 @@ export function TransactionsPage() {
                           : cardStatus === 'INACTIVE'
                             ? 'Inactive'
                             : null;
+                  const hasCapturedAmount =
+                    isCaptured && item.capturedAmount !== undefined;
+                  const isPartialCapture =
+                    hasCapturedAmount &&
+                    item.amount !== undefined &&
+                    item.capturedAmount! < item.amount;
                   const hasHeldConversion =
+                    !isCaptured &&
                     debitItem.heldAmount !== undefined &&
                     debitItem.heldCurrency &&
                     debitItem.heldCurrency !== item.currency;
@@ -795,12 +802,6 @@ export function TransactionsPage() {
                               Authorization expires {formatShortDate(item.expiresAt)}
                             </span>
                           )}
-                          {isCaptured && item.capturedAmount !== undefined && (
-                            <span>
-                              Captured{' '}
-                              {formatCurrency(item.capturedAmount, item.currency)}
-                            </span>
-                          )}
                         </div>
                       </div>
 
@@ -811,15 +812,23 @@ export function TransactionsPage() {
                           }`}
                         >
                           {isUnsettledEnd ? '' : '−'}
-                          {formatCurrency(
-                            debitItem.heldAmount ?? item.amount,
-                            debitItem.heldCurrency ?? item.currency,
-                          )}
+                          {hasCapturedAmount
+                            ? formatCurrency(item.capturedAmount, item.currency)
+                            : formatCurrency(
+                                debitItem.heldAmount ?? item.amount,
+                                debitItem.heldCurrency ?? item.currency,
+                              )}
                         </p>
-                        {hasHeldConversion && (
+                        {isPartialCapture ? (
                           <p className="text-xs text-[#94A3B8]">
-                            {formatCurrency(item.amount, item.currency)} requested
+                            of {formatCurrency(item.amount, item.currency)} authorized
                           </p>
+                        ) : (
+                          hasHeldConversion && (
+                            <p className="text-xs text-[#94A3B8]">
+                              {formatCurrency(item.amount, item.currency)} requested
+                            </p>
+                          )
                         )}
                       </div>
                     </button>
