@@ -9,7 +9,11 @@ import {
   ScrollText,
 } from 'lucide-react';
 import { adminApi } from '@/api/admin';
-import { parseAuditDetails, type AuditEventResponse } from '@/api/audit';
+import {
+  formatAuditDetailsRaw,
+  parseAuditDetails,
+  type AuditEventResponse,
+} from '@/api/audit';
 import { formatTimestamp } from '@/lib/format';
 import {
   AUDIT_EVENT_TYPE_LABELS,
@@ -221,7 +225,8 @@ export function AdminAuditLogPage() {
                 const rowKey = `${ev.occurredAt}-${ev.eventType}-${idx}`;
                 const isExpanded = expandedRowKey === rowKey;
                 const detailEntries = parseAuditDetails(ev.details);
-                const hasDetails = Boolean(ev.details && ev.details.trim());
+                const rawDetails = formatAuditDetailsRaw(ev.details);
+                const hasDetails = rawDetails !== null;
 
                 return (
                   <div key={rowKey} className="p-4 space-y-2">
@@ -324,7 +329,7 @@ export function AdminAuditLogPage() {
                           </p>
                         )}
                         <pre className="overflow-x-auto rounded-md bg-[#090D16] p-2.5 font-mono text-[11px] text-[#CBD5E1]">
-                          {ev.details}
+                          {rawDetails}
                         </pre>
                       </div>
                     )}

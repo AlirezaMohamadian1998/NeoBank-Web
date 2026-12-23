@@ -5333,7 +5333,7 @@ export interface components {
              *       }
              *     }
              */
-            details?: string;
+            details?: components["schemas"]["JsonNode"];
             /**
              * @description The IP address the request came from; null if it came from no request.
              * @example 203.0.113.42
@@ -5403,6 +5403,7 @@ export interface components {
          * @enum {string}
          */
         AuditTargetType: "SESSION" | "CUSTOMER" | "ACCOUNT" | "CREDIT_ACCOUNT" | "DEBIT_CARD" | "CREDIT_CARD" | "CREDIT_STATEMENT" | "LOAN" | "LOAN_INSTALLMENT" | "TRANSACTION" | "INTERNAL_ACCOUNT" | "MONEY_SUMMARY" | "AUDIT_EVENT" | "APPLICATION" | "CREDIT_HISTORY" | "CASH_FLOW";
+        JsonNode: unknown;
         PagedModelAuditEventResponse: {
             content: components["schemas"]["AuditEventResponse"][];
             page: components["schemas"]["PageMetadata"];
