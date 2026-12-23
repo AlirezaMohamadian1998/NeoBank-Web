@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { AuthLayout } from '@/components/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { FieldError } from '@/components/FieldError';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
@@ -17,6 +18,7 @@ export function LoginPage() {
   const { isCustomer, isAdmin, isLoading, refreshCustomer } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/dashboard';
 
@@ -32,6 +34,7 @@ export function LoginPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setShowPassword(false);
     mutation.mutate();
   };
 
@@ -86,13 +89,14 @@ export function LoginPage() {
               Forgot password?
             </Link>
           </div>
-          <Input
+          <PasswordInput
             id="login-password"
-            type="password"
             autoComplete="current-password"
             placeholder="Enter your password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            visible={showPassword}
+            onVisibleChange={setShowPassword}
             aria-invalid={Boolean(fieldErrors.password)}
             required
           />

@@ -7,6 +7,7 @@ import { isApiError } from '@/api/client';
 import { AuthLayout } from '@/components/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { FieldError } from '@/components/FieldError';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
@@ -20,6 +21,7 @@ export function CompleteSignupPage() {
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullNameError, setFullNameError] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [completedEmail, setCompletedEmail] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export function CompleteSignupPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setShowPassword(false);
     setFullNameError(null);
     setLocalError(null);
 
@@ -156,13 +159,14 @@ export function CompleteSignupPage() {
 
         <div className="space-y-1.5">
           <Label htmlFor="complete-password">Password</Label>
-          <Input
+          <PasswordInput
             id="complete-password"
-            type="password"
             autoComplete="new-password"
             placeholder="At least 12 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            visible={showPassword}
+            onVisibleChange={setShowPassword}
             aria-invalid={Boolean(fieldErrors.password || localError)}
             required
           />
@@ -172,13 +176,14 @@ export function CompleteSignupPage() {
 
         <div className="space-y-1.5">
           <Label htmlFor="complete-confirm-password">Confirm password</Label>
-          <Input
+          <PasswordInput
             id="complete-confirm-password"
-            type="password"
             autoComplete="new-password"
             placeholder="Re-enter your password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
+            visible={showPassword}
+            showToggle={false}
             aria-invalid={Boolean(localError)}
             required
           />

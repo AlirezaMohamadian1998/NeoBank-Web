@@ -32,7 +32,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -80,6 +80,8 @@ export function SecurityPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const sessionsQuery = useQuery({
@@ -138,6 +140,8 @@ export function SecurityPage() {
 
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setShowCurrentPassword(false);
+    setShowNewPassword(false);
     setLocalError(null);
     if (newPassword.length < 12) {
       setLocalError('New password must be at least 12 characters.');
@@ -333,12 +337,13 @@ export function SecurityPage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="current-password">Current password</Label>
-                  <Input
+                  <PasswordInput
                     id="current-password"
-                    type="password"
                     autoComplete="current-password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
+                    visible={showCurrentPassword}
+                    onVisibleChange={setShowCurrentPassword}
                     aria-invalid={Boolean(pwFieldErrors.currentPassword)}
                     required
                   />
@@ -347,13 +352,14 @@ export function SecurityPage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="new-password">New password</Label>
-                  <Input
+                  <PasswordInput
                     id="new-password"
-                    type="password"
                     autoComplete="new-password"
                     placeholder="At least 12 characters"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
+                    visible={showNewPassword}
+                    onVisibleChange={setShowNewPassword}
                     aria-invalid={Boolean(pwFieldErrors.newPassword || localError)}
                     required
                   />
@@ -368,12 +374,13 @@ export function SecurityPage() {
                   <Label htmlFor="confirm-new-password">
                     Confirm new password
                   </Label>
-                  <Input
+                  <PasswordInput
                     id="confirm-new-password"
-                    type="password"
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
+                    visible={showNewPassword}
+                    showToggle={false}
                     aria-invalid={Boolean(localError)}
                     required
                   />

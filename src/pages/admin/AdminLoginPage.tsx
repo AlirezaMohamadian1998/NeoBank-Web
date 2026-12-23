@@ -10,6 +10,7 @@ import { customerUrl, isExternalUrl } from '@/lib/origins';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { FieldError } from '@/components/FieldError';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
@@ -20,6 +21,7 @@ export function AdminLoginPage() {
   const { isAdmin, isCustomer, isLoading, signInAsAdmin } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const fromPath = (location.state as { from?: { pathname?: string } } | null)
     ?.from?.pathname;
@@ -47,6 +49,7 @@ export function AdminLoginPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setShowPassword(false);
     mutation.mutate();
   };
 
@@ -120,13 +123,14 @@ export function AdminLoginPage() {
 
         <div className="space-y-1.5">
           <Label htmlFor="admin-login-password">Password</Label>
-          <Input
+          <PasswordInput
             id="admin-login-password"
-            type="password"
             autoComplete="current-password"
             placeholder="Enter administrator password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            visible={showPassword}
+            onVisibleChange={setShowPassword}
             aria-invalid={Boolean(fieldErrors.password)}
             required
           />
