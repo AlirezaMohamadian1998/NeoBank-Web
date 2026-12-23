@@ -2,8 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/auth/AuthContext';
-import { ProtectedRoute, PublicOnlyRoute } from '@/auth/RouteGuards';
+import {
+  AdminProtectedRoute,
+  AdminPublicOnlyRoute,
+  ProtectedRoute,
+  PublicOnlyRoute,
+} from '@/auth/RouteGuards';
 import { AppShell } from '@/components/AppShell';
+import { AdminShell } from '@/components/admin/AdminShell';
+import { AdminLoginPage } from '@/pages/admin/AdminLoginPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { SignupPage } from '@/pages/auth/SignupPage';
@@ -67,6 +74,59 @@ export function App() {
                 <Route path="/inbox" element={<InboxPage />} />
                 <Route path="/merchant" element={<MerchantPage />} />
                 <Route path="/security" element={<SecurityPage />} />
+              </Route>
+            </Route>
+
+            <Route element={<AdminPublicOnlyRoute />}>
+              <Route path="/admin/login" element={<AdminLoginPage />} />
+            </Route>
+
+            <Route element={<AdminProtectedRoute />}>
+              <Route path="/admin" element={<AdminShell />}>
+                <Route
+                  index
+                  element={<Navigate to="/admin/applications" replace />}
+                />
+                <Route
+                  path="applications"
+                  element={
+                    <div className="text-sm text-[#94A3B8]">
+                      Applications queue loading...
+                    </div>
+                  }
+                />
+                <Route
+                  path="customers"
+                  element={
+                    <div className="text-sm text-[#94A3B8]">
+                      Customers directory loading...
+                    </div>
+                  }
+                />
+                <Route
+                  path="finance"
+                  element={
+                    <div className="text-sm text-[#94A3B8]">
+                      Bank finance loading...
+                    </div>
+                  }
+                />
+                <Route
+                  path="audit-log"
+                  element={
+                    <div className="text-sm text-[#94A3B8]">
+                      Audit log loading...
+                    </div>
+                  }
+                />
+                <Route
+                  path="operations"
+                  element={
+                    <div className="text-sm text-[#94A3B8]">
+                      Operations dashboard loading...
+                    </div>
+                  }
+                />
               </Route>
             </Route>
 

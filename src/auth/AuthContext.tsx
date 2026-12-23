@@ -2,16 +2,58 @@ import React, { createContext, useCallback, useContext, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { authApi, type CustomerResponse } from '@/api/auth';
+import { adminApi } from '@/api/admin';
 import { isApiError, onUnauthorized } from '@/api/client';
 import { SessionTimeoutWarning } from '@/components/SessionTimeoutWarning';
 
 export const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const;
 
-interface AuthContextValue {
+const ADMIN_EMAIL_STORAGE_KEY = 'neobank_admin_email';
+
+export type AuthRole = 'customer' | 'admin' | null;
+
+interface AuthSessionState {
+  role: AuthRole;
   customer: CustomerResponse | null;
+  adminEmail: string | null;
+}
+
+const EMPTY_SESSION: AuthSessionState = {
+  role: null,
+  customer: null,
+  adminEmail: null,
+};
+
+function readStoredAdminEmail(): string {
+  try {
+    return sessionStorage.getItem(ADMIN_EMAIL_STORAGE_KEY) || 'Admin';
+  } catch {
+    return 'Admin';
+  }
+}
+
+function writeStoredAdminEmail(email: string | null) {
+  try {
+    if (email) {
+      sessionStorage.setItem(ADMIN_EMAIL_STORAGE_KEY, email);
+    } else {
+      sessionStorage.removeItem(ADMIN_EMAIL_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage failures in restricted contexts
+  }
+}
+
+interface AuthContextValue {
+  role: AuthRole;
+  customer: CustomerResponse | null;
+  adminEmail: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isCustomer: boolean;
+  isAdmin: boolean;
   refreshCustomer: () => Promise<void>;
+  signInAsAdmin: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -21,14 +63,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading } = useQuery<AuthSessionState>({
     queryKey: AUTH_ME_QUERY_KEY,
     queryFn: async () => {
       try {
-        return await authApi.getMe();
+        const me = await authApi.getMe();
+        writeStoredAdminEmail(null);
+        return {
+          role: 'customer',
+          customer: me,
+          adminEmail: null,
+        };
       } catch (err) {
         if (isApiError(err) && err.status === 401) {
-          return null;
+          writeStoredAdminEmail(null);
+          return EMPTY_SESSION;
+        }
+        // Admin sessions receive 403 on /api/customers/me; verify with /api/admin/outbox (not audit-logged)
+        if (isApiError(err) && err.status === 403) {
+          try {
+            await adminApi.getOutbox({ skipUnauthorizedHandler: true });
+            return {
+              role: 'admin',
+              customer: null,
+              adminEmail: readStoredAdminEmail(),
+            };
+          } catch {
+            writeStoredAdminEmail(null);
+            return EMPTY_SESSION;
+          }
         }
         throw err;
       }
@@ -37,54 +100,98 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     retry: false,
   });
 
+  const session = data ?? EMPTY_SESSION;
+
   useEffect(() => {
     return onUnauthorized(() => {
+      const current = queryClient.getQueryData<AuthSessionState>(AUTH_ME_QUERY_KEY);
+      const isAdminPath =
+        typeof window !== 'undefined' &&
+        window.location.pathname.startsWith('/admin');
+      const redirectTarget =
+        current?.role === 'admin' || isAdminPath ? '/admin/login' : '/login';
+
+      writeStoredAdminEmail(null);
       queryClient.clear();
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
-      navigate('/login', { replace: true });
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, EMPTY_SESSION);
+      navigate(redirectTarget, { replace: true });
     });
   }, [queryClient, navigate]);
 
   const refreshCustomer = useCallback(async () => {
     try {
       const me = await authApi.getMe();
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, me);
+      writeStoredAdminEmail(null);
+      queryClient.setQueryData<AuthSessionState>(AUTH_ME_QUERY_KEY, {
+        role: 'customer',
+        customer: me,
+        adminEmail: null,
+      });
     } catch (err) {
       if (isApiError(err) && err.status === 401) {
-        queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
+        writeStoredAdminEmail(null);
+        queryClient.setQueryData(AUTH_ME_QUERY_KEY, EMPTY_SESSION);
         return;
       }
       throw err;
     }
   }, [queryClient]);
 
+  const signInAsAdmin = useCallback(
+    async (email: string) => {
+      const cleanEmail = email.trim() || 'Admin';
+      writeStoredAdminEmail(cleanEmail);
+      queryClient.clear();
+      queryClient.setQueryData<AuthSessionState>(AUTH_ME_QUERY_KEY, {
+        role: 'admin',
+        customer: null,
+        adminEmail: cleanEmail,
+      });
+    },
+    [queryClient],
+  );
+
   const signOut = useCallback(async () => {
+    const current = queryClient.getQueryData<AuthSessionState>(AUTH_ME_QUERY_KEY);
+    const wasAdmin =
+      current?.role === 'admin' ||
+      (typeof window !== 'undefined' &&
+        window.location.pathname.startsWith('/admin'));
     try {
       await authApi.logout();
     } catch {
       // Clear client state even if session already expired
     } finally {
+      writeStoredAdminEmail(null);
       queryClient.clear();
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
-      navigate('/login', { replace: true });
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, EMPTY_SESSION);
+      navigate(wasAdmin ? '/admin/login' : '/login', { replace: true });
     }
   }, [queryClient, navigate]);
 
-  const customer = data ?? null;
-  const isAuthenticated = customer !== null;
+  const isCustomer = session.role === 'customer' && session.customer !== null;
+  const isAdmin = session.role === 'admin';
+  const isAuthenticated = isCustomer || isAdmin;
 
   return (
     <AuthContext.Provider
       value={{
-        customer,
+        role: session.role,
+        customer: session.customer,
+        adminEmail: session.adminEmail,
         isLoading,
         isAuthenticated,
+        isCustomer,
+        isAdmin,
         refreshCustomer,
+        signInAsAdmin,
         signOut,
       }}
     >
       {children}
-      {isAuthenticated && <SessionTimeoutWarning onSignOut={signOut} />}
+      {isAuthenticated && session.role && (
+        <SessionTimeoutWarning role={session.role} onSignOut={signOut} />
+      )}
     </AuthContext.Provider>
   );
 }

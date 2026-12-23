@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { authApi } from '@/api/auth';
+import { adminApi } from '@/api/admin';
 import { isApiError, onApiActivity } from '@/api/client';
 import {
   Dialog,
@@ -24,10 +25,12 @@ function formatCountdown(totalSeconds: number): string {
 }
 
 interface SessionTimeoutWarningProps {
+  role: 'customer' | 'admin';
   onSignOut: () => Promise<void>;
 }
 
 export function SessionTimeoutWarning({
+  role,
   onSignOut,
 }: SessionTimeoutWarningProps) {
   const lastActivityAtRef = useRef<number>(Date.now());
@@ -149,7 +152,12 @@ export function SessionTimeoutWarning({
   const handleStaySignedIn = async () => {
     setIsExtending(true);
     try {
-      await authApi.getMe();
+      if (role === 'admin') {
+        // /api/admin/outbox is intentionally not audit-logged
+        await adminApi.getOutbox({ skipUnauthorizedHandler: true });
+      } else {
+        await authApi.getMe();
+      }
       lastActivityAtRef.current = Date.now();
       hasExpiredRef.current = false;
       syncTimeoutState();

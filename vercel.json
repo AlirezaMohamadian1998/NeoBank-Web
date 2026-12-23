@@ -5,6 +5,10 @@
       "destination": "https://neobank-wfsg.onrender.com/api/:path*"
     },
     {
+      "source": "/actuator/:path*",
+      "destination": "https://neobank-wfsg.onrender.com/actuator/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

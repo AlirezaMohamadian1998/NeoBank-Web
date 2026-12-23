@@ -14,7 +14,7 @@ import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated, isLoading, refreshCustomer } = useAuth();
+  const { isCustomer, isAdmin, isLoading, refreshCustomer } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -35,8 +35,11 @@ export function LoginPage() {
     mutation.mutate();
   };
 
-  if (!isLoading && isAuthenticated) {
+  if (!isLoading && isCustomer) {
     return <Navigate to={from} replace />;
+  }
+  if (!isLoading && isAdmin) {
+    return <Navigate to="/admin/applications" replace />;
   }
 
   return (
