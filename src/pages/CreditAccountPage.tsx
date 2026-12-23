@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowDown,
   ArrowLeft,
   ArrowLeftRight,
   ChevronLeft,
@@ -10,8 +9,8 @@ import {
   CreditCard,
   FileText,
   RefreshCw,
+  SlidersHorizontal,
   Trash2,
-  TrendingUp,
 } from 'lucide-react';
 import { accountsApi } from '@/api/accounts';
 import {
@@ -45,12 +44,11 @@ import {
   type NewlyIssuedCard,
 } from '@/components/cards/CardIssuedModal';
 import {
+  ChangeCreditLimitModal,
   CloseCreditCardModal,
   CreditCardPayoutModal,
   CreditCardRepayModal,
-  LowerCreditLimitModal,
   ReplaceCreditCardModal,
-  RequestCreditLimitIncreaseModal,
 } from '@/components/cards/CreditCardModals';
 
 const PAGE_SIZE = 20;
@@ -71,8 +69,7 @@ export function CreditAccountPage() {
 
   const [repayOpen, setRepayOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
-  const [lowerLimitOpen, setLowerLimitOpen] = useState(false);
-  const [increaseLimitOpen, setIncreaseLimitOpen] = useState(false);
+  const [changeLimitOpen, setChangeLimitOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [replaceTarget, setReplaceTarget] =
     useState<CreditAccountCardResponse | null>(null);
@@ -211,17 +208,10 @@ export function CreditAccountPage() {
                 )}
                 <Button
                   variant="outline"
-                  onClick={() => setIncreaseLimitOpen(true)}
+                  onClick={() => setChangeLimitOpen(true)}
                 >
-                  <TrendingUp className="h-4 w-4" aria-hidden="true" />
-                  Request limit increase
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setLowerLimitOpen(true)}
-                >
-                  <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                  Lower limit
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                  Change my limit
                 </Button>
                 <Button
                   variant="outline"
@@ -642,16 +632,10 @@ export function CreditAccountPage() {
             onOpenChange={setPayoutOpen}
           />
 
-          <LowerCreditLimitModal
+          <ChangeCreditLimitModal
             account={creditAccount}
-            open={lowerLimitOpen}
-            onOpenChange={setLowerLimitOpen}
-          />
-
-          <RequestCreditLimitIncreaseModal
-            account={creditAccount}
-            open={increaseLimitOpen}
-            onOpenChange={setIncreaseLimitOpen}
+            open={changeLimitOpen}
+            onOpenChange={setChangeLimitOpen}
           />
 
           <CloseCreditCardModal

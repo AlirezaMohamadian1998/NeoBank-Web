@@ -525,119 +525,13 @@ export function CreditCardPayoutModal({
   );
 }
 
-/* ─── Lower Credit Limit Modal ─────────────────────────────────────────────── */
+/* ─── Unified Change Credit Limit Modal (Lower Immediately or Request Increase) */
 
-export function LowerCreditLimitModal({
-  account,
-  open,
-  onOpenChange,
-}: {
-  account: CreditAccountResponse | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const queryClient = useQueryClient();
-  const [creditLimit, setCreditLimit] = useState('');
+type LimitChangeResult =
+  | { kind: 'lowered'; previousLimit: number; newLimit: number }
+  | { kind: 'application'; application: ApplicationResponse; requestedLimit: number };
 
-  useEffect(() => {
-    if (!open) {
-      setCreditLimit('');
-    }
-  }, [open]);
-
-  const mutation = useMutation({
-    mutationFn: () => {
-      if (!account?.accountNumber) throw new Error('No credit account selected');
-      return creditAccountsApi.lowerCreditLimit(account.accountNumber, {
-        creditLimit: Number(creditLimit),
-      });
-    },
-    onSuccess: () => {
-      toast.success('Credit limit lowered.');
-      queryClient.invalidateQueries({ queryKey: ['credit-accounts'] });
-      queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
-      onOpenChange(false);
-    },
-  });
-
-  const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
-  const parsedLimit = Number(creditLimit);
-  const currentLimit = account?.creditLimit ?? 0;
-  const isInvalid =
-    !creditLimit ||
-    !Number.isFinite(parsedLimit) ||
-    parsedLimit <= 0 ||
-    parsedLimit >= currentLimit;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Lower credit limit</DialogTitle>
-          <DialogDescription>
-            Reduce the credit limit on account{' '}
-            <span className="font-medium text-[#F8FAFC] tabular-nums">
-              {account?.accountNumber}
-            </span>{' '}
-            below your current limit of{' '}
-            <span className="font-medium text-[#F8FAFC] tabular-nums">
-              {formatCurrency(currentLimit, account?.currency)}
-            </span>
-            . This takes effect immediately.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            mutation.mutate();
-          }}
-          className="space-y-4"
-        >
-          <RetryCountdownAlert error={mutation.error} />
-
-          <div className="space-y-1.5">
-            <Label htmlFor="lower-credit-limit">
-              New credit limit ({account?.currency})
-            </Label>
-            <Input
-              id="lower-credit-limit"
-              type="number"
-              step="0.01"
-              min="1"
-              max={currentLimit > 0 ? currentLimit - 0.01 : undefined}
-              placeholder="Enter a lower limit"
-              className="tabular-nums"
-              value={creditLimit}
-              onChange={(e) => setCreditLimit(e.target.value)}
-              aria-invalid={Boolean(fieldErrors.creditLimit)}
-              required
-            />
-            <FieldError message={fieldErrors.creditLimit} />
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={mutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={mutation.isPending || isInvalid}>
-              {mutation.isPending ? 'Updating...' : 'Lower limit'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/* ─── Request Credit Limit Increase Modal (Idempotent Application) ────────── */
-
-export function RequestCreditLimitIncreaseModal({
+export function ChangeCreditLimitModal({
   account,
   open,
   onOpenChange,
@@ -648,93 +542,173 @@ export function RequestCreditLimitIncreaseModal({
 }) {
   const queryClient = useQueryClient();
   const idempotency = useIdempotencyKey();
-  const [requestedLimit, setRequestedLimit] = useState('');
-  const [submittedApp, setSubmittedApp] = useState<ApplicationResponse | null>(
-    null,
-  );
+  const [targetLimit, setTargetLimit] = useState('');
+  const [result, setResult] = useState<LimitChangeResult | null>(null);
   const wasOpenRef = useRef(false);
   const { reset: resetIdempotency } = idempotency;
+
+  const currentLimit = account?.creditLimit ?? 0;
+  const currency = account?.currency;
+
+  const lowerMutation = useMutation({
+    mutationFn: (nextLimit: number) => {
+      if (!account?.accountNumber) throw new Error('No credit account selected');
+      return creditAccountsApi.lowerCreditLimit(account.accountNumber, {
+        creditLimit: nextLimit,
+      });
+    },
+    onSuccess: (updated, nextLimit) => {
+      toast.success('Credit limit lowered immediately.');
+      queryClient.invalidateQueries({ queryKey: ['credit-accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['credit-cards'] });
+      setResult({
+        kind: 'lowered',
+        previousLimit: currentLimit,
+        newLimit: updated.creditLimit ?? nextLimit,
+      });
+    },
+  });
+
+  const increaseMutation = useMutation({
+    mutationFn: (nextLimit: number) => {
+      if (!account?.accountNumber) throw new Error('No credit account selected');
+      return applicationsApi.submitCreditLimitIncrease(
+        account.accountNumber,
+        { requestedCreditLimit: nextLimit },
+        idempotency.getKey(),
+      );
+    },
+    onSuccess: (application, nextLimit) => {
+      idempotency.handleSuccess();
+      toast.success('Credit limit increase application submitted.');
+      queryClient.invalidateQueries({ queryKey: ['applications'] });
+      setResult({
+        kind: 'application',
+        application,
+        requestedLimit:
+          application.creditLimitIncrease?.requestedCreditLimit ?? nextLimit,
+      });
+    },
+    onError: (err) => idempotency.handleError(err),
+  });
+
+  const { reset: resetLower } = lowerMutation;
+  const { reset: resetIncrease } = increaseMutation;
 
   useEffect(() => {
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = open;
     if (!open && wasOpen) {
-      setRequestedLimit('');
-      setSubmittedApp(null);
+      setTargetLimit('');
+      setResult(null);
+      resetLower();
+      resetIncrease();
       resetIdempotency();
     }
-  }, [open, resetIdempotency]);
+  }, [open, resetIdempotency, resetLower, resetIncrease]);
 
-  const mutation = useMutation({
-    mutationFn: () => {
-      if (!account?.accountNumber) throw new Error('No credit account selected');
-      return applicationsApi.submitCreditLimitIncrease(
-        account.accountNumber,
-        { requestedCreditLimit: Number(requestedLimit) },
-        idempotency.getKey(),
-      );
-    },
-    onSuccess: (application) => {
-      idempotency.handleSuccess();
-      toast.success('Credit limit increase application submitted.');
-      queryClient.invalidateQueries({ queryKey: ['applications'] });
-      setSubmittedApp(application);
-    },
-    onError: (err) => idempotency.handleError(err),
-  });
+  const trimmed = targetLimit.trim();
+  const hasInput = trimmed.length > 0;
+  const parsedLimit = Number(trimmed);
+  const isValidNumber = hasInput && Number.isFinite(parsedLimit) && parsedLimit > 0;
+  const isEqual = isValidNumber && Math.abs(parsedLimit - currentLimit) < 0.0001;
+  const isLower = isValidNumber && parsedLimit < currentLimit && !isEqual;
+  const isHigher = isValidNumber && parsedLimit > currentLimit && !isEqual;
 
-  const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
+  const activeError = increaseMutation.error || lowerMutation.error;
+  const fieldErrors = isApiError(activeError) ? activeError.errors : {};
   const locked = idempotency.hasUncertainFailure;
-  const currentLimit = account?.creditLimit ?? 0;
-  const parsedLimit = Number(requestedLimit);
-  const isInvalid =
-    !requestedLimit ||
-    !Number.isFinite(parsedLimit) ||
-    parsedLimit <= currentLimit;
+  const isPending = lowerMutation.isPending || increaseMutation.isPending;
+
+  let inlineValidation: string | undefined;
+  if (hasInput && !isValidNumber) {
+    inlineValidation = 'Enter a positive credit limit amount.';
+  } else if (isEqual) {
+    inlineValidation = `Enter a limit lower or higher than your current limit of ${formatCurrency(currentLimit, currency)}.`;
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isValidNumber || isEqual) return;
+    if (isLower && !locked) {
+      increaseMutation.reset();
+      lowerMutation.mutate(parsedLimit);
+    } else if (isHigher || locked) {
+      lowerMutation.reset();
+      increaseMutation.mutate(parsedLimit);
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        {submittedApp ? (
+        {result?.kind === 'lowered' ? (
           <>
             <DialogHeader>
               <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-[rgba(16,185,129,0.14)] text-[#10B981]">
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
               </div>
-              <DialogTitle>Limit increase requested</DialogTitle>
+              <DialogTitle>Credit limit lowered immediately</DialogTitle>
               <DialogDescription>
-                Your credit limit increase request is pending Admin review.
+                Your new credit limit is active right away on account{' '}
+                <span className="font-medium text-[#F8FAFC] tabular-nums">
+                  {account?.accountNumber}
+                </span>
+                .
+              </DialogDescription>
+            </DialogHeader>
+            <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2 text-xs tabular-nums">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#94A3B8]">Previous limit</span>
+                <span className="font-medium text-[#CBD5E1]">
+                  {formatCurrency(result.previousLimit, currency)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#94A3B8]">New limit</span>
+                <span className="font-semibold text-[#10B981]">
+                  {formatCurrency(result.newLimit, currency)}
+                </span>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => onOpenChange(false)}>Done</Button>
+            </DialogFooter>
+          </>
+        ) : result?.kind === 'application' ? (
+          <>
+            <DialogHeader>
+              <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-[rgba(16,185,129,0.14)] text-[#10B981]">
+                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <DialogTitle>Limit increase application submitted</DialogTitle>
+              <DialogDescription>
+                Your request to increase your credit limit has been submitted
+                for Admin review.
               </DialogDescription>
             </DialogHeader>
             <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2 text-xs tabular-nums">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[#94A3B8]">Status</span>
-                <StatusBadge status={submittedApp.status ?? 'PENDING'} />
+                <StatusBadge status={result.application.status ?? 'PENDING'} />
               </div>
-              {submittedApp.applicationReference && (
+              {result.application.applicationReference && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[#94A3B8]">Reference</span>
-                  <span className="font-medium text-[#F8FAFC]">
-                    {submittedApp.applicationReference}
+                  <span className="font-mono font-medium text-[#F8FAFC] break-all text-right">
+                    {result.application.applicationReference}
                   </span>
                 </div>
               )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[#94A3B8]">Requested limit</span>
                 <span className="font-semibold text-[#F8FAFC]">
-                  {formatCurrency(
-                    submittedApp.creditLimitIncrease?.requestedCreditLimit ??
-                      parsedLimit,
-                    account?.currency,
-                  )}
+                  {formatCurrency(result.requestedLimit, currency)}
                 </span>
               </div>
             </div>
             <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-              >
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
                 Close
               </Button>
               <Button asChild onClick={() => onOpenChange(false)}>
@@ -745,7 +719,7 @@ export function RequestCreditLimitIncreaseModal({
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Request credit limit increase</DialogTitle>
+              <DialogTitle>Change my limit</DialogTitle>
               <DialogDescription>
                 Current credit limit on account{' '}
                 <span className="font-medium text-[#F8FAFC] tabular-nums">
@@ -753,62 +727,114 @@ export function RequestCreditLimitIncreaseModal({
                 </span>
                 :{' '}
                 <span className="font-medium text-[#F8FAFC] tabular-nums">
-                  {formatCurrency(currentLimit, account?.currency)}
+                  {formatCurrency(currentLimit, currency)}
                 </span>
-                . Limit increases require Admin review.
+                . Lowering your limit takes effect immediately; increasing it
+                submits an application for Admin review.
               </DialogDescription>
             </DialogHeader>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                mutation.mutate();
-              }}
-              className="space-y-4"
-            >
+            <form onSubmit={handleSubmit} className="space-y-4">
               <RetryCountdownAlert
-                error={mutation.error}
+                error={activeError}
                 hasUncertainFailure={locked}
               />
 
               <div className="space-y-1.5">
-                <Label htmlFor="increase-credit-limit">
-                  Requested credit limit ({account?.currency})
+                <Label htmlFor="change-credit-limit">
+                  Target credit limit ({currency})
                 </Label>
                 <Input
-                  id="increase-credit-limit"
+                  id="change-credit-limit"
                   type="number"
                   step="0.01"
-                  min={currentLimit + 1}
-                  placeholder={`Greater than ${currentLimit}`}
+                  min="1"
+                  placeholder={`Current: ${currentLimit}`}
                   className="tabular-nums"
-                  value={requestedLimit}
-                  onChange={(e) => setRequestedLimit(e.target.value)}
+                  value={targetLimit}
+                  onChange={(e) => setTargetLimit(e.target.value)}
                   disabled={locked}
-                  aria-invalid={Boolean(fieldErrors.requestedCreditLimit)}
+                  aria-invalid={Boolean(
+                    inlineValidation ||
+                      fieldErrors.creditLimit ||
+                      fieldErrors.requestedCreditLimit,
+                  )}
                   required
                 />
-                <FieldError message={fieldErrors.requestedCreditLimit} />
+                <FieldError
+                  message={
+                    inlineValidation ||
+                    fieldErrors.creditLimit ||
+                    fieldErrors.requestedCreditLimit
+                  }
+                />
               </div>
+
+              {isLower && (
+                <div className="rounded-lg border border-[#10B981]/25 bg-[rgba(16,185,129,0.10)] p-3 text-xs text-[#CBD5E1] tabular-nums">
+                  <p className="font-semibold text-[#10B981]">
+                    Applies immediately
+                  </p>
+                  <p className="mt-0.5">
+                    Your credit limit will drop from{' '}
+                    <span className="font-medium text-[#F8FAFC]">
+                      {formatCurrency(currentLimit, currency)}
+                    </span>{' '}
+                    to{' '}
+                    <span className="font-medium text-[#F8FAFC]">
+                      {formatCurrency(parsedLimit, currency)}
+                    </span>{' '}
+                    as soon as you confirm.
+                  </p>
+                </div>
+              )}
+
+              {isHigher && (
+                <div className="rounded-lg border border-[#FBBF24]/25 bg-[rgba(251,191,36,0.10)] p-3 text-xs text-[#CBD5E1] tabular-nums">
+                  <p className="font-semibold text-[#FBBF24]">
+                    Submits an application for Admin review
+                  </p>
+                  <p className="mt-0.5">
+                    Increasing your limit from{' '}
+                    <span className="font-medium text-[#F8FAFC]">
+                      {formatCurrency(currentLimit, currency)}
+                    </span>{' '}
+                    to{' '}
+                    <span className="font-medium text-[#F8FAFC]">
+                      {formatCurrency(parsedLimit, currency)}
+                    </span>{' '}
+                    creates a pending application you can track under
+                    Applications.
+                  </p>
+                </div>
+              )}
 
               <DialogFooter>
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => onOpenChange(false)}
-                  disabled={mutation.isPending}
+                  disabled={isPending}
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  disabled={mutation.isPending || (!locked && isInvalid)}
+                  disabled={
+                    isPending || (!locked && (!isValidNumber || isEqual))
+                  }
                 >
-                  {mutation.isPending
-                    ? 'Submitting...'
+                  {isPending
+                    ? isLower
+                      ? 'Updating...'
+                      : 'Submitting...'
                     : locked
                       ? 'Retry request'
-                      : 'Submit request'}
+                      : isLower
+                        ? 'Lower limit immediately'
+                        : isHigher
+                          ? 'Submit increase request'
+                          : 'Change limit'}
                 </Button>
               </DialogFooter>
             </form>
