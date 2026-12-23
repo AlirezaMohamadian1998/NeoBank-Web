@@ -409,7 +409,7 @@ export function ApplyLoanModal({
               />
               {currencyTerms?.minPrincipal !== undefined &&
                 currencyTerms?.maxPrincipal !== undefined && (
-                  <p className="text-[11px] text-[#94A3B8] tabular-nums">
+                  <p className="text-xs text-[#94A3B8] tabular-nums">
                     Range:{' '}
                     {formatCurrency(currencyTerms.minPrincipal, selectedCurrency)} –{' '}
                     {formatCurrency(currencyTerms.maxPrincipal, selectedCurrency)}
@@ -434,7 +434,7 @@ export function ApplyLoanModal({
               />
               {loanTerms?.minTermMonths !== undefined &&
                 loanTerms?.maxTermMonths !== undefined && (
-                  <p className="text-[11px] text-[#94A3B8] tabular-nums">
+                  <p className="text-xs text-[#94A3B8] tabular-nums">
                     {loanTerms.minTermMonths}–{loanTerms.maxTermMonths} months
                   </p>
                 )}
@@ -444,7 +444,7 @@ export function ApplyLoanModal({
 
           {/* Rate bands summary for selected currency */}
           {rateBandLabels.length > 0 && (
-            <div className="rounded-lg border border-white/[0.08] bg-[#0B1220] px-3.5 py-2.5 text-[11px] text-[#94A3B8] tabular-nums">
+            <div className="rounded-lg border border-white/[0.08] bg-[#0B1220] px-3.5 py-2.5 text-xs text-[#94A3B8] tabular-nums">
               <span className="font-medium text-[#CBD5E1]">
                 {selectedCurrency} APR bands:
               </span>{' '}

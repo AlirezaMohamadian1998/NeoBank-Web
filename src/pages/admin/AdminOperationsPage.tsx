@@ -240,7 +240,7 @@ export function AdminOperationsPage() {
                       </span>
                       <Badge
                         variant={healthBadgeVariant(comp?.status)}
-                        className="text-[10px] px-2 py-0"
+                        className="text-xs px-2 py-0"
                       >
                         {comp?.status ?? 'UNKNOWN'}
                       </Badge>
@@ -417,7 +417,7 @@ export function AdminOperationsPage() {
                         key={t.topic}
                         className="flex items-center justify-between px-3 py-2"
                       >
-                        <span className="font-mono text-[11px] text-[#CBD5E1]">
+                        <span className="font-mono text-xs text-[#CBD5E1]">
                           {t.topic}
                         </span>
                         <span
@@ -578,7 +578,7 @@ export function AdminOperationsPage() {
                         )}
                       </div>
                       {run.error && (
-                        <pre className="overflow-x-auto rounded-lg bg-[#090D16] p-2.5 font-mono text-[11px] text-[#FB7185] whitespace-pre-wrap">
+                        <pre className="overflow-x-auto rounded-lg bg-[#090D16] p-2.5 font-mono text-xs text-[#FB7185] whitespace-pre-wrap">
                           {run.error}
                         </pre>
                       )}

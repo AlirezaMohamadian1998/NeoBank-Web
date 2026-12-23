@@ -89,7 +89,7 @@ function StatusDot({ status }: { status?: string }) {
         className={cn('h-1.5 w-1.5 rounded-full', dotClass)}
         aria-hidden="true"
       />
-      {label && <span className="text-[11px] text-[#94A3B8]">{label}</span>}
+      {label && <span className="text-xs text-[#94A3B8]">{label}</span>}
     </span>
   );
 }

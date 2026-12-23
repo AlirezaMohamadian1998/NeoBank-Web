@@ -228,7 +228,10 @@ export function MerchantPage() {
             setPage(0);
           }}
         >
-          <SelectTrigger className="w-[160px]">
+          <SelectTrigger
+            className="w-[160px]"
+            aria-label="Filter by authorization status"
+          >
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
@@ -247,7 +250,10 @@ export function MerchantPage() {
             setPage(0);
           }}
         >
-          <SelectTrigger className="w-[170px]">
+          <SelectTrigger
+            className="w-[170px]"
+            aria-label="Filter by refund status"
+          >
             <SelectValue placeholder="Refund status" />
           </SelectTrigger>
           <SelectContent>
@@ -265,7 +271,10 @@ export function MerchantPage() {
               setPage(0);
             }}
           >
-            <SelectTrigger className="w-[260px]">
+            <SelectTrigger
+              className="w-[260px]"
+              aria-label="Filter by merchant account"
+            >
               <SelectValue placeholder="Merchant account" />
             </SelectTrigger>
             <SelectContent>

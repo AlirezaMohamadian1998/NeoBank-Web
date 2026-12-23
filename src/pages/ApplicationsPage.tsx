@@ -132,7 +132,10 @@ export function ApplicationsPage() {
             setPage(0);
           }}
         >
-          <SelectTrigger className="w-[200px]">
+          <SelectTrigger
+            className="w-[200px]"
+            aria-label="Filter by application kind"
+          >
             <SelectValue placeholder="All kinds" />
           </SelectTrigger>
           <SelectContent>
@@ -152,7 +155,10 @@ export function ApplicationsPage() {
             setPage(0);
           }}
         >
-          <SelectTrigger className="w-[180px]">
+          <SelectTrigger
+            className="w-[180px]"
+            aria-label="Filter by application status"
+          >
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
           <SelectContent>

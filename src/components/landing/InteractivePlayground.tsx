@@ -299,7 +299,7 @@ export function InteractivePlayground({
                             <p className="text-sm font-semibold leading-none">
                               NeoBank
                             </p>
-                            <p className="mt-0.5 text-[10px] uppercase tracking-wider text-white/75">
+                            <p className="mt-0.5 text-xs uppercase tracking-wider text-white/75">
                               {cardKind}
                             </p>
                           </div>
@@ -330,7 +330,7 @@ export function InteractivePlayground({
                           •••• •••• •••• {cardKind === 'debit' ? '4821' : '7731'}
                         </span>
                         <div className="text-right">
-                          <p className="text-[10px] uppercase tracking-wider text-white/65">
+                          <p className="text-xs uppercase tracking-wider text-white/65">
                             Expires
                           </p>
                           <p className="text-xs font-semibold">12/30</p>
@@ -490,7 +490,7 @@ export function InteractivePlayground({
                   <div className="flex items-center justify-between border-t border-white/[0.08] pt-4">
                     <div>
                       <p className="text-xs text-[#94A3B8]">Settled amount</p>
-                      <p className="text-[11px] text-[#94A3B8]/80">
+                      <p className="text-xs text-[#94A3B8]/80">
                         Zero hidden markup
                       </p>
                     </div>
@@ -552,7 +552,7 @@ export function InteractivePlayground({
                       <span className="font-medium text-[#94A3B8]">Source Account</span>
                       <span
                         className={cn(
-                          'rounded-full px-2 py-0.5 text-[11px] font-semibold transition-opacity',
+                          'rounded-full px-2 py-0.5 text-xs font-semibold transition-opacity',
                           ledgerStage >= 1
                             ? 'bg-[rgba(251,113,133,0.14)] text-[#FB7185] opacity-100'
                             : 'bg-white/5 text-[#94A3B8] opacity-40',
@@ -619,7 +619,7 @@ export function InteractivePlayground({
                       <span className="font-medium text-[#94A3B8]">FX Clearing</span>
                       <span
                         className={cn(
-                          'rounded-full px-2 py-0.5 text-[11px] font-semibold transition-opacity',
+                          'rounded-full px-2 py-0.5 text-xs font-semibold transition-opacity',
                           ledgerStage >= 2
                             ? 'bg-[rgba(56,189,248,0.14)] text-[#38BDF8] opacity-100'
                             : 'bg-white/5 text-[#94A3B8] opacity-40',
@@ -688,7 +688,7 @@ export function InteractivePlayground({
                       </span>
                       <span
                         className={cn(
-                          'rounded-full px-2 py-0.5 text-[11px] font-semibold transition-opacity',
+                          'rounded-full px-2 py-0.5 text-xs font-semibold transition-opacity',
                           ledgerStage >= 3
                             ? 'bg-[rgba(16,185,129,0.14)] text-[#10B981] opacity-100'
                             : 'bg-white/5 text-[#94A3B8] opacity-40',

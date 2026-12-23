@@ -108,17 +108,17 @@ export function HeroCardStage({ countdownLabel }: HeroCardStageProps) {
         >
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/15 text-[11px] font-bold ring-1 ring-white/25">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/15 text-xs font-bold ring-1 ring-white/25">
                 N
               </span>
               <div>
                 <p className="text-xs font-semibold leading-none">NeoBank</p>
-                <p className="mt-0.5 text-[10px] uppercase tracking-wider text-white/70">
+                <p className="mt-0.5 text-xs uppercase tracking-wider text-white/70">
                   Credit
                 </p>
               </div>
             </div>
-            <span className="rounded-md bg-white/15 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-white/20">
+            <span className="rounded-md bg-white/15 px-2 py-0.5 text-xs font-semibold ring-1 ring-white/20">
               EUR
             </span>
           </div>
@@ -180,14 +180,14 @@ export function HeroCardStage({ countdownLabel }: HeroCardStageProps) {
                 </span>
                 <div>
                   <p className="text-sm font-semibold leading-none">NeoBank</p>
-                  <p className="mt-0.5 text-[10px] uppercase tracking-wider text-white/75">
+                  <p className="mt-0.5 text-xs uppercase tracking-wider text-white/75">
                     Debit
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {heroCardFrozen && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(56,189,248,0.2)] px-2.5 py-0.5 text-[11px] font-medium text-[#38BDF8] ring-1 ring-[#38BDF8]/35">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(56,189,248,0.2)] px-2.5 py-0.5 text-xs font-medium text-[#38BDF8] ring-1 ring-[#38BDF8]/35">
                     <Snowflake className="h-3 w-3" aria-hidden="true" />
                     Frozen
                   </span>
@@ -203,7 +203,7 @@ export function HeroCardStage({ countdownLabel }: HeroCardStageProps) {
                 {heroCardFrozen ? 'Purchases paused' : 'Instant card freeze'}
               </span>
               <div className="flex items-center gap-2">
-                <span className="text-[11px] text-white/75">
+                <span className="text-xs text-white/75">
                   {heroCardFrozen ? 'Unfreeze' : 'Freeze'}
                 </span>
                 <Switch
@@ -219,7 +219,7 @@ export function HeroCardStage({ countdownLabel }: HeroCardStageProps) {
                 •••• •••• •••• 4821
               </p>
               <div className="text-right">
-                <p className="text-[10px] uppercase tracking-wider text-white/65">
+                <p className="text-xs uppercase tracking-wider text-white/65">
                   Expires
                 </p>
                 <p className="text-xs font-semibold tabular-nums">12/30</p>
@@ -232,7 +232,7 @@ export function HeroCardStage({ countdownLabel }: HeroCardStageProps) {
       {/* Floating Multi-Currency + Live FX Lock widgets */}
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-white/[0.08] bg-[#111827]/95 p-3.5 shadow-lg backdrop-blur-md">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
+          <p className="text-xs font-medium uppercase tracking-wider text-[#94A3B8]">
             Available balances
           </p>
           <div className="mt-2 grid grid-cols-2 gap-2 text-xs tabular-nums">
@@ -257,10 +257,10 @@ export function HeroCardStage({ countdownLabel }: HeroCardStageProps) {
 
         <div className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#111827]/95 p-3.5 shadow-lg backdrop-blur-md">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
+            <span className="text-xs font-medium uppercase tracking-wider text-[#94A3B8]">
               FX rate lock
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-[#F8FAFC] tabular-nums ring-1 ring-white/10">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-xs font-medium text-[#F8FAFC] tabular-nums ring-1 ring-white/10">
               <Clock className="h-3 w-3" aria-hidden="true" />
               {countdownLabel}
             </span>

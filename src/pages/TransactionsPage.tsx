@@ -606,7 +606,10 @@ export function TransactionsPage() {
         <TabsContent value="holds" className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <Select value={holdsStatus} onValueChange={setHoldsStatus}>
-              <SelectTrigger className="w-[160px]">
+              <SelectTrigger
+                className="w-[160px]"
+                aria-label="Filter authorizations by status"
+              >
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -620,7 +623,10 @@ export function TransactionsPage() {
 
             {sortedAccounts.length > 0 && (
               <Select value={holdsAccount} onValueChange={setHoldsAccount}>
-                <SelectTrigger className="w-[260px]">
+                <SelectTrigger
+                  className="w-[260px]"
+                  aria-label="Filter authorizations by account"
+                >
                   <SelectValue placeholder="Filter by account" />
                 </SelectTrigger>
                 <SelectContent>

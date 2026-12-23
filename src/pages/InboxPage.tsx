@@ -20,7 +20,6 @@ import { formatDateOnly, formatTimestamp } from '@/lib/format';
 import { getNotificationKindLabel } from '@/lib/enums';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
@@ -170,20 +169,44 @@ export function InboxPage() {
         </Button>
       </div>
 
-      <Tabs
-        value={tab}
-        onValueChange={(next) => {
-          setTab(next === 'unread' ? 'unread' : 'all');
-          setPage(0);
-        }}
+      <div
+        role="group"
+        aria-label="Filter notifications"
+        className="inline-flex h-10 max-w-full items-center justify-start rounded-lg border border-white/[0.08] bg-[#111827] p-1 text-[#94A3B8]"
       >
-        <TabsList>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="unread" className="tabular-nums">
-            Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+        <button
+          type="button"
+          aria-pressed={tab === 'all'}
+          onClick={() => {
+            setTab('all');
+            setPage(0);
+          }}
+          className={`inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090D16] ${
+            tab === 'all'
+              ? 'bg-[#161F31] text-[#F8FAFC] shadow-xs'
+              : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+          }`}
+        >
+          All
+        </button>
+        <button
+          type="button"
+          aria-pressed={tab === 'unread'}
+          onClick={() => {
+            setTab('unread');
+            setPage(0);
+          }}
+          className={`inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090D16] ${
+            tab === 'unread'
+              ? 'bg-[#161F31] text-[#F8FAFC] shadow-xs'
+              : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+          }`}
+        >
+          Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}
+        </button>
+      </div>
+
+      <section aria-label="Notifications">
 
       {notificationsQuery.isLoading ? (
         <div className="space-y-3">
@@ -240,7 +263,7 @@ export function InboxPage() {
                         >
                           {item.title || getNotificationKindLabel(item.kind)}
                         </span>
-                        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-[#94A3B8]">
+                        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-xs text-[#94A3B8]">
                           {getNotificationKindLabel(item.kind)}
                         </span>
                       </div>
@@ -251,7 +274,7 @@ export function InboxPage() {
                         </p>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#94A3B8] tabular-nums">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#94A3B8] tabular-nums">
                         <span>{formatTimestamp(item.createdAt)}</span>
                         {item.dueDate && (
                           <span className="font-medium text-[#FBBF24]">
@@ -314,6 +337,7 @@ export function InboxPage() {
           )}
         </Card>
       )}
+      </section>
 
       {/* Deep-link drawers */}
       <TransactionDetailDrawer

@@ -394,7 +394,7 @@ export function AdminFinancePage() {
                     setTxPage(0);
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Filter transactions by type">
                     <SelectValue placeholder="All types" />
                   </SelectTrigger>
                   <SelectContent>
@@ -416,7 +416,7 @@ export function AdminFinancePage() {
                     setTxPage(0);
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Filter transactions by status">
                     <SelectValue placeholder="All statuses" />
                   </SelectTrigger>
                   <SelectContent>
@@ -435,7 +435,7 @@ export function AdminFinancePage() {
                     setTxPage(0);
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Filter transactions by currency">
                     <SelectValue placeholder="All currencies" />
                   </SelectTrigger>
                   <SelectContent>
@@ -470,6 +470,7 @@ export function AdminFinancePage() {
 
                 <div className="flex gap-2">
                   <Input
+                    aria-label="Filter by customer reference"
                     placeholder="Customer ref"
                     value={txCustomerRefInput}
                     onChange={(e) => setTxCustomerRefInput(e.target.value)}

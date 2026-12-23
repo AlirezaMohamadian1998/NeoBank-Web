@@ -67,7 +67,7 @@ export function VirtualCardVisual({
               <p className="text-sm font-semibold leading-none tracking-tight">
                 NeoBank
               </p>
-              <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-white/75">
+              <p className="mt-0.5 text-xs font-medium uppercase tracking-wider text-white/75">
                 {kind === 'debit' ? 'Debit' : 'Credit'}
               </p>
             </div>
@@ -128,7 +128,7 @@ export function VirtualCardVisual({
             •••• •••• •••• {lastFourDigits}
           </p>
           <div className="text-right shrink-0">
-            <p className="text-[10px] uppercase tracking-wider text-white/65">
+            <p className="text-xs uppercase tracking-wider text-white/65">
               Expires
             </p>
             <p className="text-sm font-semibold tabular-nums text-white">

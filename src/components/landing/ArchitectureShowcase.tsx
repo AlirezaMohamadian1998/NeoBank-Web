@@ -63,7 +63,7 @@ export function ArchitectureShowcase() {
                 <Layers className="h-4 w-4 text-[#38BDF8]" aria-hidden="true" />
                 React 19 SPA
               </div>
-              <p className="text-[11px] leading-relaxed text-[#94A3B8]">
+              <p className="text-xs leading-relaxed text-[#94A3B8]">
                 Customer Portal &amp; Admin Console · HttpOnly cookie sessions +
                 double-submit CSRF
               </p>
@@ -72,7 +72,7 @@ export function ArchitectureShowcase() {
               <div className="text-xs font-medium text-[#CBD5E1]">
                 API Clients
               </div>
-              <p className="text-[11px] text-[#94A3B8]">
+              <p className="text-xs text-[#94A3B8]">
                 15-min Bearer JWT chain · OpenAPI 3 contract
               </p>
             </div>
@@ -97,7 +97,7 @@ export function ArchitectureShowcase() {
                 </code>{' '}
                 · ShedLock jobs · Actuator
               </p>
-              <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] text-[#CBD5E1]">
+              <div className="flex flex-wrap gap-1.5 pt-1 text-xs text-[#CBD5E1]">
                 <span className="rounded bg-white/[0.06] px-2 py-0.5">
                   @Version + @Retryable
                 </span>
@@ -126,7 +126,7 @@ export function ArchitectureShowcase() {
                 />
                 PostgreSQL + Flyway
               </div>
-              <p className="text-[11px] text-[#94A3B8]">
+              <p className="text-xs text-[#94A3B8]">
                 Accounts, balanced ledger postings, loans, applications, audit
                 events, and atomic <code className="font-mono">outbox_events</code>
               </p>
@@ -140,7 +140,7 @@ export function ArchitectureShowcase() {
                 />
                 Redis (Shared Ephemeral State)
               </div>
-              <p className="text-[11px] text-[#94A3B8]">
+              <p className="text-xs text-[#94A3B8]">
                 Spring Sessions, rate limits, failed-login lockouts, FX rate
                 locks, payoff quotes, and ShedLock job locks
               </p>
@@ -154,13 +154,13 @@ export function ArchitectureShowcase() {
                 />
                 Apache Kafka (Outbox → Consumers + DLT)
               </div>
-              <p className="text-[11px] text-[#94A3B8]">
+              <p className="text-xs text-[#94A3B8]">
                 Email consumer, In-App Inbox, Append-Only Internal Account
                 Projections, 3-retry backoff &amp; dead-letter retry
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#0C1220] p-3 flex items-center justify-between gap-2 text-[11px]">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0C1220] p-3 flex items-center justify-between gap-2 text-xs">
               <span className="flex items-center gap-1.5 font-medium text-[#CBD5E1]">
                 <Globe className="h-3.5 w-3.5 text-[#94A3B8]" aria-hidden="true" />
                 FX Provider

@@ -83,7 +83,7 @@ function SidebarContent({
                 {to === '/inbox' && unreadCount > 0 && (
                   <span
                     className={cn(
-                      'inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
+                      'inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums',
                       isActive
                         ? 'bg-[#090D16] text-[#F8FAFC]'
                         : 'bg-[#38BDF8]/20 text-[#38BDF8]',
@@ -202,7 +202,7 @@ export function AppShell() {
           >
             <Bell className="h-5 w-5" aria-hidden="true" />
             {unreadCount > 0 && (
-              <span className="absolute right-1 top-1 inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#38BDF8] px-1 text-[10px] font-bold text-[#090D16] tabular-nums">
+              <span className="absolute right-0.5 top-0.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#38BDF8] px-1 text-xs leading-tight font-bold text-[#090D16] tabular-nums">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}

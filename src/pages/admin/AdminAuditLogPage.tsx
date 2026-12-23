@@ -119,11 +119,13 @@ export function AdminAuditLogPage() {
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6"
           >
             <Input
+              aria-label="Filter by customer reference"
               placeholder="Customer ref"
               value={customerRefInput}
               onChange={(e) => setCustomerRefInput(e.target.value)}
             />
             <Input
+              aria-label="Filter by admin email"
               placeholder="Admin email"
               value={adminEmailInput}
               onChange={(e) => setAdminEmailInput(e.target.value)}
@@ -135,7 +137,7 @@ export function AdminAuditLogPage() {
                 setPage(0);
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Filter by audit event type">
                 <SelectValue placeholder="All event types" />
               </SelectTrigger>
               <SelectContent>
@@ -237,7 +239,7 @@ export function AdminAuditLogPage() {
                             {getAuditEventTypeLabel(ev.eventType)}
                           </span>
                           {ev.targetType && (
-                            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-[#94A3B8]">
+                            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-xs text-[#94A3B8]">
                               {getAuditTargetTypeLabel(ev.targetType)}
                               {ev.targetReference
                                 ? ` · ${ev.targetReference.slice(0, 14)}`
@@ -324,11 +326,11 @@ export function AdminAuditLogPage() {
                           </div>
                         )}
                         {ev.userAgent && (
-                          <p className="text-[11px] text-[#94A3B8] break-all">
+                          <p className="text-xs text-[#94A3B8] break-all">
                             User-Agent: {ev.userAgent}
                           </p>
                         )}
-                        <pre className="overflow-x-auto rounded-md bg-[#090D16] p-2.5 font-mono text-[11px] text-[#CBD5E1]">
+                        <pre className="overflow-x-auto rounded-md bg-[#090D16] p-2.5 font-mono text-xs text-[#CBD5E1]">
                           {rawDetails}
                         </pre>
                       </div>

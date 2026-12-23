@@ -394,7 +394,7 @@ export function AdminApplicationDetailPage() {
                         />
                         {app.kind === 'CREDIT_CARD' &&
                           app.suggestedCreditLimit !== undefined && (
-                            <p className="text-[11px] text-[#94A3B8] tabular-nums">
+                            <p className="text-xs text-[#94A3B8] tabular-nums">
                               Standard currency default:{' '}
                               {formatCurrency(
                                 app.suggestedCreditLimit,
@@ -405,7 +405,7 @@ export function AdminApplicationDetailPage() {
                         {app.kind === 'CREDIT_LIMIT_INCREASE' &&
                           app.creditLimitIncrease?.requestedCreditLimit !==
                             undefined && (
-                            <p className="text-[11px] text-[#94A3B8] tabular-nums">
+                            <p className="text-xs text-[#94A3B8] tabular-nums">
                               Customer requested up to{' '}
                               {formatCurrency(
                                 app.creditLimitIncrease.requestedCreditLimit,
@@ -463,7 +463,7 @@ export function AdminApplicationDetailPage() {
                         <Label htmlFor="admin-decline-reason">
                           Decline reason
                         </Label>
-                        <span className="text-[11px] text-[#94A3B8] tabular-nums">
+                        <span className="text-xs text-[#94A3B8] tabular-nums">
                           {declineReason.trim().length}/500
                         </span>
                       </div>

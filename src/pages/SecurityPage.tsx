@@ -445,7 +445,7 @@ export function SecurityPage() {
                                 {getAuditEventTypeLabel(ev.eventType)}
                               </span>
                               {ev.targetType && (
-                                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-[#94A3B8]">
+                                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-xs text-[#94A3B8]">
                                   {getAuditTargetTypeLabel(ev.targetType)}
                                   {ev.targetReference
                                     ? ` · ${ev.targetReference.slice(0, 14)}`

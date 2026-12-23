@@ -67,7 +67,7 @@ function AdminSidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         >
           <NeoBankLogo />
         </Link>
-        <Badge variant="sky" className="text-[10px] px-2 py-0.5">
+        <Badge variant="sky" className="text-xs px-2 py-0.5">
           Admin
         </Badge>
       </div>
@@ -156,7 +156,7 @@ export function AdminShell() {
           >
             <NeoBankLogo />
           </Link>
-          <Badge variant="sky" className="text-[10px] px-2 py-0.5">
+          <Badge variant="sky" className="text-xs px-2 py-0.5">
             Admin
           </Badge>
         </div>

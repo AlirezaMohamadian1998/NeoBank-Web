@@ -342,7 +342,7 @@ export function LandingPage() {
                   <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
                   <span>Full-Stack Portfolio Project · Alireza Mohamadian</span>
                 </span>
-                <span className="inline-flex items-center rounded-full border border-[#FBBF24]/25 bg-[rgba(251,191,36,0.10)] px-2.5 py-1 text-[11px] font-medium text-[#FBBF24]">
+                <span className="inline-flex items-center rounded-full border border-[#FBBF24]/25 bg-[rgba(251,191,36,0.10)] px-2.5 py-1 text-xs font-medium text-[#FBBF24]">
                   Simulated money · No real banking network
                 </span>
               </motion.div>
@@ -537,7 +537,7 @@ export function LandingPage() {
                       Customer Portal
                     </h3>
                   </div>
-                  <span className="font-mono text-[11px] text-[#94A3B8]">
+                  <span className="font-mono text-xs text-[#94A3B8]">
                     /dashboard
                   </span>
                 </div>
@@ -588,7 +588,7 @@ export function LandingPage() {
                       Admin Console
                     </h3>
                   </div>
-                  <span className="font-mono text-[11px] text-[#94A3B8]">
+                  <span className="font-mono text-xs text-[#94A3B8]">
                     /admin
                   </span>
                 </div>

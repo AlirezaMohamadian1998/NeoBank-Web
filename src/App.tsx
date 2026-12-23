@@ -12,6 +12,7 @@ import {
   RootOriginRoute,
 } from '@/auth/RouteGuards';
 import { AppShell } from '@/components/AppShell';
+import { DocumentTitle } from '@/components/DocumentTitle';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { AdminLoginPage } from '@/pages/admin/AdminLoginPage';
 import { AdminApplicationsPage } from '@/pages/admin/AdminApplicationsPage';
@@ -53,6 +54,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
+        <DocumentTitle />
         <AuthProvider>
           <Routes>
             {/* Public animated landing page (redirects to /admin/* on Admin origin) */}

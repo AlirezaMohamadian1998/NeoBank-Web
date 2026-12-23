@@ -144,7 +144,7 @@ export function LoansPage() {
 
                   {/* Subtle principal-repaid progress bar */}
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] text-[#94A3B8] tabular-nums">
+                    <div className="flex items-center justify-between text-xs text-[#94A3B8] tabular-nums">
                       <span>Principal repaid</span>
                       <span>{Math.round(repaidPercent)}%</span>
                     </div>

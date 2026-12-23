@@ -116,7 +116,7 @@ export function BankTransactionDrawer({
                           <TableRow key={entry.entryReference}>
                             <TableCell>
                               <span
-                                className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                                   isCredit
                                     ? 'bg-[rgba(16,185,129,0.14)] text-[#10B981]'
                                     : 'bg-white/[0.08] text-[#CBD5E1]'
@@ -133,7 +133,7 @@ export function BankTransactionDrawer({
                                       entry.internalAccountPurpose,
                                     )}
                                   </span>
-                                  <span className="ml-1.5 text-[11px] text-[#94A3B8]">
+                                  <span className="ml-1.5 text-xs text-[#94A3B8]">
                                     (Bank internal)
                                   </span>
                                 </div>
@@ -146,7 +146,7 @@ export function BankTransactionDrawer({
                                     <Link
                                       to={`/admin/customers/${encodeURIComponent(entry.customerReference)}`}
                                       onClick={() => onOpenChange(false)}
-                                      className="font-mono text-[11px] text-[#94A3B8] hover:text-[#F8FAFC] hover:underline"
+                                      className="font-mono text-xs text-[#94A3B8] hover:text-[#F8FAFC] hover:underline"
                                     >
                                       Customer{' '}
                                       {entry.customerReference.slice(0, 12)}

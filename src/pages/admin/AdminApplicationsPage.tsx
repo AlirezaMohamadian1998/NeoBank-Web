@@ -129,7 +129,10 @@ export function AdminApplicationsPage() {
             setPage(0);
           }}
         >
-          <SelectTrigger className="w-[175px]">
+          <SelectTrigger
+            className="w-[175px]"
+            aria-label="Filter applications by status"
+          >
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
@@ -149,7 +152,10 @@ export function AdminApplicationsPage() {
             setPage(0);
           }}
         >
-          <SelectTrigger className="w-[200px]">
+          <SelectTrigger
+            className="w-[200px]"
+            aria-label="Filter applications by kind"
+          >
             <SelectValue placeholder="Kind" />
           </SelectTrigger>
           <SelectContent>
@@ -168,6 +174,7 @@ export function AdminApplicationsPage() {
             aria-hidden="true"
           />
           <Input
+            aria-label="Filter by customer reference"
             placeholder="Filter by customer ref..."
             value={customerRefInput}
             onChange={(e) => setCustomerRefInput(e.target.value)}

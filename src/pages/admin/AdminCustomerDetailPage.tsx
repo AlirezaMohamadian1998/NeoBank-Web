@@ -927,7 +927,7 @@ export function AdminCustomerDetailPage() {
                                       <TableCell className="tabular-nums text-xs">
                                         <div>{formatDateOnly(inst.dueDate)}</div>
                                         {inst.paidOn && (
-                                          <div className="text-[11px] text-[#94A3B8]">
+                                          <div className="text-xs text-[#94A3B8]">
                                             Paid {formatDateOnly(inst.paidOn)}
                                             {(inst.daysLate ?? 0) > 0 && (
                                               <span className="ml-1 text-[#FB7185]">
@@ -938,7 +938,7 @@ export function AdminCustomerDetailPage() {
                                         )}
                                         {!inst.paidOn &&
                                           (inst.daysLate ?? 0) > 0 && (
-                                            <div className="text-[11px] text-[#FB7185]">
+                                            <div className="text-xs text-[#FB7185]">
                                               {inst.daysLate}d late
                                             </div>
                                           )}
