@@ -226,7 +226,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         customer: session.customer,
         adminEmail: session.adminEmail,
         isLoading,
-        isSessionError: isError,
+        isSessionError: isError && data === undefined,
         isRetryingSession: isFetching,
         sessionError: error,
         isAuthenticated,
