@@ -381,22 +381,21 @@ export function CardsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {totalCardsCount > 0 && (
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="outline">
               <Link to="/cards/all">
                 All cards ({totalCardsCount})
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
           )}
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline">
             <Link to="/merchant">
-              <Store className="h-3.5 w-3.5" aria-hidden="true" />
+              <Store className="h-4 w-4" aria-hidden="true" />
               Merchant
             </Link>
           </Button>
           <Button
             variant="outline"
-            size="sm"
             onClick={() => {
               setDebitFundingAccount(
                 activeCurrentAccounts.length === 1
@@ -407,11 +406,11 @@ export function CardsPage() {
             }}
             disabled={activeCurrentAccounts.length === 0}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Issue debit card
           </Button>
-          <Button size="sm" onClick={() => setApplyCreditOpen(true)}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          <Button onClick={() => setApplyCreditOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Apply for credit card
           </Button>
         </div>

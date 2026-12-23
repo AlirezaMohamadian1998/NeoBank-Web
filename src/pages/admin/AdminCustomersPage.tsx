@@ -92,14 +92,13 @@ export function AdminCustomersPage() {
             className="pl-9"
           />
         </div>
-        <Button type="submit" size="sm">
+        <Button type="submit">
           Search
         </Button>
         {appliedQuery && (
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             onClick={() => {
               setSearchInput('');
               setAppliedQuery('');

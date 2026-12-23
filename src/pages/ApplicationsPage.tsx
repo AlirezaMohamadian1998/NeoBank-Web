@@ -114,10 +114,10 @@ export function ApplicationsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline">
             <Link to="/cards">Credit cards</Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline">
             <Link to="/loans">Loans</Link>
           </Button>
         </div>

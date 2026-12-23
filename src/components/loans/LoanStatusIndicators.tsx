@@ -29,15 +29,7 @@ export function LoanStatusIndicator({
     );
   }
 
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#161F31] px-2.5 py-0.5 text-xs font-medium text-[#F8FAFC]">
-      <span
-        className="h-1.5 w-1.5 rounded-full bg-[#10B981] shrink-0"
-        aria-hidden="true"
-      />
-      <span>Active</span>
-    </span>
-  );
+  return null;
 }
 
 export function InstallmentStatusIndicator({ status }: { status?: string }) {

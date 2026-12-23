@@ -81,7 +81,6 @@ export function InboxPage() {
 
         <Button
           variant="outline"
-          size="sm"
           disabled={unreadCount === 0 || markAllReadMutation.isPending}
           onClick={() => markAllReadMutation.mutate()}
         >

@@ -483,14 +483,14 @@ export function AdminFinancePage() {
                   }}
                 />
 
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
                   <Input
                     aria-label="Filter by customer reference"
                     placeholder="Customer ref"
                     value={txCustomerRefInput}
                     onChange={(e) => setTxCustomerRefInput(e.target.value)}
                   />
-                  <Button type="submit" variant="outline" size="sm">
+                  <Button type="submit" variant="outline">
                     Go
                   </Button>
                 </div>

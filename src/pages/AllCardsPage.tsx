@@ -263,7 +263,7 @@ export function AllCardsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
+      <div>
         <Link
           to="/cards"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
@@ -271,28 +271,34 @@ export function AllCardsPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to Cards
         </Link>
-
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
-            All cards
-          </h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
-            Browse and manage all of your active, frozen, inactive, blocked, and
-            closed cards.
-          </p>
-        </div>
       </div>
 
-      {/* Debit / Credit switcher + Status sub-filter pills */}
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC]">
+          All cards
+        </h1>
+        <p className="mt-1 text-sm text-[#94A3B8]">
+          Browse and manage all of your active, frozen, inactive, blocked, and
+          closed cards.
+        </p>
+      </div>
+
+      {/* Debit / Credit tabs + Status sub-filter pills */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#111827] p-1">
+        <div
+          role="tablist"
+          aria-label="Card type"
+          className="inline-flex min-h-10 max-w-full items-center justify-start overflow-x-auto overflow-y-hidden rounded-lg border border-white/[0.08] bg-[#111827] p-1 text-[#94A3B8]"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={tab === 'debit'}
             onClick={() => updateParams('debit', statusFilter)}
             className={cn(
-              'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
+              'inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090D16]',
               tab === 'debit'
-                ? 'bg-[#F8FAFC] text-[#090D16]'
+                ? 'bg-[#161F31] text-[#F8FAFC] shadow-xs'
                 : 'text-[#94A3B8] hover:text-[#F8FAFC]',
             )}
           >
@@ -300,11 +306,13 @@ export function AllCardsPage() {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={tab === 'credit'}
             onClick={() => updateParams('credit', statusFilter)}
             className={cn(
-              'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
+              'inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090D16]',
               tab === 'credit'
-                ? 'bg-[#F8FAFC] text-[#090D16]'
+                ? 'bg-[#161F31] text-[#F8FAFC] shadow-xs'
                 : 'text-[#94A3B8] hover:text-[#F8FAFC]',
             )}
           >
@@ -312,16 +320,21 @@ export function AllCardsPage() {
           </button>
         </div>
 
-        <div className="inline-flex flex-wrap rounded-lg border border-white/[0.08] bg-[#111827] p-1">
+        <div
+          role="group"
+          aria-label="Filter cards by status"
+          className="inline-flex flex-wrap rounded-lg border border-white/[0.08] bg-[#111827] p-1"
+        >
           {STATUS_SUB_FILTERS.map((filter) => (
             <button
               key={filter.id}
               type="button"
+              aria-pressed={statusFilter === filter.id}
               onClick={() => updateParams(tab, filter.id)}
               className={cn(
                 'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F8FAFC]',
                 statusFilter === filter.id
-                  ? 'bg-[#161F31] text-[#F8FAFC]'
+                  ? 'bg-[#F8FAFC] text-[#090D16]'
                   : 'text-[#94A3B8] hover:text-[#F8FAFC]',
               )}
             >

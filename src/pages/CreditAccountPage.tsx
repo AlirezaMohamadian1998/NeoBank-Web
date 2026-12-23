@@ -326,7 +326,7 @@ export function CreditAccountPage() {
                           <span className="text-sm font-medium text-[#F8FAFC] tabular-nums">
                             •••• {c.lastFourDigits}
                           </span>
-                          <StatusBadge status={c.status} showSteady />
+                          <StatusBadge status={c.status} />
                         </div>
                       </div>
 

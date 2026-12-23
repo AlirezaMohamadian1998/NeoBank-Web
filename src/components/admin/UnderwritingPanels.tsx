@@ -536,7 +536,7 @@ export function CreditHistoryPanel({
                             {(loan.overdueInstallments ?? 0) > 0 && (
                               <StatusBadge status="OVERDUE" />
                             )}
-                            <StatusBadge status={loan.status} showSteady />
+                            <StatusBadge status={loan.status} />
                           </div>
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-[#94A3B8] sm:grid-cols-4">
@@ -664,7 +664,7 @@ export function CreditHistoryPanel({
                           <span className="font-semibold text-[#F8FAFC]">
                             {acc.creditAccountNumber} ({acc.currency})
                           </span>
-                          <StatusBadge status={acc.status} showSteady />
+                          <StatusBadge status={acc.status} />
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-[#94A3B8] sm:grid-cols-3">
                           <div>
@@ -861,7 +861,7 @@ export function CashFlowPanel({
                     <span className="font-medium text-[#F8FAFC]">
                       {selectedAccount.accountNumber} ({selectedAccount.currency})
                     </span>
-                    <StatusBadge status={selectedAccount.status} showSteady />
+                    <StatusBadge status={selectedAccount.status} />
                     {openedMonthLabel && (
                       <span className="text-[#94A3B8]">
                         · Opened in {openedMonthLabel}

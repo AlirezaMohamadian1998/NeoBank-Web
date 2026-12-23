@@ -21,6 +21,9 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status, showSteady = false, className }: StatusBadgeProps) {
+  if (status === 'ACTIVE') {
+    return null;
+  }
   const meta = getStatusMeta(status);
   if (!meta.showBadge && !showSteady) {
     return null;

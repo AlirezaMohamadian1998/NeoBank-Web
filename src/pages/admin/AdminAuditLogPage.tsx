@@ -159,8 +159,8 @@ export function AdminAuditLogPage() {
                 setPage(0);
               }}
             />
-            <div className="flex gap-2">
-              <Button type="submit" variant="outline" size="sm" className="flex-1">
+            <div className="flex items-end gap-2">
+              <Button type="submit" variant="outline" className="flex-1">
                 Filter
               </Button>
               {(appliedCustomerRef ||
@@ -171,7 +171,6 @@ export function AdminAuditLogPage() {
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
                   onClick={() => {
                     setCustomerRefInput('');
                     setAdminEmailInput('');

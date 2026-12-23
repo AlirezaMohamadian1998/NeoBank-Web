@@ -184,13 +184,12 @@ export function AdminOperationsPage() {
 
         <Button
           variant="outline"
-          size="sm"
           onClick={handleRefreshAll}
           disabled={isRefreshing}
           className="shrink-0 self-start sm:self-center"
         >
           <RefreshCw
-            className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+            className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
           {isRefreshing ? 'Refreshing...' : 'Refresh'}

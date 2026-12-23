@@ -510,7 +510,7 @@ export function AdminCustomerDetailPage() {
                               {acc.currency}
                             </TableCell>
                             <TableCell>
-                              <StatusBadge status={acc.status} showSteady />
+                              <StatusBadge status={acc.status} />
                             </TableCell>
                             <TableCell className="text-right font-semibold tabular-nums">
                               {formatCurrency(
@@ -788,7 +788,7 @@ export function AdminCustomerDetailPage() {
                                 {c.fundingAccountNumber}
                               </TableCell>
                               <TableCell>
-                                <StatusBadge status={c.status} showSteady />
+                                <StatusBadge status={c.status} />
                               </TableCell>
                             </TableRow>
                           ))}
@@ -838,7 +838,7 @@ export function AdminCustomerDetailPage() {
                                 {c.creditAccountNumber}
                               </TableCell>
                               <TableCell>
-                                <StatusBadge status={c.status} showSteady />
+                                <StatusBadge status={c.status} />
                               </TableCell>
                             </TableRow>
                           ))}
@@ -1211,17 +1211,16 @@ export function AdminCustomerDetailPage() {
                           <Button
                             type="button"
                             variant="outline"
-                            size="sm"
                             onClick={resetTxFilters}
                           >
                             <RotateCcw
-                              className="h-3.5 w-3.5"
+                              className="h-4 w-4"
                               aria-hidden="true"
                             />
                             Reset
                           </Button>
                         )}
-                        <Button type="submit" size="sm">
+                        <Button type="submit">
                           Apply
                         </Button>
                       </div>

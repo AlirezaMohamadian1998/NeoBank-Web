@@ -182,7 +182,7 @@ export function AdminApplicationsPage() {
           />
         </div>
 
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="outline">
           Apply
         </Button>
 
@@ -192,7 +192,6 @@ export function AdminApplicationsPage() {
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             onClick={() => {
               setStatusFilter('PENDING');
               setKindFilter('ALL');

@@ -209,12 +209,11 @@ export function MerchantPage() {
         </div>
 
         <Button
-          size="sm"
           disabled={activeCardOptions.length === 0}
           onClick={() => setSimulatePurchaseOpen(true)}
           className="shrink-0 self-start sm:self-center"
         >
-          <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
           Simulate purchase
         </Button>
       </div>
