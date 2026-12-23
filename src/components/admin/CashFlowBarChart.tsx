@@ -21,6 +21,19 @@ interface CashFlowBarChartProps {
   onSelectMonth: (month: string) => void;
 }
 
+function extractMonth(entry: unknown): string | undefined {
+  if (!entry || typeof entry !== 'object') return undefined;
+  const record = entry as {
+    month?: unknown;
+    payload?: { month?: unknown };
+  };
+  if (typeof record.month === 'string' && record.month) return record.month;
+  if (typeof record.payload?.month === 'string' && record.payload.month) {
+    return record.payload.month;
+  }
+  return undefined;
+}
+
 export default function CashFlowBarChart({
   data,
   currency,
@@ -31,6 +44,8 @@ export default function CashFlowBarChart({
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={data}
+          barGap={6}
+          barCategoryGap="24%"
           margin={{ top: 6, right: 6, left: -12, bottom: 0 }}
         >
           <CartesianGrid
@@ -43,6 +58,7 @@ export default function CashFlowBarChart({
             tick={{ fill: '#94A3B8', fontSize: 12 }}
             axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
             tickLine={false}
+            minTickGap={16}
           />
           <YAxis
             tick={{ fill: '#94A3B8', fontSize: 12 }}
@@ -66,10 +82,11 @@ export default function CashFlowBarChart({
             dataKey="moneyIn"
             name="moneyIn"
             fill="#10B981"
+            maxBarSize={32}
             radius={[3, 3, 0, 0]}
             cursor="pointer"
             onClick={(entry) => {
-              const month = (entry as { month?: string })?.month;
+              const month = extractMonth(entry);
               if (month) onSelectMonth(month);
             }}
           />
@@ -77,10 +94,11 @@ export default function CashFlowBarChart({
             dataKey="moneyOut"
             name="moneyOut"
             fill="#64748B"
+            maxBarSize={32}
             radius={[3, 3, 0, 0]}
             cursor="pointer"
             onClick={(entry) => {
-              const month = (entry as { month?: string })?.month;
+              const month = extractMonth(entry);
               if (month) onSelectMonth(month);
             }}
           />

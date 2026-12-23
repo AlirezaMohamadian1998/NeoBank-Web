@@ -2148,6 +2148,7 @@ export interface paths {
          *
          *     - Transfers between the customer's own Deposit Accounts are left out, so moving money to savings isn't counted twice.
          *     - Everything else counts: Loan payouts and Collections, credit card Repayments, card spending, interest and fees.
+         *     - An account opened during these months starts at its opening month, so it has fewer months.
          *     - For the transactions behind a month, list the customer's transactions with the account and dates as filters.
          */
         get: operations["getCashFlow"];
@@ -3911,7 +3912,7 @@ export interface components {
         /** @description Pays money into a Deposit Account. */
         DepositRequest: {
             /**
-             * @description The amount, in `requestedCurrency`, with at most 2 decimals.
+             * @description The amount, in `requestedCurrency`, with at most 2 decimals and at most 10,000,000.00.
              * @example 250
              */
             amount: number;
@@ -6051,7 +6052,7 @@ export interface components {
              * @example 1250
              */
             balance?: number;
-            /** @description The last 12 calendar months and the current one so far, oldest first; a month without activity shows 0.00. */
+            /** @description The last 12 calendar months and the current one so far, oldest first. An account opened later starts at its opening month. A month without activity shows 0.00. */
             months?: components["schemas"]["MonthlyCashFlowResponse"][];
         };
         /** @description The money that came into and went out of a Deposit Account in one calendar month, in UTC. */

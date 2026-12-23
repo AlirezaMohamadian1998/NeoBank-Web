@@ -46,9 +46,14 @@ const CashFlowBarChart = lazy(() => import('./CashFlowBarChart'));
 
 const INSPECTOR_PAGE_SIZE = 12;
 
-function getUtcMonthBounds(
-  monthStr: string,
-): { dateFrom: string; dateTo: string } | null {
+const UTC_MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+function parseYearMonth(monthStr?: string): { year: number; month: number } | null {
+  if (!monthStr) return null;
   const match = /^(\d{4})-(\d{2})$/.exec(monthStr.trim());
   if (!match) return null;
   const year = Number(match[1]);
@@ -56,6 +61,23 @@ function getUtcMonthBounds(
   if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
     return null;
   }
+  return { year, month };
+}
+
+function formatYearMonthUtc(monthStr?: string): string | null {
+  const parsed = parseYearMonth(monthStr);
+  if (!parsed) return null;
+  return UTC_MONTH_YEAR_FORMATTER.format(
+    new Date(Date.UTC(parsed.year, parsed.month - 1, 1)),
+  );
+}
+
+function getUtcMonthBounds(
+  monthStr: string,
+): { dateFrom: string; dateTo: string } | null {
+  const parsed = parseYearMonth(monthStr);
+  if (!parsed) return null;
+  const { year, month } = parsed;
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const mm = String(month).padStart(2, '0');
   const dd = String(lastDay).padStart(2, '0');
@@ -733,7 +755,7 @@ export function CreditHistoryPanel({
   );
 }
 
-/* ─── 12-Month Cash Flow Panel ─────────────────────────────────────────────── */
+/* ─── Cash Flow Panel (last 12 months + current, or since opening) ────────── */
 
 export function CashFlowPanel({
   customerReference,
@@ -745,6 +767,10 @@ export function CashFlowPanel({
   const navigate = useNavigate();
   const [selectedAccountIdx, setSelectedAccountIdx] = useState(0);
 
+  useEffect(() => {
+    setSelectedAccountIdx(0);
+  }, [customerReference]);
+
   const query = useQuery({
     queryKey: ['admin', 'customers', customerReference, 'cash-flow'],
     queryFn: () => adminApi.getCustomerCashFlow(customerReference),
@@ -754,11 +780,16 @@ export function CashFlowPanel({
   const accounts: AccountCashFlowResponse[] = query.data ?? [];
   const safeIdx = Math.min(selectedAccountIdx, Math.max(0, accounts.length - 1));
   const selectedAccount = accounts[safeIdx];
-  const chartData = (selectedAccount?.months ?? []).map((m) => ({
+  const rawMonths = selectedAccount?.months ?? [];
+  const chartData = rawMonths.map((m) => ({
     month: m.month ?? '',
     moneyIn: m.moneyIn ?? 0,
     moneyOut: m.moneyOut ?? 0,
   }));
+  const openedMonthLabel =
+    rawMonths.length > 0 && rawMonths.length < 13
+      ? formatYearMonthUtc(rawMonths[0]?.month)
+      : null;
 
   const handleMonthDrilldown = (monthStr: string) => {
     const href = buildMonthTransactionsHref(
@@ -776,7 +807,7 @@ export function CashFlowPanel({
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <TrendingUp className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
-          12-month cash flow
+          Cash flow, last 12 months
         </CardTitle>
         <CardDescription className="text-xs">
           Monthly inflows and outflows per deposit account (never summed across
@@ -826,11 +857,16 @@ export function CashFlowPanel({
             {selectedAccount && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#161F31] px-3.5 py-2.5 text-xs tabular-nums">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-medium text-[#F8FAFC]">
                       {selectedAccount.accountNumber} ({selectedAccount.currency})
                     </span>
                     <StatusBadge status={selectedAccount.status} showSteady />
+                    {openedMonthLabel && (
+                      <span className="text-[#94A3B8]">
+                        · Opened in {openedMonthLabel}
+                      </span>
+                    )}
                   </div>
                   <span className="text-[#94A3B8]">
                     Balance:{' '}
