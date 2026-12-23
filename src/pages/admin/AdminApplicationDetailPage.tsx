@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -48,6 +48,7 @@ export function AdminApplicationDetailPage() {
   const [autoDeclinedNotice, setAutoDeclinedNotice] = useState<string | null>(
     null,
   );
+  const prefilledAppRef = useRef<string | null>(null);
 
   const appQuery = useQuery({
     queryKey: ['admin', 'applications', applicationReference],
@@ -57,23 +58,26 @@ export function AdminApplicationDetailPage() {
 
   const app = appQuery.data;
 
-  // Pre-fill suggested or requested credit limit once loaded
+  // Pre-fill suggested or requested credit limit once per application
   useEffect(() => {
-    if (!app) return;
+    if (!app?.applicationReference) return;
+    if (prefilledAppRef.current === app.applicationReference) return;
+    prefilledAppRef.current = app.applicationReference;
+
     if (
       app.kind === 'CREDIT_CARD' &&
-      app.suggestedCreditLimit !== undefined &&
-      creditLimitInput === ''
+      app.suggestedCreditLimit !== undefined
     ) {
       setCreditLimitInput(String(app.suggestedCreditLimit));
     } else if (
       app.kind === 'CREDIT_LIMIT_INCREASE' &&
-      app.creditLimitIncrease?.requestedCreditLimit !== undefined &&
-      creditLimitInput === ''
+      app.creditLimitIncrease?.requestedCreditLimit !== undefined
     ) {
       setCreditLimitInput(String(app.creditLimitIncrease.requestedCreditLimit));
+    } else {
+      setCreditLimitInput('');
     }
-  }, [app, creditLimitInput]);
+  }, [app]);
 
   const approveMutation = useMutation({
     mutationFn: () => {
