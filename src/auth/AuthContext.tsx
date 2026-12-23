@@ -50,9 +50,13 @@ interface AuthContextValue {
   customer: CustomerResponse | null;
   adminEmail: string | null;
   isLoading: boolean;
+  isSessionError: boolean;
+  isRetryingSession: boolean;
+  sessionError: unknown;
   isAuthenticated: boolean;
   isCustomer: boolean;
   isAdmin: boolean;
+  retrySessionCheck: () => Promise<void>;
   refreshCustomer: () => Promise<void>;
   signInAsAdmin: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -64,7 +68,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data, isLoading } = useQuery<AuthSessionState>({
+  const {
+    data,
+    isLoading,
+    isError,
+    isFetching,
+    error,
+    refetch,
+  } = useQuery<AuthSessionState>({
     queryKey: AUTH_ME_QUERY_KEY,
     queryFn: async () => {
       if (isAdminOrigin) {
@@ -111,9 +122,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               customer: null,
               adminEmail: readStoredAdminEmail(),
             };
-          } catch {
-            writeStoredAdminEmail(null);
-            return EMPTY_SESSION;
+          } catch (outboxErr) {
+            if (
+              isApiError(outboxErr) &&
+              (outboxErr.status === 401 || outboxErr.status === 403)
+            ) {
+              writeStoredAdminEmail(null);
+              return EMPTY_SESSION;
+            }
+            throw outboxErr;
           }
         }
         throw err;
@@ -122,6 +139,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     staleTime: 60_000,
     retry: false,
   });
+
+  const retrySessionCheck = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   const session = data ?? EMPTY_SESSION;
 
@@ -205,9 +226,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         customer: session.customer,
         adminEmail: session.adminEmail,
         isLoading,
+        isSessionError: isError,
+        isRetryingSession: isFetching,
+        sessionError: error,
         isAuthenticated,
         isCustomer,
         isAdmin,
+        retrySessionCheck,
         refreshCustomer,
         signInAsAdmin,
         signOut,
