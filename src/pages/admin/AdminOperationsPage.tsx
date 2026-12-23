@@ -292,15 +292,7 @@ export function AdminOperationsPage() {
                 <div>
                   <p className="text-[#94A3B8]">Git commit</p>
                   <p className="mt-0.5 font-mono text-[#F8FAFC]">
-                    {infoQuery.data?.git?.commit?.id
-                      ? infoQuery.data.git.commit.id.slice(0, 10)
-                      : '—'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[#94A3B8]">Branch</p>
-                  <p className="mt-0.5 font-mono text-[#F8FAFC]">
-                    {infoQuery.data?.git?.branch ?? '—'}
+                    {infoQuery.data?.['git-commit']?.slice(0, 7) ?? '—'}
                   </p>
                 </div>
               </div>

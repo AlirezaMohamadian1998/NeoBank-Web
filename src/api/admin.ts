@@ -71,13 +71,7 @@ export interface ActuatorInfoResponse {
     time?: string;
     group?: string;
   };
-  git?: {
-    branch?: string;
-    commit?: {
-      id?: string;
-      time?: string;
-    };
-  };
+  'git-commit'?: string;
   [key: string]: unknown;
 }
 
