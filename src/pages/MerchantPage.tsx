@@ -352,6 +352,7 @@ export function MerchantPage() {
             {merchantAuthorizations.map((item) => {
               const isAuthorized = item.status === 'AUTHORIZED';
               const isCaptured = item.status === 'CAPTURED';
+              const isReleased = item.status === 'RELEASED';
               const rowAccount = item.merchantAccountNumber
                 ? accountByNumber.get(item.merchantAccountNumber)
                 : undefined;
@@ -409,8 +410,13 @@ export function MerchantPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-                    <p className="text-sm font-semibold tabular-nums text-[#10B981]">
-                      +{formatCurrency(item.amount, item.currency)}
+                    <p
+                      className={`text-sm font-semibold tabular-nums ${
+                        isReleased ? 'text-[#94A3B8]' : 'text-[#10B981]'
+                      }`}
+                    >
+                      {isReleased ? '' : '+'}
+                      {formatCurrency(item.amount, item.currency)}
                     </p>
 
                     {isAuthorized && canMutateRow && (

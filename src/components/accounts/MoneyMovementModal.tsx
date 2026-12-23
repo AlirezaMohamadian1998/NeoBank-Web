@@ -144,6 +144,8 @@ export function MoneyMovementModal({
 
     if (!open) {
       if (wasOpen) {
+        setAccountNumber('');
+        setDestinationAccountNumber('');
         setAmount('');
         setNote('');
         setFxLock(null);
@@ -155,21 +157,37 @@ export function MoneyMovementModal({
     }
 
     if (!wasOpen) {
+      const explicitDefault = defaultAccountNumber
+        ? activeAccounts.find((a) => a.accountNumber === defaultAccountNumber)
+        : undefined;
       const initialAccount =
-        activeAccounts.find((a) => a.accountNumber === defaultAccountNumber) ??
-        activeAccounts[0];
+        explicitDefault ??
+        (activeAccounts.length === 1 ? activeAccounts[0] : undefined);
+
       if (initialAccount?.accountNumber) {
         setAccountNumber(initialAccount.accountNumber);
         if (initialAccount.currency) {
           setCurrency(initialAccount.currency as CurrencyCode);
         }
+      } else {
+        setAccountNumber('');
+        setCurrency((activeAccounts[0]?.currency as CurrencyCode) || 'USD');
       }
-      const otherOwn = activeAccounts.filter(
-        (a) => a.accountNumber !== initialAccount?.accountNumber,
-      );
-      if (otherOwn.length > 0) {
+
+      const canTransferToOwn = activeAccounts.length > 1;
+      const otherOwn = initialAccount?.accountNumber
+        ? activeAccounts.filter(
+            (a) => a.accountNumber !== initialAccount.accountNumber,
+          )
+        : activeAccounts;
+
+      if (canTransferToOwn) {
         setDestinationMode('own');
-        setDestinationAccountNumber(otherOwn[0].accountNumber ?? '');
+        setDestinationAccountNumber(
+          initialAccount?.accountNumber && otherOwn.length === 1
+            ? (otherOwn[0].accountNumber ?? '')
+            : '',
+        );
       } else {
         setDestinationMode('external');
         setDestinationAccountNumber('');
@@ -272,6 +290,14 @@ export function MoneyMovementModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!accountNumber) return;
+    if (
+      kind === 'transfer' &&
+      (!destinationAccountNumber.trim() ||
+        destinationAccountNumber.trim() === accountNumber)
+    ) {
+      return;
+    }
     submitMutation.mutate();
   };
 
@@ -300,16 +326,20 @@ export function MoneyMovementModal({
                 const acc = activeAccounts.find((a) => a.accountNumber === val);
                 if (acc?.currency) setCurrency(acc.currency as CurrencyCode);
                 if (val === destinationAccountNumber) {
-                  const nextDest = activeAccounts.find(
+                  const remainingOwn = activeAccounts.filter(
                     (a) => a.accountNumber !== val,
                   );
-                  setDestinationAccountNumber(nextDest?.accountNumber ?? '');
+                  setDestinationAccountNumber(
+                    destinationMode === 'own' && remainingOwn.length === 1
+                      ? (remainingOwn[0].accountNumber ?? '')
+                      : '',
+                  );
                 }
               }}
               disabled={locked}
             >
               <SelectTrigger id="mm-account">
-                <SelectValue placeholder="Select an account" />
+                <SelectValue placeholder="Select an account..." />
               </SelectTrigger>
               <SelectContent>
                 {activeAccounts.map((acc) => (
@@ -324,17 +354,20 @@ export function MoneyMovementModal({
 
           {kind === 'transfer' && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="mm-destination">To account</Label>
-                {ownDestinationOptions.length > 0 && (
+                {activeAccounts.length > 1 && (
                   <button
                     type="button"
                     disabled={locked}
                     onClick={() => {
                       const nextMode = destinationMode === 'own' ? 'external' : 'own';
                       setDestinationMode(nextMode);
+                      setManualExternalFx(false);
                       setDestinationAccountNumber(
-                        nextMode === 'own'
+                        nextMode === 'own' &&
+                          Boolean(accountNumber) &&
+                          ownDestinationOptions.length === 1
                           ? (ownDestinationOptions[0]?.accountNumber ?? '')
                           : '',
                       );
@@ -348,14 +381,14 @@ export function MoneyMovementModal({
                 )}
               </div>
 
-              {destinationMode === 'own' && ownDestinationOptions.length > 0 ? (
+              {destinationMode === 'own' && activeAccounts.length > 1 ? (
                 <Select
                   value={destinationAccountNumber}
                   onValueChange={setDestinationAccountNumber}
                   disabled={locked}
                 >
                   <SelectTrigger id="mm-destination">
-                    <SelectValue placeholder="Select destination account" />
+                    <SelectValue placeholder="Select destination account..." />
                   </SelectTrigger>
                   <SelectContent>
                     {ownDestinationOptions.map((acc) => (
@@ -551,7 +584,10 @@ export function MoneyMovementModal({
                 submitMutation.isPending ||
                 !accountNumber ||
                 !amount ||
-                (kind === 'transfer' && !destinationAccountNumber.trim()) ||
+                !(Number(amount) > 0) ||
+                (kind === 'transfer' &&
+                  (!destinationAccountNumber.trim() ||
+                    destinationAccountNumber.trim() === accountNumber)) ||
                 (!locked && needsFx && (!fxLock || fxExpired || fxMutation.isPending))
               }
             >

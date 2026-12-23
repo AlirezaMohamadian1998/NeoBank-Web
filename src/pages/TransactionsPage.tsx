@@ -600,6 +600,7 @@ export function TransactionsPage() {
                 {pendingHolds.map((item) => {
                   const isAuthorized = item.status === 'AUTHORIZED';
                   const isCaptured = item.status === 'CAPTURED';
+                  const isReleased = item.status === 'RELEASED';
                   const debitItem = item as {
                     cardReference?: string;
                     heldAmount?: number;
@@ -681,8 +682,12 @@ export function TransactionsPage() {
                       </div>
 
                       <div className="text-left sm:text-right tabular-nums shrink-0">
-                        <p className="text-sm font-semibold text-[#F8FAFC]">
-                          −
+                        <p
+                          className={`text-sm font-semibold ${
+                            isReleased ? 'text-[#94A3B8]' : 'text-[#F8FAFC]'
+                          }`}
+                        >
+                          {isReleased ? '' : '−'}
                           {formatCurrency(
                             debitItem.heldAmount ?? item.amount,
                             debitItem.heldCurrency ?? item.currency,
