@@ -107,3 +107,15 @@ export function formatAccountNumber(accountNumber: string | null | undefined): s
   if (!accountNumber) return '—';
   return accountNumber;
 }
+
+/**
+ * Converts a YYYY-MM-DD date input to a UTC ISO instant (start or end of day),
+ * clamped to the current time so APIs that reject future instants succeed.
+ */
+export function buildPastInstant(dateStr: string, endOfDay: boolean): string {
+  const candidate = new Date(
+    `${dateStr}T${endOfDay ? '23:59:59' : '00:00:00'}Z`,
+  );
+  const now = new Date();
+  return (candidate > now ? now : candidate).toISOString();
+}

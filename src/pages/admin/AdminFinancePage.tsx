@@ -12,7 +12,12 @@ import {
   type InternalAccountResponse,
   type MoneySummaryResponse,
 } from '@/api/admin';
-import { CURRENCIES, formatCurrency, formatTimestamp } from '@/lib/format';
+import {
+  buildPastInstant,
+  CURRENCIES,
+  formatCurrency,
+  formatTimestamp,
+} from '@/lib/format';
 import {
   getInternalAccountPurposeLabel,
   getTransactionTypeLabel,
@@ -64,14 +69,6 @@ const ENTRIES_PAGE_SIZE = 20;
 
 function toDateInputValue(date: Date): string {
   return date.toISOString().slice(0, 10);
-}
-
-function buildPastInstant(dateStr: string, endOfDay: boolean): string {
-  const candidate = new Date(
-    `${dateStr}T${endOfDay ? '23:59:59' : '00:00:00'}Z`,
-  );
-  const now = new Date();
-  return (candidate > now ? now : candidate).toISOString();
 }
 
 export function AdminFinancePage() {

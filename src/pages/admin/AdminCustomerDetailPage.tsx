@@ -16,6 +16,7 @@ import {
 import { adminApi } from '@/api/admin';
 import type { CreditStatementResponse } from '@/api/creditAccounts';
 import {
+  buildPastInstant,
   CURRENCIES,
   formatCurrency,
   formatDateOnly,
@@ -86,14 +87,6 @@ function parseTabParam(raw: string | null): InspectorTab {
     return raw as InspectorTab;
   }
   return 'accounts';
-}
-
-function buildPastInstant(dateStr: string, endOfDay: boolean): string {
-  const candidate = new Date(
-    `${dateStr}T${endOfDay ? '23:59:59' : '00:00:00'}Z`,
-  );
-  const now = new Date();
-  return (candidate > now ? now : candidate).toISOString();
 }
 
 export function AdminCustomerDetailPage() {

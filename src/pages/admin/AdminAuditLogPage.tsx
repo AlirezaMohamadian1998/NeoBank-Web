@@ -14,7 +14,7 @@ import {
   parseAuditDetails,
   type AuditEventResponse,
 } from '@/api/audit';
-import { formatTimestamp } from '@/lib/format';
+import { buildPastInstant, formatTimestamp } from '@/lib/format';
 import {
   AUDIT_EVENT_TYPE_LABELS,
   getAuditEventTypeLabel,
@@ -35,14 +35,6 @@ import { EmptyState } from '@/components/EmptyState';
 import { RetryCountdownAlert } from '@/components/RetryCountdownAlert';
 
 const PAGE_SIZE = 20;
-
-function buildPastInstant(dateStr: string, endOfDay: boolean): string {
-  const candidate = new Date(
-    `${dateStr}T${endOfDay ? '23:59:59' : '00:00:00'}Z`,
-  );
-  const now = new Date();
-  return (candidate > now ? now : candidate).toISOString();
-}
 
 export function AdminAuditLogPage() {
   const [customerRefInput, setCustomerRefInput] = useState('');

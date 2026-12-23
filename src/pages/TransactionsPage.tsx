@@ -18,6 +18,7 @@ import {
   type TransactionHistoryItem,
 } from '@/api/transactions';
 import {
+  buildPastInstant,
   CURRENCIES,
   formatCurrency,
   formatShortDate,
@@ -48,6 +49,14 @@ import { TransactionRow } from '@/components/TransactionRow';
 import { TransactionDetailDrawer } from '@/components/transactions/TransactionDetailDrawer';
 
 const PAGE_SIZE = 20;
+
+function buildPastEndOfDayInstant(dateStr: string): string | undefined {
+  const candidate = new Date(`${dateStr}T23:59:59Z`);
+  if (candidate > new Date()) {
+    return undefined;
+  }
+  return candidate.toISOString();
+}
 
 export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -86,15 +95,15 @@ export function TransactionsPage() {
     queryFn: accountsApi.list,
   });
 
-  const filterParams = useMemo(
+  const filterKey = useMemo(
     () => ({
       accountNumber: accountNumber === 'ALL' ? undefined : accountNumber,
       type: type === 'ALL' ? undefined : type,
       direction: direction === 'ALL' ? undefined : direction,
       requestedCurrency:
         requestedCurrency === 'ALL' ? undefined : requestedCurrency,
-      dateFrom: dateFrom ? `${dateFrom}T00:00:00Z` : undefined,
-      dateTo: dateTo ? `${dateTo}T23:59:59Z` : undefined,
+      dateFrom: dateFrom || undefined,
+      dateTo: dateTo || undefined,
       appliedMin: appliedMin !== '' ? Number(appliedMin) : undefined,
       appliedMax: appliedMax !== '' ? Number(appliedMax) : undefined,
       page,
@@ -115,8 +124,17 @@ export function TransactionsPage() {
   );
 
   const txQuery = useQuery({
-    queryKey: ['transactions', 'list', filterParams],
-    queryFn: () => transactionsApi.list(filterParams),
+    queryKey: ['transactions', 'list', filterKey],
+    queryFn: () =>
+      transactionsApi.list({
+        ...filterKey,
+        dateFrom: filterKey.dateFrom
+          ? buildPastInstant(filterKey.dateFrom, false)
+          : undefined,
+        dateTo: filterKey.dateTo
+          ? buildPastEndOfDayInstant(filterKey.dateTo)
+          : undefined,
+      }),
   });
 
   const pendingHoldsQuery = useQuery({
