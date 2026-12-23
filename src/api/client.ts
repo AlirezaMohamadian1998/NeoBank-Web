@@ -194,20 +194,32 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
     problem = null;
   }
 
+  const status = problem?.status ?? response.status;
+  const isServerError = status >= 500;
+
+  const fallbackTitle = isServerError
+    ? 'Server error'
+    : status === 429
+      ? 'Too many requests'
+      : 'Request failed';
+
+  const fallbackDetail =
+    status === 429
+      ? 'Too many requests. Please wait a moment and try again.'
+      : status === 503
+        ? 'The server is temporarily unavailable. Please try again in a moment.'
+        : isServerError
+          ? 'The server could not finish your request right now. Please try again in a moment.'
+          : 'Something went wrong. Please try again.';
+
   return new ApiError({
-    status: problem?.status ?? response.status,
-    title: problem?.title ?? response.statusText ?? 'Request failed',
-    detail:
-      problem?.detail ??
-      (response.status === 429
-        ? 'Too many requests. Please wait a moment and try again.'
-        : response.status === 503
-          ? 'Service temporarily unavailable. Please try again.'
-          : response.statusText || 'Something went wrong.'),
+    status,
+    title: problem?.title || fallbackTitle,
+    detail: problem?.detail || fallbackDetail,
     errors: problem?.errors ?? {},
     retryAfterSeconds,
     isNetworkError: false,
-    isUncertain: response.status === 503 && retryAfterSeconds !== undefined,
+    isUncertain: isServerError,
   });
 }
 
@@ -281,9 +293,6 @@ export async function apiRequest<T = void>(
         await sleep(delayMs);
         return execute(1);
       }
-      if (!ACTIVITY_EXCLUDED_PATHS.has(path)) {
-        notifyApiActivity();
-      }
       throw await parseErrorResponse(response);
     }
 
@@ -295,7 +304,7 @@ export async function apiRequest<T = void>(
       throw apiErr;
     }
 
-    if (!ACTIVITY_EXCLUDED_PATHS.has(path)) {
+    if (response.status < 500 && !ACTIVITY_EXCLUDED_PATHS.has(path)) {
       notifyApiActivity();
     }
 

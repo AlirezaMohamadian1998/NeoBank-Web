@@ -69,7 +69,11 @@ export function RetryCountdownAlert({
     return (
       <Alert variant="warning">
         <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-        <AlertTitle>Connection interrupted</AlertTitle>
+        <AlertTitle>
+          {apiError && !apiError.isNetworkError
+            ? 'Request could not be confirmed'
+            : 'Connection interrupted'}
+        </AlertTitle>
         <AlertDescription className="space-y-1">
           <p>
             {apiError?.detail ||
