@@ -46,7 +46,7 @@ NeoBank Web is a single-page application driven by NeoBank's OpenAPI 3 specifica
 
 ### Transactions, Card Authorizations, In-App Inbox & Merchant Console
 - **Transactions & Card Authorizations (`/transactions`):** Filterable, server-paginated transaction history (with a collapsible **Filters** toggle and active-count badge on mobile, open/closed account status dots, and `TransactionDetailDrawer`), paired with a server-paginated **Card authorizations** tab (`?tab=holds`, 20 per page) showing cardholder `DEBIT` authorizations, card status dots, `purchaseRefunded` badges, muted unsigned `RELEASED`/`EXPIRED` amounts, plain-date expiry, and keyboard-accessible rows opening `AuthorizationDetailDrawer` (with clickable purchase links into `TransactionDetailDrawer`).
-- **In-App Notifications Inbox (`/inbox`):** Unread badge in the sidebar and mobile header (zero background polling), `All` / `Unread` filter buttons, per-item mark read and **Mark all read**, UTC `dueDate` display, and keyboard-accessible deep-link navigation to `TransactionDetailDrawer`, `AuthorizationDetailDrawer` (with clickable `purchaseReference`), `StatementDetailDrawer`, or `/loans/:loanReference`.
+- **In-App Notifications & Inbox (`/inbox`):** Desktop bell button at the right end of the sidebar logo row (with a consistent `1–99` / `99+` unread badge, zero background polling) opening a click-only `@radix-ui/react-popover` panel with the latest 5 notifications, **Mark all read**, **See all** (`/inbox`), and keyboard-accessible in-place detail drawers (`TransactionDetailDrawer`, `AuthorizationDetailDrawer`, `StatementDetailDrawer`) or `/loans/:loanReference` deep links. On phones (`< md`), the top-bar bell links directly to `/inbox` with no popover panel, while `/inbox` provides full pagination, `All` / `Unread` filtering, per-item mark read, **Mark all read**, and UTC `dueDate` display.
 - **Merchant Console (`/merchant`):** Incoming `CREDIT` authorizations (20/page) showing each row's `merchantAccountNumber` and open/closed status, muted unsigned `RELEASED`/`EXPIRED` amounts, a `purchaseRefunded` filter for captured sales, direct `Capture` / `Release` / `Refund` actions (hidden on closed accounts), and the **Simulate purchase** modal.
 
 ### Admin Console (`/admin/*`)
@@ -101,6 +101,7 @@ neobank-web/
     │   ├── admin/                   # AdminShell, UnderwritingPanels, CashFlowBarChart,
     │   │                            # JobRunHistoryChart, BankTransactionDrawer
     │   ├── cards/                   # Virtual card art, panels, modals, auth & statement drawers
+    │   ├── inbox/                   # Shared notification helpers/drawers & desktop popover panel
     │   ├── landing/                 # HeroCardStage, InteractivePlayground, ArchitectureShowcase,
     │   │                            # SpotlightBento, EngineeringProof
     │   ├── loans/                   # Loan apply/preview, repayment, payoff modals & indicators
