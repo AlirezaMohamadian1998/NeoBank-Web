@@ -52,6 +52,13 @@ export function ReleaseAuthorizationModal({
     },
   });
 
+  const { reset: resetReleaseMutation } = mutation;
+  useEffect(() => {
+    if (!open) {
+      resetReleaseMutation();
+    }
+  }, [open, resetReleaseMutation]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     mutation.mutate();
@@ -160,6 +167,13 @@ export function RefundPurchaseModal({
       idempotency.handleError(err);
     },
   });
+
+  const { reset: resetRefundMutation } = mutation;
+  useEffect(() => {
+    if (!open) {
+      resetRefundMutation();
+    }
+  }, [open, resetRefundMutation]);
 
   const locked = idempotency.hasUncertainFailure;
 

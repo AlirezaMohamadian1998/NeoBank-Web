@@ -170,7 +170,11 @@ export function AdminApplicationDetailPage() {
           </div>
         </div>
       ) : appQuery.isError ? (
-        <RetryCountdownAlert error={appQuery.error} />
+        <RetryCountdownAlert
+          error={appQuery.error}
+          onRetry={() => void appQuery.refetch()}
+          isRetrying={appQuery.isFetching}
+        />
       ) : app ? (
         <>
           {/* Application header */}

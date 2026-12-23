@@ -146,6 +146,15 @@ export function CloseAccountModal({
     },
   });
 
+  const { reset: resetCloseMutation } = closeMutation;
+  const { reset: resetFxMutation } = fxMutation;
+  useEffect(() => {
+    if (!open) {
+      resetCloseMutation();
+      resetFxMutation();
+    }
+  }, [open, resetCloseMutation, resetFxMutation]);
+
   const fieldErrors = isApiError(closeMutation.error)
     ? closeMutation.error.errors
     : {};

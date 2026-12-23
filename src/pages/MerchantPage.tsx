@@ -337,7 +337,11 @@ export function MerchantPage() {
           <Skeleton className="h-20 w-full rounded-xl" />
         </div>
       ) : merchantAuthorizationsQuery.isError ? (
-        <RetryCountdownAlert error={merchantAuthorizationsQuery.error} />
+        <RetryCountdownAlert
+          error={merchantAuthorizationsQuery.error}
+          onRetry={() => void merchantAuthorizationsQuery.refetch()}
+          isRetrying={merchantAuthorizationsQuery.isFetching}
+        />
       ) : merchantAuthorizations.length === 0 ? (
         <EmptyState
           icon={<Store className="h-5 w-5" />}

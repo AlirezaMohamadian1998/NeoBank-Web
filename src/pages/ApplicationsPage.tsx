@@ -180,7 +180,11 @@ export function ApplicationsPage() {
           <Skeleton className="h-32 w-full rounded-xl" />
         </div>
       ) : applicationsQuery.isError ? (
-        <RetryCountdownAlert error={applicationsQuery.error} />
+        <RetryCountdownAlert
+          error={applicationsQuery.error}
+          onRetry={() => void applicationsQuery.refetch()}
+          isRetrying={applicationsQuery.isFetching}
+        />
       ) : items.length === 0 ? (
         <EmptyState
           icon={<ClipboardList className="h-5 w-5" />}

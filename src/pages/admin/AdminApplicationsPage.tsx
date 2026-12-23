@@ -216,7 +216,11 @@ export function AdminApplicationsPage() {
           </div>
         ) : query.isError ? (
           <div className="p-6">
-            <RetryCountdownAlert error={query.error} />
+            <RetryCountdownAlert
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              isRetrying={query.isFetching}
+            />
           </div>
         ) : items.length === 0 ? (
           <div className="p-6">

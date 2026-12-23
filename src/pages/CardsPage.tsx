@@ -496,7 +496,11 @@ export function CardsPage() {
               <Skeleton className="h-80 w-full rounded-xl" />
             </div>
           ) : debitCardsQuery.isError ? (
-            <RetryCountdownAlert error={debitCardsQuery.error} />
+            <RetryCountdownAlert
+              error={debitCardsQuery.error}
+              onRetry={() => void debitCardsQuery.refetch()}
+              isRetrying={debitCardsQuery.isFetching}
+            />
           ) : activeDebitCards.length === 0 ? (
             <EmptyState
               icon={<CreditCard className="h-5 w-5" />}
@@ -660,7 +664,11 @@ export function CardsPage() {
               <Skeleton className="h-96 w-full rounded-xl" />
             </div>
           ) : creditCardsQuery.isError ? (
-            <RetryCountdownAlert error={creditCardsQuery.error} />
+            <RetryCountdownAlert
+              error={creditCardsQuery.error}
+              onRetry={() => void creditCardsQuery.refetch()}
+              isRetrying={creditCardsQuery.isFetching}
+            />
           ) : activeCreditCards.length === 0 ? (
             <EmptyState
               icon={<CreditCard className="h-5 w-5" />}
@@ -827,7 +835,10 @@ export function CardsPage() {
         open={issueDebitOpen}
         onOpenChange={(open) => {
           setIssueDebitOpen(open);
-          if (!open) debitIssueIdem.reset();
+          if (!open) {
+            debitIssueIdem.reset();
+            issueDebitMutation.reset();
+          }
         }}
       >
         <DialogContent>
@@ -899,6 +910,7 @@ export function CardsPage() {
           if (!open) {
             setSubmittedCreditApp(null);
             creditApplyIdem.reset();
+            applyCreditMutation.reset();
           }
         }}
       >
@@ -1005,7 +1017,11 @@ export function CardsPage() {
                 {creditCardTermsQuery.isLoading ? (
                   <Skeleton className="h-36 w-full rounded-lg" />
                 ) : creditCardTermsQuery.isError ? (
-                  <RetryCountdownAlert error={creditCardTermsQuery.error} />
+                  <RetryCountdownAlert
+                    error={creditCardTermsQuery.error}
+                    onRetry={() => void creditCardTermsQuery.refetch()}
+                    isRetrying={creditCardTermsQuery.isFetching}
+                  />
                 ) : selectedCreditCurrencyTerms ? (
                   <div className="rounded-lg border border-white/[0.08] bg-[#161F31] p-4 space-y-2 text-xs">
                     <p className="font-semibold uppercase tracking-wider text-[#94A3B8]">

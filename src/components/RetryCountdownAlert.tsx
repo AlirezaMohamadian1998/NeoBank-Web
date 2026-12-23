@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Clock } from 'lucide-react';
+import { AlertTriangle, Clock, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { isApiError } from '@/api/client';
 
 interface RetryCountdownAlertProps {
   error: unknown;
   hasUncertainFailure?: boolean;
   onCountdownEnd?: () => void;
+  /** Optional reload handler for read-only page/list/drawer queries (never pass on payment forms). */
+  onRetry?: () => void;
+  isRetrying?: boolean;
 }
 
 export function RetryCountdownAlert({
   error,
   hasUncertainFailure = false,
   onCountdownEnd,
+  onRetry,
+  isRetrying = false,
 }: RetryCountdownAlertProps) {
   const apiError = isApiError(error) ? error : null;
   const initialSeconds =
@@ -46,20 +52,44 @@ export function RetryCountdownAlert({
 
   if (!error && !hasUncertainFailure) return null;
 
+  const renderRetryButton = () => {
+    if (!onRetry) return null;
+    return (
+      <div className="mt-2.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onRetry}
+          disabled={isRetrying}
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${isRetrying ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
+          {isRetrying ? 'Trying again...' : 'Try again'}
+        </Button>
+      </div>
+    );
+  };
+
   if (apiError?.status === 429) {
     return (
       <Alert variant="warning">
         <Clock className="h-4 w-4" aria-hidden="true" />
         <AlertTitle>Too many attempts</AlertTitle>
         <AlertDescription>
-          {apiError.detail}{' '}
-          {countdown > 0 ? (
-            <span className="font-medium tabular-nums">
-              Try again in {countdown}s.
-            </span>
-          ) : (
-            <span className="font-medium">You can try again now.</span>
-          )}
+          <p>
+            {apiError.detail}{' '}
+            {countdown > 0 ? (
+              <span className="font-medium tabular-nums">
+                Try again in {countdown}s.
+              </span>
+            ) : (
+              <span className="font-medium">You can try again now.</span>
+            )}
+          </p>
+          {countdown <= 0 && renderRetryButton()}
         </AlertDescription>
       </Alert>
     );
@@ -103,7 +133,10 @@ export function RetryCountdownAlert({
       <Alert variant="destructive">
         <AlertTriangle className="h-4 w-4" aria-hidden="true" />
         <AlertTitle>{apiError.title}</AlertTitle>
-        <AlertDescription>{apiError.detail}</AlertDescription>
+        <AlertDescription>
+          <p>{apiError.detail}</p>
+          {renderRetryButton()}
+        </AlertDescription>
       </Alert>
     );
   }
@@ -113,7 +146,12 @@ export function RetryCountdownAlert({
       <AlertTriangle className="h-4 w-4" aria-hidden="true" />
       <AlertTitle>Something went wrong</AlertTitle>
       <AlertDescription>
-        {error instanceof Error ? error.message : 'An unexpected error occurred.'}
+        <p>
+          {error instanceof Error
+            ? error.message
+            : 'An unexpected error occurred.'}
+        </p>
+        {renderRetryButton()}
       </AlertDescription>
     </Alert>
   );

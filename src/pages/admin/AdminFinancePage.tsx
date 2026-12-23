@@ -239,7 +239,11 @@ export function AdminFinancePage() {
               <Skeleton className="h-48 w-full rounded-xl" />
             </div>
           ) : summaryQuery.isError ? (
-            <RetryCountdownAlert error={summaryQuery.error} />
+            <RetryCountdownAlert
+              error={summaryQuery.error}
+              onRetry={() => void summaryQuery.refetch()}
+              isRetrying={summaryQuery.isFetching}
+            />
           ) : (summaryQuery.data?.length ?? 0) === 0 ? (
             <EmptyState
               icon={<Landmark className="h-5 w-5" />}
@@ -323,7 +327,11 @@ export function AdminFinancePage() {
               </div>
             ) : internalQuery.isError ? (
               <div className="p-6">
-                <RetryCountdownAlert error={internalQuery.error} />
+                <RetryCountdownAlert
+                  error={internalQuery.error}
+                  onRetry={() => void internalQuery.refetch()}
+                  isRetrying={internalQuery.isFetching}
+                />
               </div>
             ) : (internalQuery.data?.length ?? 0) === 0 ? (
               <div className="p-6">
@@ -498,7 +506,11 @@ export function AdminFinancePage() {
               </div>
             ) : txQuery.isError ? (
               <div className="p-6">
-                <RetryCountdownAlert error={txQuery.error} />
+                <RetryCountdownAlert
+                  error={txQuery.error}
+                  onRetry={() => void txQuery.refetch()}
+                  isRetrying={txQuery.isFetching}
+                />
               </div>
             ) : txItems.length === 0 ? (
               <div className="p-6">
@@ -632,7 +644,11 @@ export function AdminFinancePage() {
                 <Skeleton className="h-12 w-full rounded-lg" />
               </div>
             ) : entriesQuery.isError ? (
-              <RetryCountdownAlert error={entriesQuery.error} />
+              <RetryCountdownAlert
+                error={entriesQuery.error}
+                onRetry={() => void entriesQuery.refetch()}
+                isRetrying={entriesQuery.isFetching}
+              />
             ) : entriesItems.length === 0 ? (
               <p className="text-xs text-[#94A3B8]">
                 No postings recorded for this internal account yet.

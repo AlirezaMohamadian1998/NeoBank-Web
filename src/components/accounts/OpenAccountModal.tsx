@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { accountsApi } from '@/api/accounts';
@@ -53,6 +53,13 @@ export function OpenAccountModal({ open, onOpenChange }: OpenAccountModalProps) 
       onOpenChange(false);
     },
   });
+
+  const { reset: resetMutation } = mutation;
+  useEffect(() => {
+    if (!open) {
+      resetMutation();
+    }
+  }, [open, resetMutation]);
 
   const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
 

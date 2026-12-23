@@ -81,7 +81,11 @@ export function AccountTransactionsSheet({
                 ))}
               </div>
             ) : txQuery.isError ? (
-              <RetryCountdownAlert error={txQuery.error} />
+              <RetryCountdownAlert
+                error={txQuery.error}
+                onRetry={() => void txQuery.refetch()}
+                isRetrying={txQuery.isFetching}
+              />
             ) : items.length === 0 ? (
               <EmptyState
                 icon={<ArrowLeftRight className="h-5 w-5" />}

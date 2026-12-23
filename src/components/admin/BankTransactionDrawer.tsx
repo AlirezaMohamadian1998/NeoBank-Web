@@ -62,7 +62,11 @@ export function BankTransactionDrawer({
               <Skeleton className="h-48 w-full rounded-xl" />
             </div>
           ) : query.isError ? (
-            <RetryCountdownAlert error={query.error} />
+            <RetryCountdownAlert
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              isRetrying={query.isFetching}
+            />
           ) : tx ? (
             <>
               <div className="rounded-xl border border-white/[0.08] bg-[#161F31] p-4 space-y-2">

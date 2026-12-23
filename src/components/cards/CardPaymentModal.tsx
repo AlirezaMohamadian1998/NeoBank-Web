@@ -118,6 +118,13 @@ export function CardPaymentModal({
     },
   });
 
+  const { reset: resetMutation } = mutation;
+  useEffect(() => {
+    if (!open) {
+      resetMutation();
+    }
+  }, [open, resetMutation]);
+
   const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
   const locked = idempotency.hasUncertainFailure;
 

@@ -304,7 +304,11 @@ export function AccountsPage() {
               <Skeleton className="h-52 w-full rounded-xl" />
             </div>
           ) : accountsQuery.isError ? (
-            <RetryCountdownAlert error={accountsQuery.error} />
+            <RetryCountdownAlert
+              error={accountsQuery.error}
+              onRetry={() => void accountsQuery.refetch()}
+              isRetrying={accountsQuery.isFetching}
+            />
           ) : filteredAccounts.length === 0 ? (
             <EmptyState
               icon={<Wallet className="h-5 w-5" />}
@@ -614,7 +618,11 @@ export function AccountsPage() {
               <Skeleton className="h-52 w-full rounded-xl" />
             </div>
           ) : creditAccountsQuery.isError ? (
-            <RetryCountdownAlert error={creditAccountsQuery.error} />
+            <RetryCountdownAlert
+              error={creditAccountsQuery.error}
+              onRetry={() => void creditAccountsQuery.refetch()}
+              isRetrying={creditAccountsQuery.isFetching}
+            />
           ) : activeCreditList.length === 0 ? (
             <EmptyState
               icon={<CreditCard className="h-5 w-5" />}
@@ -790,7 +798,11 @@ export function AccountsPage() {
                 <Skeleton className="h-44 w-full rounded-xl" />
               </div>
             ) : ratesQuery.isError ? (
-              <RetryCountdownAlert error={ratesQuery.error} />
+              <RetryCountdownAlert
+                error={ratesQuery.error}
+                onRetry={() => void ratesQuery.refetch()}
+                isRetrying={ratesQuery.isFetching}
+              />
             ) : (ratesQuery.data?.length ?? 0) === 0 ? (
               <EmptyState
                 icon={<Percent className="h-5 w-5" />}

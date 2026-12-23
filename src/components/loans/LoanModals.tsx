@@ -226,6 +226,13 @@ export function ApplyLoanModal({
     onError: (err) => idempotency.handleError(err),
   });
 
+  const { reset: resetApplyMutation } = mutation;
+  useEffect(() => {
+    if (!open) {
+      resetApplyMutation();
+    }
+  }, [open, resetApplyMutation]);
+
   const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
   const locked = idempotency.hasUncertainFailure;
 
@@ -620,6 +627,13 @@ export function LoanRepaymentModal({
     onError: (err) => idempotency.handleError(err),
   });
 
+  const { reset: resetRepayMutation } = mutation;
+  useEffect(() => {
+    if (!open) {
+      resetRepayMutation();
+    }
+  }, [open, resetRepayMutation]);
+
   const locked = idempotency.hasUncertainFailure;
 
   return (
@@ -779,6 +793,13 @@ export function ChangeRepaymentAccountModal({
     },
   });
 
+  const { reset: resetChangeAccountMutation } = mutation;
+  useEffect(() => {
+    if (!open) {
+      resetChangeAccountMutation();
+    }
+  }, [open, resetChangeAccountMutation]);
+
   const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
 
   return (
@@ -928,6 +949,15 @@ export function LoanPayoffModal({
     },
     onError: (err) => idempotency.handleError(err),
   });
+
+  const { reset: resetPayoffMutation } = payoffMutation;
+  const { reset: resetQuoteMutation } = quoteMutation;
+  useEffect(() => {
+    if (!open) {
+      resetPayoffMutation();
+      resetQuoteMutation();
+    }
+  }, [open, resetPayoffMutation, resetQuoteMutation]);
 
   const fieldErrors = isApiError(payoffMutation.error)
     ? payoffMutation.error.errors

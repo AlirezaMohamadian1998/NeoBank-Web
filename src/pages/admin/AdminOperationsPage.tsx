@@ -339,7 +339,11 @@ export function AdminOperationsPage() {
             {outboxQuery.isLoading ? (
               <Skeleton className="h-20 w-full rounded-lg" />
             ) : outboxQuery.isError ? (
-              <RetryCountdownAlert error={outboxQuery.error} />
+              <RetryCountdownAlert
+                error={outboxQuery.error}
+                onRetry={() => void outboxQuery.refetch()}
+                isRetrying={outboxQuery.isFetching}
+              />
             ) : (
               <div className="grid grid-cols-2 gap-3 rounded-lg border border-white/[0.08] bg-[#161F31] p-4 text-xs tabular-nums">
                 <div>
@@ -401,7 +405,11 @@ export function AdminOperationsPage() {
             {deadLettersQuery.isLoading ? (
               <Skeleton className="h-20 w-full rounded-lg" />
             ) : deadLettersQuery.isError ? (
-              <RetryCountdownAlert error={deadLettersQuery.error} />
+              <RetryCountdownAlert
+                error={deadLettersQuery.error}
+                onRetry={() => void deadLettersQuery.refetch()}
+                isRetrying={deadLettersQuery.isFetching}
+              />
             ) : (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#161F31] px-4 py-3 text-xs tabular-nums">
@@ -464,7 +472,11 @@ export function AdminOperationsPage() {
             </div>
           ) : jobsQuery.isError ? (
             <div className="p-6">
-              <RetryCountdownAlert error={jobsQuery.error} />
+              <RetryCountdownAlert
+                error={jobsQuery.error}
+                onRetry={() => void jobsQuery.refetch()}
+                isRetrying={jobsQuery.isFetching}
+              />
             </div>
           ) : (
             <Table>
@@ -557,7 +569,11 @@ export function AdminOperationsPage() {
                 <Skeleton className="h-16 w-full rounded-lg" />
               </div>
             ) : jobRunsQuery.isError ? (
-              <RetryCountdownAlert error={jobRunsQuery.error} />
+              <RetryCountdownAlert
+                error={jobRunsQuery.error}
+                onRetry={() => void jobRunsQuery.refetch()}
+                isRetrying={jobRunsQuery.isFetching}
+              />
             ) : jobRuns.length === 0 ? (
               <p className="text-xs text-[#94A3B8]">
                 No runs recorded for this job yet.

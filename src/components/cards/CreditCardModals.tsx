@@ -172,6 +172,15 @@ export function CreditCardRepayModal({
     onError: (err) => idempotency.handleError(err),
   });
 
+  const { reset: resetRepayMutation } = mutation;
+  const { reset: resetRepayFx } = fxMutation;
+  useEffect(() => {
+    if (!open) {
+      resetRepayMutation();
+      resetRepayFx();
+    }
+  }, [open, resetRepayMutation, resetRepayFx]);
+
   const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
   const locked = idempotency.hasUncertainFailure;
 
@@ -438,6 +447,15 @@ export function CreditCardPayoutModal({
     },
     onError: (err) => idempotency.handleError(err),
   });
+
+  const { reset: resetPayoutMutation } = mutation;
+  const { reset: resetPayoutFx } = fxMutation;
+  useEffect(() => {
+    if (!open) {
+      resetPayoutMutation();
+      resetPayoutFx();
+    }
+  }, [open, resetPayoutMutation, resetPayoutFx]);
 
   const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
   const locked = idempotency.hasUncertainFailure;
@@ -951,6 +969,13 @@ export function ReplaceCreditCardModal({
     onError: (err) => idempotency.handleError(err),
   });
 
+  const { reset: resetReplaceMutation } = mutation;
+  useEffect(() => {
+    if (!open) {
+      resetReplaceMutation();
+    }
+  }, [open, resetReplaceMutation]);
+
   const locked = idempotency.hasUncertainFailure;
 
   return (
@@ -1111,6 +1136,17 @@ export function CloseCreditCardModal({
     },
     onError: (err) => idempotency.handleError(err),
   });
+
+  const { reset: resetCloseMutation } = closeMutation;
+  const { reset: resetQuoteMutation } = quoteMutation;
+  const { reset: resetCloseFx } = fxMutation;
+  useEffect(() => {
+    if (!open) {
+      resetCloseMutation();
+      resetQuoteMutation();
+      resetCloseFx();
+    }
+  }, [open, resetCloseMutation, resetQuoteMutation, resetCloseFx]);
 
   const fieldErrors = isApiError(closeMutation.error)
     ? closeMutation.error.errors
@@ -1494,7 +1530,11 @@ export function CreditStatementsSheet({
                     <Skeleton className="h-14 w-full rounded-lg" />
                   </div>
                 ) : linesQuery.isError ? (
-                  <RetryCountdownAlert error={linesQuery.error} />
+                  <RetryCountdownAlert
+                    error={linesQuery.error}
+                    onRetry={() => void linesQuery.refetch()}
+                    isRetrying={linesQuery.isFetching}
+                  />
                 ) : (linesQuery.data?.content.length ?? 0) === 0 ? (
                   <p className="rounded-lg border border-dashed border-white/[0.08] p-4 text-center text-xs text-[#94A3B8]">
                     No line items on this statement.
@@ -1514,7 +1554,11 @@ export function CreditStatementsSheet({
               <Skeleton className="h-20 w-full rounded-lg" />
             </div>
           ) : statementsQuery.isError ? (
-            <RetryCountdownAlert error={statementsQuery.error} />
+            <RetryCountdownAlert
+              error={statementsQuery.error}
+              onRetry={() => void statementsQuery.refetch()}
+              isRetrying={statementsQuery.isFetching}
+            />
           ) : statements.length === 0 ? (
             <EmptyState
               icon={<FileText className="h-5 w-5" />}

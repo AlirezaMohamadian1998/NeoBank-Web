@@ -564,7 +564,11 @@ export function TransactionsPage() {
               </div>
             ) : txQuery.isError ? (
               <div className="p-4">
-                <RetryCountdownAlert error={txQuery.error} />
+                <RetryCountdownAlert
+                  error={txQuery.error}
+                  onRetry={() => void txQuery.refetch()}
+                  isRetrying={txQuery.isFetching}
+                />
               </div>
             ) : items.length === 0 ? (
               <div className="p-6">
@@ -695,7 +699,11 @@ export function TransactionsPage() {
               <Skeleton className="h-20 w-full rounded-xl" />
             </div>
           ) : pendingHoldsQuery.isError ? (
-            <RetryCountdownAlert error={pendingHoldsQuery.error} />
+            <RetryCountdownAlert
+              error={pendingHoldsQuery.error}
+              onRetry={() => void pendingHoldsQuery.refetch()}
+              isRetrying={pendingHoldsQuery.isFetching}
+            />
           ) : pendingHolds.length === 0 ? (
             <EmptyState
               icon={<CreditCard className="h-5 w-5" />}

@@ -173,7 +173,11 @@ export function CreditAccountPage() {
           <Skeleton className="h-64 w-full rounded-xl" />
         </div>
       ) : creditAccountQuery.isError ? (
-        <RetryCountdownAlert error={creditAccountQuery.error} />
+        <RetryCountdownAlert
+          error={creditAccountQuery.error}
+          onRetry={() => void creditAccountQuery.refetch()}
+          isRetrying={creditAccountQuery.isFetching}
+        />
       ) : creditAccount ? (
         <>
           {/* Header + Account-level actions */}
@@ -365,7 +369,11 @@ export function CreditAccountPage() {
                   </div>
                 ) : transactionsQuery.isError ? (
                   <div className="p-4">
-                    <RetryCountdownAlert error={transactionsQuery.error} />
+                    <RetryCountdownAlert
+                      error={transactionsQuery.error}
+                      onRetry={() => void transactionsQuery.refetch()}
+                      isRetrying={transactionsQuery.isFetching}
+                    />
                   </div>
                 ) : txItems.length === 0 ? (
                   <div className="p-6">
@@ -527,7 +535,11 @@ export function CreditAccountPage() {
                             <Skeleton className="h-14 w-full rounded-lg" />
                           </div>
                         ) : statementLinesQuery.isError ? (
-                          <RetryCountdownAlert error={statementLinesQuery.error} />
+                          <RetryCountdownAlert
+                            error={statementLinesQuery.error}
+                            onRetry={() => void statementLinesQuery.refetch()}
+                            isRetrying={statementLinesQuery.isFetching}
+                          />
                         ) : (statementLinesQuery.data?.content.length ?? 0) === 0 ? (
                           <p className="rounded-lg border border-dashed border-white/10 p-4 text-center text-xs text-[#94A3B8]">
                             No line items on this statement.
@@ -557,7 +569,11 @@ export function CreditAccountPage() {
                   <Skeleton className="h-20 w-full rounded-xl" />
                 </div>
               ) : statementsQuery.isError ? (
-                <RetryCountdownAlert error={statementsQuery.error} />
+                <RetryCountdownAlert
+                  error={statementsQuery.error}
+                  onRetry={() => void statementsQuery.refetch()}
+                  isRetrying={statementsQuery.isFetching}
+                />
               ) : statements.length === 0 ? (
                 <EmptyState
                   icon={<FileText className="h-5 w-5" />}

@@ -215,7 +215,11 @@ export function InboxPage() {
           <Skeleton className="h-20 w-full rounded-xl" />
         </div>
       ) : notificationsQuery.isError ? (
-        <RetryCountdownAlert error={notificationsQuery.error} />
+        <RetryCountdownAlert
+          error={notificationsQuery.error}
+          onRetry={() => void notificationsQuery.refetch()}
+          isRetrying={notificationsQuery.isFetching}
+        />
       ) : items.length === 0 ? (
         <EmptyState
           icon={<Bell className="h-5 w-5" />}

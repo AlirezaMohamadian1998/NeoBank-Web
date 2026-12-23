@@ -62,6 +62,13 @@ export function CardIssuedModal({
     },
   });
 
+  const { reset: resetActivateMutation } = activateMutation;
+  useEffect(() => {
+    if (!open) {
+      resetActivateMutation();
+    }
+  }, [open, resetActivateMutation]);
+
   if (!card) return null;
 
   return (

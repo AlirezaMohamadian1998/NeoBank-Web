@@ -105,7 +105,11 @@ export function LoanDetailPage() {
           <Skeleton className="h-64 w-full rounded-xl" />
         </div>
       ) : loanQuery.isError ? (
-        <RetryCountdownAlert error={loanQuery.error} />
+        <RetryCountdownAlert
+          error={loanQuery.error}
+          onRetry={() => void loanQuery.refetch()}
+          isRetrying={loanQuery.isFetching}
+        />
       ) : loan ? (
         <>
           {/* Header & primary actions */}
@@ -239,7 +243,11 @@ export function LoanDetailPage() {
                 </div>
               ) : installmentsQuery.isError ? (
                 <div className="p-6">
-                  <RetryCountdownAlert error={installmentsQuery.error} />
+                  <RetryCountdownAlert
+                    error={installmentsQuery.error}
+                    onRetry={() => void installmentsQuery.refetch()}
+                    isRetrying={installmentsQuery.isFetching}
+                  />
                 </div>
               ) : (
                 <>

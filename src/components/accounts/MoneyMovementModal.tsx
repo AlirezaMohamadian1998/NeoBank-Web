@@ -270,6 +270,15 @@ export function MoneyMovementModal({
     },
   });
 
+  const { reset: resetSubmitMutation } = submitMutation;
+  const { reset: resetFxMutation } = fxMutation;
+  useEffect(() => {
+    if (!open) {
+      resetSubmitMutation();
+      resetFxMutation();
+    }
+  }, [open, resetSubmitMutation, resetFxMutation]);
+
   const fieldErrors = isApiError(submitMutation.error)
     ? submitMutation.error.errors
     : {};

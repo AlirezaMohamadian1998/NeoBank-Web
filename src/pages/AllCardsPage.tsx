@@ -338,7 +338,19 @@ export function AllCardsPage() {
           <Skeleton className="h-80 w-full rounded-xl" />
         </div>
       ) : queryError ? (
-        <RetryCountdownAlert error={queryError} />
+        <RetryCountdownAlert
+          error={queryError}
+          onRetry={() =>
+            void (tab === 'debit'
+              ? debitCardsQuery.refetch()
+              : creditCardsQuery.refetch())
+          }
+          isRetrying={
+            tab === 'debit'
+              ? debitCardsQuery.isFetching
+              : creditCardsQuery.isFetching
+          }
+        />
       ) : tab === 'debit' ? (
         debitCards.length === 0 ? (
           <EmptyState

@@ -63,7 +63,11 @@ export function StatementDetailDrawer({
               <Skeleton className="h-24 w-full rounded-xl" />
             </div>
           ) : statementQuery.isError ? (
-            <RetryCountdownAlert error={statementQuery.error} />
+            <RetryCountdownAlert
+              error={statementQuery.error}
+              onRetry={() => void statementQuery.refetch()}
+              isRetrying={statementQuery.isFetching}
+            />
           ) : stmt ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -128,7 +132,11 @@ export function StatementDetailDrawer({
                     <Skeleton className="h-14 w-full rounded-lg" />
                   </div>
                 ) : linesQuery.isError ? (
-                  <RetryCountdownAlert error={linesQuery.error} />
+                  <RetryCountdownAlert
+                    error={linesQuery.error}
+                    onRetry={() => void linesQuery.refetch()}
+                    isRetrying={linesQuery.isFetching}
+                  />
                 ) : (linesQuery.data?.content.length ?? 0) === 0 ? (
                   <p className="rounded-lg border border-dashed border-white/[0.08] p-4 text-center text-xs text-[#94A3B8]">
                     No line items on this statement.

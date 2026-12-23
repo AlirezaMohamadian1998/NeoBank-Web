@@ -417,7 +417,11 @@ export function AdminCustomerDetailPage() {
       {customerQuery.isLoading ? (
         <Skeleton className="h-24 w-full rounded-xl" />
       ) : customerQuery.isError ? (
-        <RetryCountdownAlert error={customerQuery.error} />
+        <RetryCountdownAlert
+          error={customerQuery.error}
+          onRetry={() => void customerQuery.refetch()}
+          isRetrying={customerQuery.isFetching}
+        />
       ) : customer ? (
         <>
           <div className="space-y-1">
@@ -467,7 +471,11 @@ export function AdminCustomerDetailPage() {
                     </div>
                   ) : depositAccountsQuery.isError ? (
                     <div className="p-6">
-                      <RetryCountdownAlert error={depositAccountsQuery.error} />
+                      <RetryCountdownAlert
+                        error={depositAccountsQuery.error}
+                        onRetry={() => void depositAccountsQuery.refetch()}
+                        isRetrying={depositAccountsQuery.isFetching}
+                      />
                     </div>
                   ) : (depositAccountsQuery.data?.length ?? 0) === 0 ? (
                     <p className="px-6 pb-6 text-xs text-[#94A3B8]">
@@ -540,7 +548,11 @@ export function AdminCustomerDetailPage() {
                   {creditAccountsQuery.isLoading ? (
                     <Skeleton className="h-24 w-full rounded-lg" />
                   ) : creditAccountsQuery.isError ? (
-                    <RetryCountdownAlert error={creditAccountsQuery.error} />
+                    <RetryCountdownAlert
+                      error={creditAccountsQuery.error}
+                      onRetry={() => void creditAccountsQuery.refetch()}
+                      isRetrying={creditAccountsQuery.isFetching}
+                    />
                   ) : (creditAccountsQuery.data?.content.length ?? 0) === 0 ? (
                     <p className="text-xs text-[#94A3B8]">
                       No credit accounts.
@@ -607,6 +619,8 @@ export function AdminCustomerDetailPage() {
                               ) : statementsQuery.isError ? (
                                 <RetryCountdownAlert
                                   error={statementsQuery.error}
+                                  onRetry={() => void statementsQuery.refetch()}
+                                  isRetrying={statementsQuery.isFetching}
                                 />
                               ) : (statementsQuery.data?.content.length ?? 0) ===
                                 0 ? (
@@ -677,6 +691,12 @@ export function AdminCustomerDetailPage() {
                                                   error={
                                                     statementLinesQuery.error
                                                   }
+                                                  onRetry={() =>
+                                                    void statementLinesQuery.refetch()
+                                                  }
+                                                  isRetrying={
+                                                    statementLinesQuery.isFetching
+                                                  }
                                                 />
                                               ) : (statementLinesQuery.data
                                                   ?.content.length ?? 0) ===
@@ -739,7 +759,11 @@ export function AdminCustomerDetailPage() {
                       </div>
                     ) : debitCardsQuery.isError ? (
                       <div className="p-6">
-                        <RetryCountdownAlert error={debitCardsQuery.error} />
+                        <RetryCountdownAlert
+                          error={debitCardsQuery.error}
+                          onRetry={() => void debitCardsQuery.refetch()}
+                          isRetrying={debitCardsQuery.isFetching}
+                        />
                       </div>
                     ) : (debitCardsQuery.data?.content.length ?? 0) === 0 ? (
                       <p className="px-6 pb-6 text-xs text-[#94A3B8]">
@@ -785,7 +809,11 @@ export function AdminCustomerDetailPage() {
                       </div>
                     ) : creditCardsQuery.isError ? (
                       <div className="p-6">
-                        <RetryCountdownAlert error={creditCardsQuery.error} />
+                        <RetryCountdownAlert
+                          error={creditCardsQuery.error}
+                          onRetry={() => void creditCardsQuery.refetch()}
+                          isRetrying={creditCardsQuery.isFetching}
+                        />
                       </div>
                     ) : (creditCardsQuery.data?.content.length ?? 0) === 0 ? (
                       <p className="px-6 pb-6 text-xs text-[#94A3B8]">
@@ -827,7 +855,11 @@ export function AdminCustomerDetailPage() {
               {loansQuery.isLoading ? (
                 <Skeleton className="h-32 w-full rounded-xl" />
               ) : loansQuery.isError ? (
-                <RetryCountdownAlert error={loansQuery.error} />
+                <RetryCountdownAlert
+                  error={loansQuery.error}
+                  onRetry={() => void loansQuery.refetch()}
+                  isRetrying={loansQuery.isFetching}
+                />
               ) : (loansQuery.data?.content.length ?? 0) === 0 ? (
                 <EmptyState
                   icon={<Landmark className="h-5 w-5" />}
@@ -888,6 +920,8 @@ export function AdminCustomerDetailPage() {
                             <div className="p-4">
                               <RetryCountdownAlert
                                 error={installmentsQuery.error}
+                                onRetry={() => void installmentsQuery.refetch()}
+                                isRetrying={installmentsQuery.isFetching}
                               />
                             </div>
                           ) : (
@@ -1198,7 +1232,11 @@ export function AdminCustomerDetailPage() {
                   </div>
                 ) : txQuery.isError ? (
                   <div className="p-6">
-                    <RetryCountdownAlert error={txQuery.error} />
+                    <RetryCountdownAlert
+                      error={txQuery.error}
+                      onRetry={() => void txQuery.refetch()}
+                      isRetrying={txQuery.isFetching}
+                    />
                   </div>
                 ) : txItems.length === 0 ? (
                   <p className="p-6 text-sm text-[#94A3B8]">

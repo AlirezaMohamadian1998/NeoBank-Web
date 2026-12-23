@@ -228,7 +228,11 @@ export function SecurityPage() {
                   <Skeleton className="h-16 w-full rounded-lg" />
                 </div>
               ) : sessionsQuery.isError ? (
-                <RetryCountdownAlert error={sessionsQuery.error} />
+                <RetryCountdownAlert
+                  error={sessionsQuery.error}
+                  onRetry={() => void sessionsQuery.refetch()}
+                  isRetrying={sessionsQuery.isFetching}
+                />
               ) : sessions.length === 0 ? (
                 <EmptyState
                   icon={<Laptop className="h-5 w-5" />}
@@ -415,7 +419,11 @@ export function SecurityPage() {
                 </div>
               ) : auditQuery.isError ? (
                 <div className="p-6">
-                  <RetryCountdownAlert error={auditQuery.error} />
+                  <RetryCountdownAlert
+                    error={auditQuery.error}
+                    onRetry={() => void auditQuery.refetch()}
+                    isRetrying={auditQuery.isFetching}
+                  />
                 </div>
               ) : auditEvents.length === 0 ? (
                 <div className="p-6">

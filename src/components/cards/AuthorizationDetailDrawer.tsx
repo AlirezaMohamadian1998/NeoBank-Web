@@ -83,7 +83,11 @@ export function AuthorizationDetailDrawer({
                 <Skeleton className="h-40 w-full rounded-xl" />
               </div>
             ) : query.isError ? (
-              <RetryCountdownAlert error={query.error} />
+              <RetryCountdownAlert
+                error={query.error}
+                onRetry={() => void query.refetch()}
+                isRetrying={query.isFetching}
+              />
             ) : item ? (
               <>
                 <div className="rounded-xl border border-white/[0.08] bg-[#161F31] p-4 space-y-2">

@@ -74,6 +74,13 @@ export function SpendingLimitsModal({
     },
   });
 
+  const { reset: resetMutation } = mutation;
+  useEffect(() => {
+    if (!open) {
+      resetMutation();
+    }
+  }, [open, resetMutation]);
+
   const fieldErrors = isApiError(mutation.error) ? mutation.error.errors : {};
 
   const handleSubmit = (e: React.FormEvent) => {

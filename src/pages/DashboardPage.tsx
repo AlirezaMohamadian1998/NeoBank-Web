@@ -176,7 +176,11 @@ export function DashboardPage() {
           <Skeleton className="h-24 w-full rounded-xl" />
         </div>
       ) : accountsQuery.isError ? (
-        <RetryCountdownAlert error={accountsQuery.error} />
+        <RetryCountdownAlert
+          error={accountsQuery.error}
+          onRetry={() => void accountsQuery.refetch()}
+          isRetrying={accountsQuery.isFetching}
+        />
       ) : currencySummaries.length === 0 ? (
         <EmptyState
           icon={<Wallet className="h-5 w-5" />}
@@ -330,7 +334,11 @@ export function DashboardPage() {
             </div>
           ) : recentTxQuery.isError ? (
             <div className="p-4">
-              <RetryCountdownAlert error={recentTxQuery.error} />
+              <RetryCountdownAlert
+                error={recentTxQuery.error}
+                onRetry={() => void recentTxQuery.refetch()}
+                isRetrying={recentTxQuery.isFetching}
+              />
             </div>
           ) : (recentTxQuery.data?.content?.length ?? 0) === 0 ? (
             <div className="p-6">

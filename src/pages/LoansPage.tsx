@@ -81,7 +81,11 @@ export function LoansPage() {
           <Skeleton className="h-52 w-full rounded-xl" />
         </div>
       ) : loansQuery.isError ? (
-        <RetryCountdownAlert error={loansQuery.error} />
+        <RetryCountdownAlert
+          error={loansQuery.error}
+          onRetry={() => void loansQuery.refetch()}
+          isRetrying={loansQuery.isFetching}
+        />
       ) : loans.length === 0 ? (
         <EmptyState
           icon={<Landmark className="h-5 w-5" />}

@@ -153,7 +153,11 @@ function LoanInstallmentsInspectorSheet({
               <Skeleton className="h-12 w-full rounded-lg" />
             </div>
           ) : query.isError ? (
-            <RetryCountdownAlert error={query.error} />
+            <RetryCountdownAlert
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              isRetrying={query.isFetching}
+            />
           ) : items.length === 0 ? (
             <p className="text-sm text-[#94A3B8]">No installments found.</p>
           ) : (
@@ -326,7 +330,11 @@ function CreditStatementsInspectorSheet({
               <Skeleton className="h-14 w-full rounded-lg" />
             </div>
           ) : query.isError ? (
-            <RetryCountdownAlert error={query.error} />
+            <RetryCountdownAlert
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              isRetrying={query.isFetching}
+            />
           ) : items.length === 0 ? (
             <p className="text-sm text-[#94A3B8]">No statements yet.</p>
           ) : (
@@ -468,7 +476,11 @@ export function CreditHistoryPanel({
               <Skeleton className="h-24 w-full rounded-lg" />
             </div>
           ) : query.isError ? (
-            <RetryCountdownAlert error={query.error} />
+            <RetryCountdownAlert
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              isRetrying={query.isFetching}
+            />
           ) : loans.length === 0 && creditAccounts.length === 0 ? (
             <EmptyState
               className="py-8"
@@ -778,7 +790,11 @@ export function CashFlowPanel({
             <Skeleton className="h-24 w-full rounded-lg" />
           </div>
         ) : query.isError ? (
-          <RetryCountdownAlert error={query.error} />
+          <RetryCountdownAlert
+            error={query.error}
+            onRetry={() => void query.refetch()}
+            isRetrying={query.isFetching}
+          />
         ) : accounts.length === 0 ? (
           <EmptyState
             className="py-8"

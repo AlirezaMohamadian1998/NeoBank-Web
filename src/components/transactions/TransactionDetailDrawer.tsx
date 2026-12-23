@@ -127,7 +127,11 @@ export function TransactionDetailDrawer({
               <Skeleton className="h-24 w-full rounded-lg" />
             </div>
           ) : detailQuery.isError ? (
-            <RetryCountdownAlert error={detailQuery.error} />
+            <RetryCountdownAlert
+              error={detailQuery.error}
+              onRetry={() => void detailQuery.refetch()}
+              isRetrying={detailQuery.isFetching}
+            />
           ) : detail ? (
             <>
               {/* Primary amount summary */}
